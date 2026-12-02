@@ -390,6 +390,10 @@ Depends on: 4, 5
       with its reason, and with the refusal of GitHub for a refused name.
       Record a job that names a `ciproxy` label beside other labels as a
       missing label, also when the workspace has that label.
+- [ ] Retry the scale set reconcile of a label that `create_label` saved
+      but could not reconcile, the `Unreconciled` error. Today
+      `Maintenance::reconcile` in `crates/ciproxy-api/src/maintenance.rs`
+      retries only workspaces with retired labels.
 - [ ] Skip a `workflow_job` delivery older than 24 hours in the recovery
       pass. Count the extra history pages that the event adds, and check
       that the pass stays inside the GitHub rate limit.
