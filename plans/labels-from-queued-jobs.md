@@ -58,6 +58,40 @@ The brainstorm notes are under `.context/unknown-label-detection/`.
   yes, because the workflow still asks for it. Rejected: **B**, a warning
   only.
 
+User decisions, 2 December 2026, on the open decisions of this plan. An
+options check reviewed them first. Its report is under
+`.context/labels-from-queued-jobs/`.
+
+- **6. A prefix rule whose template label is deleted.** Chosen: **E**. The
+  rule keeps its link to the deleted label. ciproxy uses an active label
+  of the same name when one exists. Otherwise it copies the platform and
+  size of the deleted row, which a delete keeps. The rule list marks the
+  template as deleted. Rejected: **A**, "No template" and a warning only,
+  because the rule then stops working. Rejected: **B**, move the rule to
+  `ciproxy`, because macOS names then get Linux labels. Rejected: **C**, a
+  delete dialog that asks for new templates, because it adds a step and
+  can stop a deleted template from coming back. Rejected: **D**, a copy of
+  the size in each rule, because the deleted row already keeps it.
+  Rejected: **F**, refuse the delete, because it adds a refusal.
+- **7. A limit on automatic labels.** Chosen: **F**. ciproxy deletes an
+  automatic label that gets no job for 30 days. Decision 5A brings it back
+  when a job asks for it again. Accepted cost: a periodic sweep, and the
+  loss of the size edits of a deleted label. Rejected: **A**, no limit.
+  Rejected: **B**, 10 labels a day, **C**, 25 labels in total, and **D**, 25
+  labels for automatic creation only, because each adds a rejection.
+  Rejected: **E**, a "Create label" button past a limit, because it needs a
+  limit first.
+- **8. Jobs that wait before their label exists.** Chosen: the
+  recommendation. The spike in Milestone 3 runs first. If GitHub gives a
+  waiting job to a new scale set, ciproxy needs nothing more. Otherwise
+  **E**, a runner registration without a VM, when it wakes the job, or
+  else **B**, one runner on each new scale set. Rejected: **A**, a notice
+  only, because the first run of each new label then fails. Rejected:
+  **C**, "Actions", write, and a re-run, because it asks every install for
+  a write permission and cancels the other jobs of the run. Kept for later:
+  **D**, start runners from the job counts of GitHub, if the spike shows
+  that the counts include a waiting job.
+
 ### Design calls
 
 My calls, 23 November 2026:
@@ -88,7 +122,20 @@ My calls, 23 November 2026:
   label.
 - **Template values.** A new label copies every value of its template:
   the platform, the size, "Your machines", "Boat", and "When nothing
-  fits". Reason: the template then fully describes the new label.
+  fits". Reason: the template then fully describes the new label. A
+  deleted template has both switches off, so a label from a deleted
+  template gets the switches of a new label of its platform in the
+  dashboard: Linux allows both, and macOS allows own machines only.
+- **Last job.** The last job time of a label is the time of its newest job
+  that ciproxy saved from GitHub. A label with no job counts from its
+  creation time. Reason: ciproxy already saves each job of its labels, so
+  Decision 7F needs no extra webhook writes.
+- **Removal sweep.** A control plane worker runs once an hour. It deletes
+  each automatic label whose last job is more than 30 days old, through
+  the same delete as the dashboard. A label that the customer edited stays
+  automatic. Reason: Decision 7F accepts the loss of size edits.
+- **Removal notice.** The label list shows the removal date of each
+  automatic label. Reason: the customer then sees why a label goes.
 - **The macOS rule stays.** The customer can change the template of the
   `ciproxy-macos` rule, but cannot remove the rule. Reason: without it,
   macOS names fall to the `ciproxy` rule and get a Linux label, which
@@ -132,172 +179,6 @@ My calls, 23 November 2026:
   installs accept nothing new. Reason: GitHub ties the event to that
   permission.
 
-### Open decisions
-
-These decisions need the user's answer. The milestones that depend on
-them say so.
-
-#### 6. A prefix rule whose template label is deleted
-
-The options check added E and F. It changed the recommendation from C to
-E.
-
-- **Severity:** Medium. **Effort:** Small.
-- **Source:** Design.
-- **Category:** Product bug.
-- **Location:** `crates/ciproxy-store-pg/src/dashboard/resources.rs:25`,
-  `retire`.
-- **Background:** A prefix rule names a template label. The customer can
-  delete every label except `ciproxy`, also `ciproxy-macos`. A delete is a
-  soft delete: `retire` sets `deleted_at`, turns off "Your machines" and
-  "Boat", and keeps the platform and the size. Decision 5A says that
-  auto-create brings back a deleted label.
-- **Problem:** After a delete, the rule names a label that is not active.
-- **Impact if no action:** a job that matches the rule gets no label and
-  no clear reason, or it falls to the `ciproxy` rule and gets the wrong
-  platform.
-- **Root question:** Which platform and size does a rule give its new
-  labels after the customer deletes its template label?
-- **Options:**
-  - **A.** The rule stays and shows "No template". A matching name gets the
-    warning and no label. The customer picks a new template. Effort:
-    Small.
-  - **B.** The rule moves to the `ciproxy` template. A macOS name then gets
-    a Linux label, and its jobs fail. Effort: Small.
-  - **C.** The delete dialog lists the rules that use the label, and the
-    customer picks a new template or "No template" for each. Effort:
-    Medium.
-  - **D.** Each rule keeps a copy of the platform and size of its template.
-    A delete leaves the copy in place, so the deleted label can come back
-    with its last size. Effort: Medium.
-  - **E.** The rule keeps its link to the deleted label. ciproxy uses an
-    active label of the same name when one exists. Otherwise it copies the
-    platform and size of the deleted row, with "Your machines" and "Boat"
-    as the platform starts them for a new label. The rule list marks the
-    template as deleted. Cost: the deleted template keeps giving its last
-    size until the customer picks a new one. Effort: Small.
-  - **F.** ciproxy refuses to delete a template label until the customer
-    changes each rule that uses it. The refusal names the rules. Cost: a
-    new refusal on an existing path, and a labels doc change. Effort:
-    Small.
-- **Left out:** None.
-- **Wider fix:** E. It reads the saved label row, so it works for every
-  delete path and every rule.
-- **Previous examples:** None found.
-- **Related:** Decision 5A. Options D and E bring back a deleted template
-  label with its old size.
-- **Recommendation:** E. The soft delete already keeps the values, so no
-  job gets the wrong platform and the delete needs no new step. The first
-  recommendation was C.
-- **Action:** ask the user, because the options have real trade-offs and
-  no requirement covers this boundary.
-
-#### 7. A limit on automatic labels
-
-The options check widened the root question and added D, E, and F. It
-changed the recommendation from B to D.
-
-- **Severity:** Medium. **Effort:** Small.
-- **Source:** Design.
-- **Category:** Security.
-- **Location:** `crates/ciproxy-store-pg/src/scale_sets.rs:123` and
-  `crates/ciproxy-control-plane/src/listeners.rs:171`.
-- **Background:** Any person with push access to an allowed repository can
-  make ciproxy create a label. Each label gets one GitHub scale set in each
-  organization of the workspace. Each scale set runs one listener in the
-  control plane, and each listener keeps one Postgres connection. A
-  listener is the task that reads the job messages of one scale set.
-- **Problem:** Nothing limits how many labels jobs can create. For
-  example, `runs-on: ciproxy-${{ github.head_ref }}` creates one label for
-  each branch.
-- **Impact if no action:** one workspace can fill its label list and use
-  up control plane connections that all workspaces share.
-- **Root question:** How does ciproxy limit what labels from jobs cost,
-  for the workspace and for the shared control plane?
-- **Options:**
-  - **A.** No limit. The customer deletes unwanted labels. Effort: Small.
-  - **B.** At most 10 automatic labels in each 24 hours for each
-    workspace. After that, a matching job gets the warning only. Cost: a
-    slow stream of names has no end. Effort: Small.
-  - **C.** At most 25 labels in a workspace in total, automatic or not.
-    After that, a matching job gets the warning only. Cost: the dashboard
-    also refuses a new label at the limit. Effort: Small.
-  - **D.** Like C, but the limit stops only automatic labels. ciproxy
-    counts every active label of the workspace. At 25, a matching job gets
-    the warning only. An Admin can still add labels in the dashboard.
-    Effort: Small.
-  - **E.** Past the limit, the missing label notice shows a "Create label"
-    button to an Admin. Cost: an API action, a mockup state, and a button.
-    Effort: Medium.
-  - **F.** ciproxy deletes an automatic label that gets no job for 30
-    days. Decision 5A brings it back when a job asks for it again. Cost: a
-    periodic sweep, lost size edits, and the first job wait of Decision 8
-    at each return. Effort: Medium.
-- **Left out:** owner approval of each label, because Decision 2A chose no
-  manual step. Only jobs of the default branch, because a new label
-  usually first appears in a pull request.
-- **Wider fix:** D. A total limit stops both a burst and slow growth.
-- **Previous examples:** None found.
-- **Recommendation:** D. It bounds the shared control plane cost and adds
-  no refusal to the dashboard. The first recommendation was B. E can come
-  later.
-- **Action:** ask the user, because a limit is a new rejection that no
-  requirement covers.
-
-#### 8. Jobs that wait before their label exists
-
-The options check widened the root question and added D and E. It changed
-the recommendation after the spike from A to E or B.
-
-- **Severity:** Medium. **Effort:** depends on the spike in Milestone 3.
-- **Source:** Design.
-- **Category:** Product bug.
-- **Location:** `crates/ciproxy-github/src/scale_sets/queue.rs:111`.
-- **Background:** ciproxy creates a label and its scale set after a job
-  queues. It is not known if GitHub then gives that job to the new scale
-  set. This also holds for each job of a matrix, for jobs that waited
-  while the switch was off, and for a deleted label that comes back. In
-  [issue 4715](https://github.com/actions/actions-runner-controller/issues/4715)
-  of the GitHub runner controller, an existing scale set had no capacity.
-  Its queued jobs waited until one new runner started on it. The listener
-  reads the job counts that GitHub sends with each message, but no code
-  uses them.
-- **Problem:** If GitHub does not give a waiting job to the new scale set,
-  the job waits up to 24 hours, and then GitHub cancels it.
-- **Impact if no action:** the customer sees a new label, but the first run
-  of the label fails.
-- **Root question:** How does a job that already waits when ciproxy
-  creates its scale set get a runner?
-- **Options:**
-  - **A.** Nothing more. The notice tells the customer to cancel and re-run
-    the run. Effort: Small.
-  - **B.** ciproxy starts a runner for the new scale set at once. The
-    runner takes the waiting job if GitHub offers it. Cost: one VM start
-    for each new scale set. Effort: Medium.
-  - **C.** Ask for "Actions", write. Cancel the run, and re-run it. Cost:
-    every install must accept the new permission, and the cancel also stops
-    the other jobs of the run. Effort: Medium.
-  - **D.** ciproxy reads the job counts when the session opens and with
-    each message. When GitHub counts more jobs than ciproxy tracks, it
-    starts one runner for each extra job. Cost: it helps only if the counts
-    include a job that queued before the scale set existed. Effort: Medium
-    if B's runner path exists, else Large.
-  - **E.** After ciproxy creates a scale set, it registers one runner on it
-    and starts no VM. It removes the registration after a few minutes. If
-    GitHub then offers the waiting job, the normal job path starts a real
-    runner. Cost: none in VMs. Risk: it is not known if a registration
-    alone wakes the job. Effort: Small.
-- **Left out:** a signal before the job queues, because no event names the
-  labels before `queued`, and Decision 1 rejected reading workflow files.
-- **Wider fix:** D, if the spike shows that the counts include the waiting
-  job. It also covers a listener restart.
-- **Previous examples:** None found.
-- **Recommendation:** decide after the spike. If GitHub gives the job to
-  the new scale set, no option is needed. Otherwise E, if one registration
-  wakes the job, or else B. The first recommendation was A, but then the
-  first run of each new label fails.
-- **Action:** ask the user, because the answer depends on the spike.
-
 ## Milestone 1: Mockups
 
 Tags: mockup
@@ -317,12 +198,14 @@ and missing labels. Each screen has a mobile and a web variant.
 - [ ] Mark an automatic label in
       `docs/mockups/src/screens/settings/label-list.tsx` with its
       repository and workflow.
-- [ ] Show a rule whose template label is deleted, as Decision 6
-      chooses. This TODO waits for Decision 6.
+- [ ] Show a rule whose template label is deleted, as Decision 6E says:
+      the rule list marks the template as deleted and shows the size that
+      new labels get.
+- [ ] Show the removal date of an automatic label in the label list, as
+      Decision 7F and the design call "Removal notice" say.
 - [ ] Add the Jobs notices: a new automatic label, and a missing label for
       each reason. The reasons are the switch is off, GitHub refused the
-      name, the job names more than one label, and the limit of Decision
-      7. The limit state waits for Decision 7.
+      name, and the job names more than one label.
 - [ ] Add the Mokly entries under
       `docs/mockups/src/entries/app/settings/` and
       `docs/mockups/src/entries/app/jobs/`. Keep each page at five screens
@@ -340,8 +223,9 @@ The protocol docs state the new requirements and the decisions in force.
 The crate docs state the new webhook event.
 
 - [ ] Add a section "Labels from jobs" to `docs/protocol/labels.md`: the
-      detection, the switch, the prefix rules, the origin, the notices, and
-      Decisions 2 to 7 with their rejected options. Change "The customer
+      detection, the switch, the prefix rules, the deleted template, the
+      origin, the removal after 30 days, the notices, and Decisions 2 to 8
+      with their rejected options. Change "The customer
       adds a label in the dashboard" to name both ways.
 - [ ] Update `docs/protocol/security.md`, "GitHub App permissions": the
       "Actions" read permission also gives the `workflow_job` event, and
@@ -363,7 +247,10 @@ The crate docs state the new webhook event.
 Depends on: none
 
 This answers the unknown fact of Decision 8. It uses a test GitHub App
-and a test organization, and it changes no product code.
+and a test organization, and it changes no product code. The probe
+scripts in `crates/ciproxy-github/scripts/` give the setup: the App JSON
+with its ID and private key, and the disposable repository
+`Firna-AI/ciproxy-spike`.
 
 - [ ] Queue a job with a label that has no scale set. Then create the
       scale set with the code of `crates/ciproxy-github/src/app/bindings.rs`
@@ -376,7 +263,7 @@ and a test organization, and it changes no product code.
 - [ ] When that does not wake the job, start one runner, and record whether
       it takes the job.
 - [ ] Save the evidence under `.context/labels-from-queued-jobs/`. Add the
-      result to Decision 8, and ask the user for the answer.
+      result and the option that it selects to Decision 8.
 
 ## Milestone 4: Store
 
@@ -391,11 +278,14 @@ Depends on: 2
       labels.
 - [ ] Add the store interface and the Postgres code for the rules, the
       switch, the origin, and the missing labels, with tests.
-- [ ] Add the store side of Decision 6 to the label delete in
-      `crates/ciproxy-store-pg/src/dashboard/resources.rs`, `retire`.
-      This TODO waits for Decision 6.
-- [ ] Add the count of Decision 7, under the workspace lock. This TODO
-      waits for Decision 7.
+- [ ] Link each rule to the row of its template label. Read the values of
+      a deleted template from its row, or from an active label of the same
+      name, as Decision 6E says. The delete in
+      `crates/ciproxy-store-pg/src/dashboard/resources.rs`, `retire`, stays
+      as it is.
+- [ ] Add the read of the last job time of each automatic label, and the
+      query of the automatic labels whose last job is more than 30 days
+      old, as Decision 7F says.
 - [ ] Add a store test with two names that differ only in case.
 
 ## Milestone 5: One create path
@@ -422,16 +312,13 @@ Depends on: 4, 5
 - [ ] For a job with one missing `ciproxy` label, pick the rule, then
       create the label through the create path, or record a missing label.
       Record a job with more than one label as a missing label.
-- [ ] Check the limit of Decision 7 before the GitHub name check, because
-      the name check already creates the scale sets. Check it again under
-      the workspace lock.
 - [ ] Skip a `workflow_job` delivery older than 24 hours in the recovery
       pass. Count the extra history pages that the event adds, and check
       that the pass stays inside the GitHub rate limit.
 - [ ] Test the cases: an existing label, a new label, the macOS rule, the
       switch off, a refused name, a job with two labels, two names that
-      differ only in case, two jobs with one new name, a deleted template,
-      a deleted label that comes back, and the limit.
+      differ only in case, two jobs with one new name, a deleted template
+      that gives its saved values, and a deleted label that comes back.
 
 ## Milestone 7: API
 
@@ -440,8 +327,8 @@ Depends on: 4
 - [ ] Add the endpoints that read and change the switch and the prefix
       rules. Add the origin to the label view and the missing labels to the
       Jobs data.
-- [ ] Add the API side of Decision 6 to the label delete. This TODO waits
-      for Decision 6.
+- [ ] Add the template state of each rule, active or deleted, to the rule
+      view, and the removal date to the view of an automatic label.
 - [ ] Run `npm --prefix ts run api:generate`.
 
 ## Milestone 8: Dashboard
@@ -452,8 +339,8 @@ Depends on: 1, 7
 
 - [ ] Build the "New labels" section and the rule dialog in
       `ts/app/src/screens/settings/`, as the mockups show.
-- [ ] Show the origin in the label list and the delete dialog of
-      Decision 6.
+- [ ] Show the origin and the removal date of an automatic label in the
+      label list, and a deleted template in the rule list.
 - [ ] Add the notices to `ts/app/src/view/jobs-notices.ts` and
       `ts/app/src/screens/jobs/live-notices.tsx`.
 - [ ] Add tests beside the view code, and check the screens in a browser.
@@ -462,11 +349,23 @@ Depends on: 1, 7
 
 Depends on: 3, 6
 
-- [ ] Build the option of Decision 8 that the user chooses. Remove this
-      milestone when the spike shows that GitHub sends the waiting job to
-      the new scale set.
+- [ ] Build what the spike selects under Decision 8: nothing more, E, or
+      B. Remove this milestone when the spike shows that GitHub sends the
+      waiting job to the new scale set.
 
-## Milestone 10: Verification, commit, review, and pull request
+## Milestone 10: Removal of unused automatic labels
+
+Depends on: 4, 5
+
+This builds Decision 7F.
+
+- [ ] Add the hourly removal worker to the control plane. It deletes each
+      automatic label whose last job is more than 30 days old, through the
+      dashboard delete, and then reconciles the scale sets.
+- [ ] Test a label at 29 and at 31 days, a label with no job, a label that
+      the customer edited, and a removed label that a new job brings back.
+
+## Milestone 11: Verification, commit, review, and pull request
 
 Depends on: every other milestone
 
