@@ -1,6 +1,5 @@
 //! Label controls use GitHub acceptance and preserve immutable job history.
 
-use std::error;
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
@@ -9,12 +8,12 @@ use uuid::Uuid;
 
 use crate::access::Principal;
 use crate::error::{Error, ErrorResultExt, Result, ServiceResultExt};
+use crate::pages::PageServices;
 use crate::state::{ApiState, query};
 use crate::wire::access::{Success, WorkspacePath};
 use crate::wire::settings::{LabelFit, LabelInput, LabelPath, LabelView};
 
 use super::{label_facts::Facts, label_views};
-use crate::pages::PageServices;
 
 pub(super) async fn read(
     state: &ApiState,
@@ -101,19 +100,8 @@ pub(crate) async fn create(
         .require_role(&principal, path.workspace_id, true)
         .await?;
     let label = label_views::stored(state.runtime.identifier(), input)?;
-    if let Err(error) = state
-        .github
-        .prepare_label(workspace_id, label.clone())
-        .await
-    {
-        return Err(label_failure(&error));
-    }
-    let saved = label.clone();
-    query(state.store.clone(), move |store| {
-        store.create_label(workspace_id, &saved)
-    })
-    .await?;
-    state.github.reconcile_labels(workspace_id).await.api()?;
+    let label_id = label.label().id.to_string();
+    state.github.create_label(workspace_id, label).await.api()?;
     Ok(Json(
         read(
             &state,
@@ -122,7 +110,7 @@ pub(crate) async fn create(
         )
         .await?
         .into_iter()
-        .find(|saved| saved.id == label.id.to_string())
+        .find(|saved| saved.id == label_id)
         .ok_or(Error::NotFound)?,
     ))
 }
@@ -149,7 +137,7 @@ pub(crate) async fn update(
     }
     let label = label_views::stored(path.label_id, input)?;
     query(state.store.clone(), move |store| {
-        store.update_label(workspace_id, &label)
+        store.update_label(workspace_id, label.label())
     })
     .await?;
     Ok(Json(
@@ -182,25 +170,4 @@ pub(crate) async fn remove(
     .await?;
     state.github.reconcile_labels(workspace_id).await.api()?;
     Ok(Json(Success { ok: true }))
-}
-
-fn label_failure(error: &ciproxy_github::error::Error) -> Error {
-    let mut source: Option<&(dyn error::Error + 'static)> = Some(error);
-    while let Some(current) = source {
-        if let Some(sdk) = current.downcast_ref::<scaleset::Error>()
-            && let Some(response) = sdk.api_error()
-            && response.method == reqwest::Method::POST
-            && reqwest::Url::parse(&response.url)
-                .ok()
-                .is_some_and(|url| url.path().ends_with("/runnerscalesets"))
-            && matches!(response.status.as_u16(), 400 | 422)
-            && let Some(exception) = &response.exception
-        {
-            return Error::LabelRefused {
-                message: exception.message.clone(),
-            };
-        }
-        source = current.source();
-    }
-    Error::Unavailable
 }

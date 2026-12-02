@@ -3,6 +3,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use ciproxy_github::error::{CreateLabelError, WorkspaceText};
 use internal_error::{ErrorContract, InternalError};
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -72,7 +73,7 @@ pub enum Error {
     #[error("[api] GitHub refused this label name")]
     LabelRefused {
         /// GitHub validation text from a refused scale-set creation.
-        message: String,
+        message: WorkspaceText,
     },
     /// GitHub or an agent cannot currently complete the operation.
     #[error("[api] service is temporarily unavailable")]
@@ -115,7 +116,7 @@ impl IntoResponse for Error {
             Self::Conflict => "This action conflicts with the current workspace state.".to_owned(),
             Self::ReviewRequired => "Review this paid change again before you pay.".to_owned(),
             Self::InvalidInput => "Check the request and try again.".to_owned(),
-            Self::LabelRefused { message } => message,
+            Self::LabelRefused { message } => message.for_workspace().to_owned(),
             Self::Unavailable => "The action could not finish. Try again.".to_owned(),
             Self::Internal(_) => "The request could not finish. Try again.".to_owned(),
         };
@@ -148,6 +149,36 @@ impl<T> ServiceResultExt<T> for ciproxy_github::error::Result<T> {
         }
     }
 }
+
+impl<T> ServiceResultExt<T> for std::result::Result<T, CreateLabelError> {
+    #[track_caller]
+    fn api(self) -> Result<T> {
+        match self {
+            Ok(value) => Ok(value),
+            Err(CreateLabelError::Refused { message }) => Err(Error::LabelRefused { message }),
+            Err(CreateLabelError::Unchecked(_)) => Err(Error::Unavailable),
+            Err(CreateLabelError::NotSaved(source)) => Err(source).api(),
+            Err(CreateLabelError::Unreconciled(source)) => Err(source).api(),
+        }
+    }
+}
+
+impl<T> ServiceResultExt<T> for ciproxy_store_interface::error::Result<T> {
+    #[track_caller]
+    fn api(self) -> Result<T> {
+        match self {
+            Ok(value) => Ok(value),
+            Err(ciproxy_store_interface::error::Error::NotFound) => Err(Error::NotFound),
+            Err(ciproxy_store_interface::error::Error::Conflict) => Err(Error::Conflict),
+            Err(
+                ciproxy_store_interface::error::Error::InvalidValue
+                | ciproxy_store_interface::error::Error::InvalidReference,
+            ) => Err(Error::InvalidInput),
+            Err(source) => Err(Error::internal(source)),
+        }
+    }
+}
+
 impl<T> ServiceResultExt<T> for ciproxy_gateway::error::Result<T> {
     #[track_caller]
     fn api(self) -> Result<T> {
@@ -160,3 +191,7 @@ impl<T> ServiceResultExt<T> for ciproxy_gateway::error::Result<T> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "_tests_/error_tests.rs"]
+mod error_tests;

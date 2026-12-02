@@ -1,6 +1,5 @@
 //! Controlled API boundaries around real PostgreSQL App coordination.
 
-use ciproxy_store_interface::github_lifecycle::LifecycleEvent;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -15,7 +14,9 @@ use ciproxy_github::installation_state::{InstallationApi, InstalledApp};
 use ciproxy_github::persistence::StoreAdapter;
 use ciproxy_github::rest::GitHubRest;
 use ciproxy_github::runtime::Runtime;
+use ciproxy_github::scale_sets::ScaleSetFactory;
 use ciproxy_store_interface::github::{Repository, RunFacts};
+use ciproxy_store_interface::github_lifecycle::LifecycleEvent;
 use ciproxy_store_interface::installation_links::{InstallationClaim, InstallationRecovery};
 use ciproxy_store_interface::store::Store;
 use tokio::sync::oneshot;
@@ -248,6 +249,20 @@ impl Fixture {
         store: Arc<dyn Store>,
         installations: Arc<dyn InstallationApi>,
     ) -> Arc<dyn GitHubApp> {
+        self.app_with_ports(
+            store,
+            installations,
+            Arc::new(ResourceFactory(self.resources.clone())),
+        )
+    }
+
+    /// Use the given installation API and scale-set factory with the fixture.
+    pub(super) fn app_with_ports(
+        &self,
+        store: Arc<dyn Store>,
+        installations: Arc<dyn InstallationApi>,
+        scale_sets: Arc<dyn ScaleSetFactory>,
+    ) -> Arc<dyn GitHubApp> {
         if let Some(workspace) = *self.authority.target.lock().unwrap() {
             let current = self.state.current.lock().unwrap().clone().unwrap();
             seed_installation_choice(store.as_ref(), &current, workspace, 41);
@@ -261,7 +276,7 @@ impl Fixture {
             store: adapter.clone(),
             outbox: adapter,
             rest: self.remote.clone(),
-            scale_sets: Arc::new(ResourceFactory(self.resources.clone())),
+            scale_sets,
             authority: self.authority.clone(),
             lifecycle: self.output.clone(),
             runtime: self.runtime.clone(),

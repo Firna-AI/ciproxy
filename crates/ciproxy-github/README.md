@@ -261,8 +261,8 @@ commands, fixture contracts, and cleanup for the live probes.
   throttle deadline across recovery passes.
 - [src/timing.rs](src/timing.rs) recovers real job times and completions.
 
-- [src/app/mod.rs](src/app/mod.rs) owns `GitHubApp` and its role and
-  lifecycle callbacks.
+- [src/app/mod.rs](src/app/mod.rs) owns `GitHubApp`, its role and lifecycle
+  callbacks, and `create_label`, which checks, saves, and reconciles a label.
 - [src/hooks.rs](src/hooks.rs) verifies and dispatches webhook deliveries.
 - [src/auth](src/auth) signs App JWTs and rotates installation tokens.
 - [src/installation_state.rs](src/installation_state.rs) reads authoritative

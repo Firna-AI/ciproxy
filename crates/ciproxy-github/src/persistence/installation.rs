@@ -2,9 +2,10 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use ciproxy_store_interface::error;
 use ciproxy_store_interface::installation_association::SignedInstallation;
 use ciproxy_store_interface::installation_links::{InstallationClaim, OrganizationActivation};
-use ciproxy_store_interface::labels::Label;
+use ciproxy_store_interface::labels::{CheckedLabel, Label};
 use ciproxy_store_interface::organizations::{AppState, Organization};
 use ciproxy_store_interface::scale_sets::{ScaleSet, ScaleSetBinding};
 use uuid::Uuid;
@@ -13,7 +14,7 @@ use crate::error::Result;
 
 use super::lease::Lease;
 use super::session::{ListenerTarget, SessionStore};
-use super::{StoreAdapter, query};
+use super::{StoreAdapter, query, store_query};
 
 /// Store operations used only by App installation orchestration.
 #[cfg_attr(test, unimock::unimock(api = InstallationStoreMock))]
@@ -50,6 +51,8 @@ pub trait InstallationStore: Send + Sync {
     async fn confirm_admin(&self, workspace_id: Uuid) -> Result<()>;
     /// Read retained workspace labels, including edits and deletions.
     async fn labels(&self, workspace_id: Uuid) -> Result<Vec<Label>>;
+    /// Insert a workspace label and keep the store error so callers can detect conflicts.
+    async fn create_label(&self, workspace_id: Uuid, label: CheckedLabel) -> error::Result<()>;
     /// Read active and retired bindings until their remote cleanup is confirmed.
     async fn scale_sets(&self, organization: &Organization) -> Result<Vec<ScaleSet>>;
     /// Read a retained managed group across this GitHub account's registrations.
@@ -150,6 +153,12 @@ impl InstallationStore for StoreAdapter {
     }
     async fn labels(&self, workspace_id: Uuid) -> Result<Vec<Label>> {
         query(self.store.clone(), move |store| store.labels(workspace_id)).await
+    }
+    async fn create_label(&self, workspace_id: Uuid, label: CheckedLabel) -> error::Result<()> {
+        store_query(self.store.clone(), move |store| {
+            store.create_label(workspace_id, label.label())
+        })
+        .await
     }
     async fn scale_sets(&self, organization: &Organization) -> Result<Vec<ScaleSet>> {
         let organization = organization.clone();

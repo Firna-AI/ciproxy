@@ -32,8 +32,14 @@ pub(super) async fn query<T: Send + 'static>(
     store: Arc<dyn Store>,
     action: impl FnOnce(&dyn Store) -> error::Result<T> + Send + 'static,
 ) -> Result<T> {
-    tokio::task::spawn_blocking(move || action(&*store))
-        .await
-        .internal()?
-        .internal()
+    store_query(store, action).await.internal()
+}
+
+/// Run a blocking store operation and keep its typed result.
+pub(super) async fn store_query<T: Send + 'static>(
+    store: Arc<dyn Store>,
+    action: impl FnOnce(&dyn Store) -> error::Result<T> + Send + 'static,
+) -> error::Result<T> {
+    let result = tokio::task::spawn_blocking(move || action(&*store)).await;
+    error::ResultExt::internal(result)?
 }

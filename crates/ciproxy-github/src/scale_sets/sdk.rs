@@ -10,9 +10,9 @@ use scaleset::{
 };
 
 use crate::auth::{AppJwt, ScaleSetJwt};
-use crate::error::{Error, Result, ResultExt};
+use crate::error::{Error, Result, ResultExt, WorkspaceText};
 
-use super::failure::{Operation, matches, missing};
+use super::failure::{Operation, matches, missing, refusal_message};
 use super::ownership::is_quarantined;
 use super::queue::SdkQueue;
 use super::{JitRegistration, MessageQueue, ScaleSetApi, ScaleSetFactory};
@@ -114,12 +114,16 @@ impl ScaleSetApi for SdkScaleSetApi {
         let spec = RunnerScaleSetSpec::new(label)
             .runner_group_id(group)
             .disable_update();
-        let created = self
-            .client
-            .create_runner_scale_set(&spec)
-            .await
-            .internal()?;
-        Ok(created.id.get())
+        match self.client.create_runner_scale_set(&spec).await {
+            Ok(created) => Ok(created.id.get()),
+            Err(error) => match refusal_message(&error) {
+                Some(message) => Err(Error::ScaleSetRefused {
+                    name: WorkspaceText::new(label),
+                    message: WorkspaceText::new(message),
+                }),
+                None => Err(error).internal(),
+            },
+        }
     }
 
     async fn open(&self, scale_set_id: i64, owner: &str) -> Result<Box<dyn MessageQueue>> {

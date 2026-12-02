@@ -6,6 +6,7 @@ mod bindings;
 mod coordination;
 mod delivery;
 mod installation;
+mod labels;
 mod lifecycle;
 mod linking;
 mod reconcile;
@@ -16,11 +17,11 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use ciproxy_store_interface::github_lifecycle::LifecycleEvent;
 use ciproxy_store_interface::installation_links::InstallationClaim;
-use ciproxy_store_interface::labels::Label;
+use ciproxy_store_interface::labels::CheckedLabel;
 use ciproxy_store_interface::organizations::{Organization, RepositoryAccess};
 use uuid::Uuid;
 
-use crate::error::Result;
+use crate::error::{CreateLabelError, Result};
 use crate::installation_state::InstallationApi;
 use crate::persistence::installation::InstallationStore;
 use crate::persistence::lifecycle::LifecycleStore;
@@ -97,8 +98,12 @@ pub enum InstallationOutcome {
 #[unimock::unimock(api=GitHubAppMock)]
 #[async_trait]
 pub trait GitHubApp: Send + Sync {
-    /// Check a new label with GitHub through the common binding reconciler.
-    async fn prepare_label(&self, workspace_id: Uuid, label: Label) -> Result<()>;
+    /// Check the name with GitHub, save the label, and reconcile the scale sets.
+    async fn create_label(
+        &self,
+        workspace_id: Uuid,
+        label: CheckedLabel,
+    ) -> std::result::Result<(), CreateLabelError>;
     /// Reconcile active label bindings and retired completion resources.
     async fn reconcile_labels(&self, workspace_id: Uuid) -> Result<()>;
     /// Resolve one saved exact requester claim without inferring a target.
@@ -147,8 +152,12 @@ pub struct AppService {
 
 #[async_trait]
 impl GitHubApp for AppService {
-    async fn prepare_label(&self, workspace_id: Uuid, label: Label) -> Result<()> {
-        self.validate_label(workspace_id, label).await
+    async fn create_label(
+        &self,
+        workspace_id: Uuid,
+        label: CheckedLabel,
+    ) -> std::result::Result<(), CreateLabelError> {
+        self.create_workspace_label(workspace_id, label).await
     }
     async fn reconcile_labels(&self, workspace_id: Uuid) -> Result<()> {
         self.reconcile_workspace_labels(workspace_id).await

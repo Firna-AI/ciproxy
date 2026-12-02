@@ -1,7 +1,7 @@
 //! Typed remote scale-set controls for App service integration scenarios.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -106,6 +106,9 @@ pub(super) struct Resources {
     pub(super) base_id: AtomicI64,
     pub(super) ensures: Mutex<Vec<(String, i64, Option<i64>)>>,
     pub(super) fail_next: AtomicBool,
+    /// Fail this one-based `ensure` call. A value of zero disables the failure.
+    pub(super) fail_on_ensure: AtomicUsize,
+    ensure_calls: AtomicUsize,
     names: Mutex<BTreeMap<String, i64>>,
     retired: Mutex<BTreeSet<i64>>,
 }
@@ -115,6 +118,8 @@ impl Resources {
             base_id: AtomicI64::new(53),
             ensures: Mutex::new(vec![]),
             fail_next: AtomicBool::new(false),
+            fail_on_ensure: AtomicUsize::new(0),
+            ensure_calls: AtomicUsize::new(0),
             names: Mutex::new(BTreeMap::new()),
             retired: Mutex::new(BTreeSet::new()),
         }
@@ -126,7 +131,10 @@ impl ScaleSetApi for Resources {
         Ok(None)
     }
     async fn ensure(&self, label: &str, group: i64, saved: Option<i64>, _: &[&str]) -> Result<i64> {
-        if self.fail_next.swap(false, Ordering::SeqCst) {
+        let call = self.ensure_calls.fetch_add(1, Ordering::SeqCst) + 1;
+        if self.fail_next.swap(false, Ordering::SeqCst)
+            || self.fail_on_ensure.load(Ordering::SeqCst) == call
+        {
             return Err(Error::AccessUnavailable(503));
         }
         self.ensures

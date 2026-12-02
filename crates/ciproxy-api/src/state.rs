@@ -10,7 +10,7 @@ use ciproxy_store_interface::store::Store;
 
 use crate::access::DashboardAccess;
 use crate::capacity::MachineCapacity;
-use crate::error::{Error, ErrorResultExt, Result};
+use crate::error::{ErrorResultExt, Result, ServiceResultExt};
 use crate::installations::InstallationAdministration;
 use crate::runtime::Runtime;
 
@@ -58,17 +58,8 @@ pub(crate) async fn query<T: Send + 'static>(
     store: Arc<dyn Store>,
     action: impl FnOnce(&dyn Store) -> ciproxy_store_interface::error::Result<T> + Send + 'static,
 ) -> Result<T> {
-    let result = tokio::task::spawn_blocking(move || action(store.as_ref()))
+    tokio::task::spawn_blocking(move || action(store.as_ref()))
         .await
-        .internal()?;
-    match result {
-        Ok(value) => Ok(value),
-        Err(ciproxy_store_interface::error::Error::NotFound) => Err(Error::NotFound),
-        Err(ciproxy_store_interface::error::Error::Conflict) => Err(Error::Conflict),
-        Err(
-            ciproxy_store_interface::error::Error::InvalidValue
-            | ciproxy_store_interface::error::Error::InvalidReference,
-        ) => Err(Error::InvalidInput),
-        Err(source) => Err(Error::internal(source)),
-    }
+        .internal()?
+        .api()
 }

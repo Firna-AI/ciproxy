@@ -24,7 +24,6 @@ getrandom = "0.4.3"
 internal-error = { workspace = true }
 reqwest = { version = "0.13.5", features = ["json", "form", "query"] }
 rust_decimal = "1.43.0"
-scaleset = "0.2.0"
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -47,6 +46,7 @@ diesel = { version = "2.3.14", features = ["postgres"] }
 hex = "0.4.3"
 hmac = "0.13.0"
 http-body-util = "0.1.5"
+scaleset = "0.2.0"
 tower = { version = "0.5.3", features = ["util"] }
 url = "2.5.8"
 rcgen = "0.14.10"

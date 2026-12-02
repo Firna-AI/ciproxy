@@ -2,7 +2,8 @@
 
 use std::time::Duration;
 
-use ciproxy_github::error::Error;
+use ciproxy_github::error::{CreateLabelError, Error};
+use ciproxy_store_interface::labels::CheckedLabel;
 use ciproxy_store_interface::organizations::RepositoryAccess;
 use diesel::prelude::*;
 use diesel::sql_types::Bool;
@@ -162,8 +163,9 @@ async fn refused_label_keeps_repository_access_saved_while_validation_waits_for_
         .remove(0);
     label.id = id(88);
     label.name = "refused-label".to_owned();
+    let label = CheckedLabel::new(label).unwrap();
     let mut validation =
-        tokio::spawn(async move { validator.prepare_label(target.workspace_id, label).await });
+        tokio::spawn(async move { validator.create_label(target.workspace_id, label).await });
     let mut completed = None;
     let ordered = timeout(Duration::from_secs(10), async {
         tokio::select! {
@@ -204,7 +206,10 @@ async fn refused_label_keeps_repository_access_saved_while_validation_waits_for_
         "access edit failed: {edit_result:?}"
     );
     assert!(
-        matches!(validation_result, Err(Error::AccessUnavailable(422))),
+        matches!(
+            validation_result,
+            Err(CreateLabelError::Unchecked(Error::AccessUnavailable(422)))
+        ),
         "GitHub must refuse the candidate: {validation_result:?}"
     );
     assert_eq!(
