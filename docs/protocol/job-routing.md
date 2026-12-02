@@ -226,7 +226,8 @@ and a mini PC whose disk limits concurrent jobs.
 - [Connection](agent.md#connection) says when an own machine is offline.
 - The dashboard shows no slots for an offline machine.
 - ciproxy starts no runner on an offline machine.
-- New jobs run on the other own machines and on Boat.
+- New jobs run on the other own machines of their platform. The jobs of a
+  label whose platform Boat serves can also run on Boat.
 - Ready warm runners of an offline machine that still reach GitHub keep
   taking jobs.
 - ciproxy does not stop or re-run the running jobs of an offline machine.
@@ -239,8 +240,8 @@ and a mini PC whose disk limits concurrent jobs.
   machines only and wait there for free slots and available job disk.
 - ciproxy keeps trying Boat for the waiting jobs, as
   [Refused sandboxes](overflow.md#refused-sandboxes) says.
-- A job that no own machine can run waits until Boat starts a sandbox for
-  it.
+- A job of a label whose platform Boat serves, and that no own machine can
+  run, waits until Boat starts a sandbox for it.
 
 ### Queue time limit of GitHub
 
