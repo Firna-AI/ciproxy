@@ -314,6 +314,10 @@ Depends on: 4, 5
 - [ ] For a job with one missing `ciproxy` label, pick the rule, then
       create the label through the create path, or record a missing label.
       Record a job with more than one label as a missing label.
+- [ ] Retry the scale set reconcile of a label that `create_label` saved
+      but could not reconcile, the `Unreconciled` error. Today
+      `Maintenance::reconcile` in `crates/ciproxy-api/src/maintenance.rs`
+      retries only workspaces with retired labels.
 - [ ] Skip a `workflow_job` delivery older than 24 hours in the recovery
       pass. Count the extra history pages that the event adds, and check
       that the pass stays inside the GitHub rate limit.
