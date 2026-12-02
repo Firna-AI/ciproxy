@@ -28,6 +28,6 @@ gcloud storage cp "${generation_options[@]}" \
     "$artifacts/vmlinux" "$artifacts/upstream-software.json" \
     "$artifacts/software-report.json" \
     "$artifacts/firecracker.tar.zst" "$artifacts/firecracker-content.sha256" \
-    "$artifacts/downloads.json" \
-    "$artifacts/manifest.json" "$artifacts/measurement.json" \
+    "$artifacts/downloads.json" "$artifacts/measurement.json" \
     "$artifacts/SHA256SUMS" "$destination/"
+gcloud storage cp "${generation_options[@]}" "$artifacts/manifest.json" "$destination/"

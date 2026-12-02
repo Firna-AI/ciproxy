@@ -17,23 +17,34 @@ gcloud container clusters get-credentials ciproxy-shared \
 
 ## Publish job images
 
-No code in this repository builds or publishes the job images yet. Publish
-each image to the private bucket `ciproxy-<env>-images-<project>` after
+Publish Linux job images to the private bucket after
 [key registration](setup.md#9-register-the-cdn-signing-key) and
 [HTTPS verification](setup.md#10-enable-uptime-alerts). The deploy identity
 cannot write this bucket.
-Use the operator account, or grant a separate publisher
-`roles/storage.objectCreator`, which can add objects but not replace or
-delete them. Put each file under `images/` with a new name.
+Set the bucket name for the target environment.
 
 ```sh
 IMAGE_BUCKET="ciproxy-$DEPLOY_ENV-images-$PROJECT_ID"
-gcloud storage buckets add-iam-policy-binding "gs://$IMAGE_BUCKET" \
-  --member=PUBLISHER --role=roles/storage.objectCreator
-gcloud storage cp FILE "gs://$IMAGE_BUCKET/images/NAME"
 ```
 
-Then check the signed access. Set `KEY_NAME` to the current value of
+Use the operator account or grant a separate publisher both roles on this
+bucket. Storage Object Creator lets the publisher upload new objects.
+Storage Object Viewer lets the image ID check list and read earlier releases.
+
+```sh
+gcloud storage buckets add-iam-policy-binding "gs://$IMAGE_BUCKET" \
+  --member=PUBLISHER --role=roles/storage.objectCreator
+gcloud storage buckets add-iam-policy-binding "gs://$IMAGE_BUCKET" \
+  --member=PUBLISHER --role=roles/storage.objectViewer
+```
+
+Use the [Linux job image publish command][publisher] with the image
+artifacts, `$IMAGE_BUCKET`, and a fresh release directory.
+
+[publisher]: ../crates/ciproxy-control-plane/README.md#publish-a-linux-job-image
+
+Then check the signed access. Replace `NAME` in the probe URLs with the
+path printed as `JOB_IMAGE_MANIFEST_PATH`. Set `KEY_NAME` to the value of
 `CDN_SIGNING_KEY_NAME`. The probe reads the exact secret version N that this
 name selects, never `latest`, into a private directory. The example uses
 the main preview host:

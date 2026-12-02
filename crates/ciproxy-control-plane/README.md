@@ -164,7 +164,9 @@ Keep credentials in mounted private files.
 See [runtime deployment](../../deploy/runtime.md) for secret file names.
 See [container packaging](container.md) for build and non-root execution.
 
-Publish a checked image release with an explicit credential file:
+### Publish a Linux job image
+
+Publish the checked image release with an explicit credential file.
 
 ```sh
 export CIPROXY_GCLOUD_CREDENTIALS_FILE=/PRIVATE/google-credentials.json
@@ -178,7 +180,8 @@ script passes as `CIPROXY_IMAGE_ROOT`. It refuses a reused image ID when an
 earlier release at any depth under that root has a different archive
 SHA-256.
 Object generation preconditions prevent it from replacing existing artifacts.
-Use a fresh release directory after a partial or failed upload.
+The publisher uploads `manifest.json` last. If the data upload fails, the
+new release folder has no manifest. Retry in a fresh release directory.
 The command prints no manifest selector when an upload fails.
 The edge keeps the `/images/` prefix when it reads bucket objects.
 Set `JOB_IMAGE_MANIFEST_PATH` to the printed relative manifest path.

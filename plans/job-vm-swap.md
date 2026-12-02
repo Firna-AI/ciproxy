@@ -384,6 +384,51 @@ Answered on 2 December 2026: D. Review finding 1 found it on 23 November
   release.
 - **Action:** ask the user, because D adds a refusal at publication.
 
+### 7. Concurrent publishers can share one image ID
+
+Open. Review finding 10 of 2 December 2026.
+
+- **Severity:** High. **Likelihood:** Rare. **Effort:** Medium.
+- **Source:** Review.
+- **Category:** Product bug.
+- **Location:** `image/publish.sh` and `image/publish_release_check.py`.
+- **Background:** The publisher scans the earlier releases for the image ID
+  and then uploads. Each upload has a generation precondition, but only on
+  the object names of its own folder. The manifest is now the last write.
+- **Problem:** Two publishers can both finish the scan before either
+  uploads. With separate folders, both uploads succeed with one ID and two
+  archives.
+- **Impact if no action:** Machines with one archive skip the other, and
+  fresh machines can run other software under the same ID.
+- **Root question:** How does each Linux image ID stay tied to one archive?
+- **Options:**
+  - **A.** Publish through one writer per image root. Cost: it changes
+    where operators run uploads. Effort: Medium.
+  - **B.** After the archive upload, create one record per image ID that
+    holds its archive SHA-256, with a create-only precondition, before the
+    manifest. On a conflict, compare the stored SHA-256. Cost: a failed
+    manifest write can leave the ID reserved. Effort: Medium.
+  - **C.** Add the archive SHA-256 to the update identity on machines and
+    in the control plane. Cost: changes image delivery and storage, and
+    reopens decision 6. Effort: Large.
+  - **D.** Name each release folder by its image ID, as the macOS
+    publisher does. Cost: the deployment command loses its free release
+    name, and a retry must resume the same folder. Effort: Medium.
+  - **E.** Let the control plane store each offered image ID with its
+    archive SHA-256, and refuse to offer an ID with another SHA-256.
+    Cost: a migration, a new refusal, and a protocol change. Effort:
+    Medium.
+- **Left out:** A second scan, because two publishers can still pass it at
+  once. A lock object, because the publisher cannot delete it.
+- **Wider fix:** E. It works at the one place that decides every offer,
+  also for an upload that skips the publisher.
+- **Previous examples:** The macOS publisher writes its manifest with a
+  create-only condition (`image/macos/publish.sh`).
+- **Recommendation:** B. One small record closes the race and keeps
+  retries in a fresh folder.
+- **Action:** ask the user, because B reserves an ID even when the final
+  manifest write fails.
+
 ## Milestone 1: Documentation and protocol
 
 Depends on: none
@@ -465,6 +510,10 @@ Apply decision 6, option D.
 - [x] Update `image/README.md` and `crates/ciproxy-control-plane/README.md`.
 - [x] Delete `plans/follow-ups/linux-image-id-reuse.md`, because this
       milestone does its work.
+- [x] Write the manifest last, test both entry points against a release
+      in a sibling folder, and make the deployment runbook use the checked
+      command with read rights.
+- [ ] Apply the answer of decision 7.
 
 ## Milestone 4: Verification, commit, review, and pull request
 

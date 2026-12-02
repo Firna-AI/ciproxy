@@ -256,6 +256,8 @@ bash image/check-runner.sh
 The publisher verifies `SHA256SUMS` before it checks earlier releases.
 It refuses a reused image ID when an earlier release has a different
 archive SHA-256. It warns when both the ID and archive SHA-256 match.
+The publisher uploads `manifest.json` after every other file succeeds.
+A failed data upload leaves a new release folder without a manifest.
 Serve those checksums with the artifacts through the download site.
 Check for a new runner each week and rebuild for each release.
 Ship a required security update at once.

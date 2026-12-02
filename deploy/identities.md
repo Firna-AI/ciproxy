@@ -148,8 +148,8 @@ pods in the shared pod range. See [namespace setup](setup.md#2-bootstrap).
 The Cloudflare zone operator delegates app/get and adds the apex A record.
 Registrar name servers and Workspace mail stay unchanged. A repository admin
 creates GitHub environments and variables. A separate image publisher can
-receive `roles/storage.objectCreator` on one job-image bucket. The static
-deploy account cannot publish job images.
+use the [job-image bucket grants](operations.md#publish-job-images) on one
+bucket. The static deploy account cannot publish job images.
 
 ## Baseline admission
 
