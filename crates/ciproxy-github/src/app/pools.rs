@@ -4,6 +4,8 @@ use ciproxy_store_interface::github::Repository;
 use ciproxy_store_interface::organizations::{Organization, RepositoryAccess};
 use ciproxy_store_interface::scale_sets::RunnerPool;
 
+use super::AppId;
+
 /// The managed runner group of one pool, after its sync on GitHub.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct PoolGroup {
@@ -25,11 +27,14 @@ pub(crate) fn active_pools(organization: &Organization) -> Vec<RunnerPool> {
     pools
 }
 
-/// The managed group name of one pool, from the stable GitHub organization ID.
-pub(crate) fn group_name(github_id: i64, pool: RunnerPool) -> String {
+/// The managed group name of one pool, from the GitHub App ID of this
+/// environment and the stable GitHub organization ID. The App ID keeps the
+/// groups of two environments in one organization apart.
+pub(crate) fn group_name(app_id: &AppId, github_id: i64, pool: RunnerPool) -> String {
+    let app_id = app_id.as_str();
     match pool {
-        RunnerPool::Private => format!("ciproxy-{github_id}"),
-        RunnerPool::Public => format!("ciproxy-{github_id}-public"),
+        RunnerPool::Private => format!("ciproxy-{app_id}-{github_id}"),
+        RunnerPool::Public => format!("ciproxy-{app_id}-{github_id}-public"),
     }
 }
 

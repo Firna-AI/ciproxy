@@ -3,13 +3,14 @@
 use std::collections::HashSet;
 
 use ciproxy_protocol::identifiers::RunnerId;
+use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::VmSize;
 use ciproxy_protocol::runners::RunnerPool;
 
 use crate::actions::{Action, Destination, StartReason, StartRunner, StopReason};
 use crate::boat::{Sandbox, SandboxId};
 use crate::capacity::Usage;
-use crate::snapshot::{Label, Runner, RunnerState, Snapshot, WaitingJob};
+use crate::snapshot::{Label, Runner, RunnerState, Snapshot, WaitingJob, warm_label};
 
 pub(crate) struct Plan {
     pub(crate) actions: Vec<Action>,
@@ -66,6 +67,7 @@ impl Plan {
             target: job.target.clone(),
             organization_id: job.target.organization_id.clone(),
             label: label.name.clone(),
+            platform: label.platform,
             requested_size: label.size,
             size,
             destination,
@@ -90,7 +92,10 @@ pub(crate) fn private(runner: &Runner) -> bool {
 }
 
 pub(crate) fn warm_candidate(runner: &Runner) -> bool {
-    runner.label.0 == "ciproxy" && idle(runner) && private(runner)
+    (runner.label.0 == warm_label(Platform::LinuxX64)
+        || runner.label.0 == warm_label(Platform::MacosArm64))
+        && idle(runner)
+        && private(runner)
 }
 
 pub(crate) fn label_for<'a>(snapshot: &'a Snapshot, runner: &Runner) -> Option<&'a Label> {

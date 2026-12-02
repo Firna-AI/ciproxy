@@ -11,6 +11,7 @@ mod delivery_worker_tests;
 mod fake_http;
 mod foreign_timing_support;
 mod foreign_timing_tests;
+mod group_lookup_http_tests;
 mod inactive_listener_tests;
 mod installation_tests;
 mod jit_tests;

@@ -6,6 +6,7 @@ use ciproxy_store_interface::organizations::{
 };
 use ciproxy_store_interface::scale_sets::RunnerPool;
 
+use crate::app::AppId;
 use crate::app::pools::{active_pools, group_name, pool_repositories};
 
 use super::support::organization;
@@ -109,6 +110,13 @@ fn a_repository_that_turned_public_leaves_the_private_group_at_the_next_sync() {
 
 #[test]
 fn each_pool_has_its_own_stable_group_name() {
-    assert_eq!(group_name(17, RunnerPool::Private), "ciproxy-17");
-    assert_eq!(group_name(17, RunnerPool::Public), "ciproxy-17-public");
+    let app_id = AppId::new("3571".to_owned());
+    assert_eq!(
+        group_name(&app_id, 17, RunnerPool::Private),
+        "ciproxy-3571-17"
+    );
+    assert_eq!(
+        group_name(&app_id, 17, RunnerPool::Public),
+        "ciproxy-3571-17-public"
+    );
 }

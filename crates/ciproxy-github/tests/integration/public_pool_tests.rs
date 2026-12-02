@@ -80,7 +80,7 @@ async fn the_switch_off_syncs_only_the_private_group_with_private_repositories()
     app.refresh_repositories(19).await.unwrap();
     assert_eq!(
         *fixture.remote.policies.lock().unwrap(),
-        vec![policy("ciproxy-17", false, &[23, 29], Some(47))]
+        vec![policy("ciproxy-3571-17", false, &[23, 29], Some(47))]
     );
     assert_eq!(
         *fixture.resources.ensures.lock().unwrap(),
@@ -101,8 +101,8 @@ async fn the_switch_on_syncs_a_public_group_and_one_scale_set_for_each_label() {
     assert_eq!(
         *fixture.remote.policies.lock().unwrap(),
         vec![
-            policy("ciproxy-17", false, &[23, 29], Some(47)),
-            policy("ciproxy-17-public", true, &[31], None),
+            policy("ciproxy-3571-17", false, &[23, 29], Some(47)),
+            policy("ciproxy-3571-17-public", true, &[31], None),
         ]
     );
     assert_eq!(
@@ -138,8 +138,8 @@ async fn the_switch_on_syncs_a_public_group_and_one_scale_set_for_each_label() {
     assert_eq!(
         *fixture.remote.policies.lock().unwrap(),
         vec![
-            policy("ciproxy-17", false, &[23], Some(47)),
-            policy("ciproxy-17-public", true, &[31], Some(PUBLIC_GROUP)),
+            policy("ciproxy-3571-17", false, &[23], Some(47)),
+            policy("ciproxy-3571-17-public", true, &[31], Some(PUBLIC_GROUP)),
         ]
     );
     assert_eq!(saved(&*database.store, target, RunnerPool::Public), public);
@@ -185,7 +185,7 @@ async fn the_switch_off_retires_only_the_public_scale_sets_and_keeps_both_groups
     app.refresh_repositories(19).await.unwrap();
     assert_eq!(
         *fixture.remote.policies.lock().unwrap(),
-        vec![policy("ciproxy-17", false, &[23, 29], Some(47))]
+        vec![policy("ciproxy-3571-17", false, &[23, 29], Some(47))]
     );
     assert_eq!(*fixture.resources.removed.lock().unwrap(), vec![153]);
     assert_eq!(state(store, target, &public), ScaleSetState::Removed);
@@ -199,7 +199,7 @@ async fn the_switch_off_retires_only_the_public_scale_sets_and_keeps_both_groups
     assert_eq!(
         fixture.remote.policies.lock().unwrap().last(),
         Some(&policy(
-            "ciproxy-17-public",
+            "ciproxy-3571-17-public",
             true,
             &[31],
             Some(PUBLIC_GROUP)
@@ -245,7 +245,7 @@ async fn an_admin_edit_saves_the_switch_only_after_github_accepts_it() {
     assert_eq!(saved_choice(store), before);
     assert_eq!(
         fixture.remote.policies.lock().unwrap().last(),
-        Some(&policy("ciproxy-17", false, &[23, 29], Some(47)))
+        Some(&policy("ciproxy-3571-17", false, &[23, 29], Some(47)))
     );
     assert!(saved(store, target, RunnerPool::Public).is_empty());
     let private = saved(store, target, RunnerPool::Private);

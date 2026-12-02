@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use ciproxy_protocol::identifiers::{LabelName, MachineId, OrganizationId, RunnerId};
+use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{Slots, VmSize};
 
 use crate::actions::{Action, Destination, StartReason, StartRunner, StopReason};
@@ -28,6 +29,7 @@ fn public_job(age: u64) -> WaitingJob {
 
 fn public_start(size: VmSize, destination: Destination, reason: StartReason) -> Action {
     Action::StartRunner(Box::new(StartRunner {
+        platform: Platform::LinuxX64,
         target: public_target("a", "ciproxy"),
         organization_id: OrganizationId("a".into()),
         label: LabelName("ciproxy".into()),

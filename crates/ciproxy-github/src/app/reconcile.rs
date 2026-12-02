@@ -139,7 +139,7 @@ impl AppService {
             .restrict_runner_group(
                 organization.installation_id,
                 &organization.login,
-                &group_name(organization.github_id, pool),
+                &group_name(&self.app_id, organization.github_id, pool),
                 pool,
                 repository_ids,
                 saved_group,

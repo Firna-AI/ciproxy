@@ -8,8 +8,8 @@ This crate has no open licence.
 ## Responsibilities
 
 Keep App keys and installation tokens in the control plane.
-Maintain a private runner group for each organization, and a public runner
-group while its public switch is on.
+Maintain a private runner group for each organization and environment, and
+a public runner group while the public switch of the organization is on.
 Maintain one scale set for each organization, workspace label, and pool.
 Refuse each job of the public pool that the fork rule does not trust.
 Hold a database session lock while each GitHub message session runs.

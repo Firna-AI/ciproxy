@@ -169,8 +169,10 @@ Milestone 3 found the facts that these calls follow.
   `(organization_id, label_id, pool)`. `ScaleSet` and `RegistrationTarget`
   get `pool: RunnerPool`. Reason: today one organization has one scale set
   for each label, so a second group needs a second scale set.
-- **I4. Public group.** Its name is `ciproxy-<GitHub organization id>-public`
-  with `allows_public_repositories: true`. It holds the public repositories
+- **I4. Public group.** Its name is the private group name of the
+  environment with the suffix `-public`:
+  `ciproxy-<app id>-<organization id>-public`, with
+  `allows_public_repositories: true`. It holds the public repositories
   that the access allows. When the switch is off, ciproxy retires the
   scale sets of the public pool. The group stays on GitHub with no scale
   set, so no runner takes a job through it. Rejected: deleting the group,

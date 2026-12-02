@@ -170,7 +170,7 @@ async fn public_group_payload_allows_public_repositories_and_only_the_given_ids(
         .restrict_runner_group(
             19,
             "customer",
-            "ciproxy-17-public",
+            "ciproxy-3571-17-public",
             RunnerPool::Public,
             &[31],
             None,
@@ -184,7 +184,7 @@ async fn public_group_payload_allows_public_repositories_and_only_the_given_ids(
         .unwrap();
     assert_eq!(
         created.2,
-        json!({"name":"ciproxy-17-public","visibility":"selected","allows_public_repositories":true})
+        json!({"name":"ciproxy-3571-17-public","visibility":"selected","allows_public_repositories":true})
     );
     let selected = requests
         .iter()
