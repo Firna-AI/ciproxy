@@ -179,6 +179,68 @@ My calls, 23 November 2026:
   installs accept nothing new. Reason: GitHub ties the event to that
   permission.
 
+My calls, 2 December 2026, from the mockups of Milestone 1. A read-only
+options check found that the decisions and the calls above settle each one:
+
+- **Place and words.** The Labels tab ends with a "New labels" panel: the
+  switch, then the rules in prefix order. A whole rule row opens its
+  dialog. Jobs shows the notices above the live queue. The mockups give the
+  words. Reason: the design call "Notice" leaves the place and the words to
+  the mockups.
+- **Starting rules keep their prefix.** The dialog of `ciproxy` and of
+  `ciproxy-macos` shows the prefix with a lock and has no remove action. A
+  rule that an Admin added can change its prefix and can be removed.
+  Reason: a new prefix would remove a starting rule.
+- **Prefix check.** The rule dialog refuses a prefix that does not start
+  with `ciproxy`, and offers the prefix with `ciproxy-` in front. Reason:
+  the design call "Prefix rules" says that every prefix starts with
+  `ciproxy`.
+- **Deleted template in the rules.** The rule list marks a deleted template
+  "Deleted" and says "New labels get" with its saved platform and size. The
+  picker keeps the deleted label as the current choice. Reason: Decision
+  6E.
+- **Template of a label from a job.** The origin of a label from a job also
+  keeps the template label that it copied. Reason: the notice names the
+  template, and the rules can change later.
+- **Origin and removal day.** The label list and the edit dialog of a label
+  from a job name the workflow and the repository of its job, and its
+  removal day, as "Removed on 18 December unless a job uses it". The dialog
+  also says that a label that comes back copies its template again,
+  without the edits. Reason: the design call "Removal notice", and an Admin
+  learns before an edit that the edit goes with the label.
+- **Templates from jobs.** The template picker offers every label of the
+  workspace, also a label from a job. Reason: Decision 3A makes every label
+  a possible template, and Decision 6E covers such a template after its
+  removal.
+- **Rules while the switch is off.** The rules stay, and an Admin can change
+  them. Reason: the switch stops only the creation of labels.
+- **Notices.** A new label gets an info notice with its name, its template
+  with the platform and the size, the workflow and the repository of its
+  job, and the time. A missing name gets a warning with the count of its
+  jobs, the reason, the workflow and the repository, and the time of its
+  newest job. A refused name and a job with more labels get no action,
+  because the fix is in the workflow. Everyone but an Admin reads "Ask an
+  Admin" in place of an action. Reason: the other notices of the Jobs page
+  work this way.
+- **No count in the figures.** The jobs of a missing name count in no figure
+  of the Jobs page. Reason: ciproxy cannot see whether they still wait.
+- **Refusal text.** The notice of a name that GitHub refused shows the
+  refusal of GitHub, so the missing-label record keeps that text. Reason:
+  the design call "Name check" gives both ways one check, and the label
+  dialog shows the refusal of GitHub, as
+  [Custom labels](../docs/protocol/labels.md#custom-labels) says.
+- **Labels beside other labels.** A job that names a `ciproxy` label beside
+  other labels gets the warning also when the workspace has that label.
+  That warning ends 24 hours after its newest job. The design call "Events"
+  ignores only a job whose one label exists. Reason: GitHub never gives
+  such a job to a ciproxy runner, as the design call "One label for each
+  job" says.
+- **One wake for every new label.** The way to wake a waiting job that
+  Milestone 9 builds lives in the one create path, so it also serves a
+  label that an Admin adds. Reason: Decision 8 covers each job that waits
+  before its label exists, and the design call "One create path" gives
+  both ways one function.
+
 ## Milestone 1: Mockups
 
 Tags: mockup
@@ -189,31 +251,43 @@ The Settings Labels tab gets the switch and the prefix rules. The label
 list shows automatic labels. The Jobs page gets the notices for automatic
 and missing labels. Each screen has a mobile and a web variant.
 
-- [ ] Add the "New labels" section to
+- [x] Add the "New labels" section to
       `docs/mockups/src/screens/settings/labels.tsx`: the switch "Create
       labels from jobs" and the list of prefix rules.
-- [ ] Add a dialog screen that adds or edits a prefix rule: the prefix and
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Add a dialog screen that adds or edits a prefix rule: the prefix and
       the template label. Show the state where the prefix does not start
       with `ciproxy`.
-- [ ] Mark an automatic label in
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Mark an automatic label in
       `docs/mockups/src/screens/settings/label-list.tsx` with its
       repository and workflow.
-- [ ] Show a rule whose template label is deleted, as Decision 6E says:
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Show a rule whose template label is deleted, as Decision 6E says:
       the rule list marks the template as deleted and shows the size that
       new labels get.
-- [ ] Show the removal date of an automatic label in the label list, as
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Show the removal date of an automatic label in the label list, as
       Decision 7F and the design call "Removal notice" say.
-- [ ] Add the Jobs notices: a new automatic label, and a missing label for
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Add the Jobs notices: a new automatic label, and a missing label for
       each reason. The reasons are the switch is off, GitHub refused the
       name, and the job names more than one label.
-- [ ] Add the Mokly entries under
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Add the Mokly entries under
       `docs/mockups/src/entries/app/settings/` and
       `docs/mockups/src/entries/app/jobs/`. Keep each page at five screens
       or fewer.
-- [ ] Run `npm --prefix ts run mockups:check`. Smoke-test the changed
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Run `npm --prefix ts run mockups:check`. Smoke-test the changed
       pages.
-- [ ] Update the design and the TODOs of this plan for each problem that
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+- [x] Update the design and the TODOs of this plan for each problem that
       the mockups show.
+      Branch: `calummoore/labels-from-jobs-m1-mockups-cdlo`.
+
+The screenshots and the check logs of this milestone are under
+`.context/labels-from-queued-jobs/` in the workspace of its branch.
 
 ## Milestone 2: Documentation and protocol
 
@@ -271,8 +345,10 @@ Depends on: 2
 
 - [ ] Add a migration: the workspace switch on the settings row, the
       prefix rule table, the label origin columns, and the missing label
-      table. Seed the two starting rules for each workspace. Make the unique
-      index of active label names use the lower-case name.
+      table. The origin of a label from a job keeps its template label, and
+      a missing label of a refused name keeps the refusal of GitHub. Seed
+      the two starting rules for each workspace. Make the unique index of
+      active label names use the lower-case name.
 - [ ] Add the starting rules where `default_labels` in
       `crates/ciproxy-github/src/app/installation.rs` makes the default
       labels.
@@ -310,23 +386,28 @@ Depends on: 4, 5
 - [ ] Find the workspace from the installation. Skip a repository that the
       workspace does not allow, and skip a public repository.
 - [ ] For a job with one missing `ciproxy` label, pick the rule, then
-      create the label through the create path, or record a missing label.
-      Record a job with more than one label as a missing label.
+      create the label through the create path, or record a missing label
+      with its reason, and with the refusal of GitHub for a refused name.
+      Record a job that names a `ciproxy` label beside other labels as a
+      missing label, also when the workspace has that label.
 - [ ] Skip a `workflow_job` delivery older than 24 hours in the recovery
       pass. Count the extra history pages that the event adds, and check
       that the pass stays inside the GitHub rate limit.
 - [ ] Test the cases: an existing label, a new label, the macOS rule, the
-      switch off, a refused name, a job with two labels, two names that
-      differ only in case, two jobs with one new name, a deleted template
-      that gives its saved values, and a deleted label that comes back.
+      switch off, a refused name, a job with two labels, an existing label
+      beside another label, two names that differ only in case, two jobs
+      with one new name, a deleted template that gives its saved values,
+      and a deleted label that comes back.
 
 ## Milestone 7: API
 
 Depends on: 4
 
 - [ ] Add the endpoints that read and change the switch and the prefix
-      rules. Add the origin to the label view and the missing labels to the
-      Jobs data.
+      rules. Refuse a prefix that does not start with `ciproxy`, and a
+      remove or a new prefix of a starting rule. Add the origin to the
+      label view. Add the new labels from jobs with their templates, and the
+      missing labels, to the Jobs data.
 - [ ] Add the template state of each rule, active or deleted, to the rule
       view, and the removal date to the view of an automatic label.
 - [ ] Run `npm --prefix ts run api:generate`.
@@ -340,7 +421,8 @@ Depends on: 1, 7
 - [ ] Build the "New labels" section and the rule dialog in
       `ts/app/src/screens/settings/`, as the mockups show.
 - [ ] Show the origin and the removal date of an automatic label in the
-      label list, and a deleted template in the rule list.
+      label list and in its edit dialog, and a deleted template in the rule
+      list.
 - [ ] Add the notices to `ts/app/src/view/jobs-notices.ts` and
       `ts/app/src/screens/jobs/live-notices.tsx`.
 - [ ] Add tests beside the view code, and check the screens in a browser.
@@ -350,8 +432,9 @@ Depends on: 1, 7
 Depends on: 3, 6
 
 - [ ] Build what the spike selects under Decision 8: nothing more, E, or
-      B. Remove this milestone when the spike shows that GitHub sends the
-      waiting job to the new scale set.
+      B. Build it in the one create path, so that it also serves a label
+      that an Admin adds. Remove this milestone when the spike shows that
+      GitHub sends the waiting job to the new scale set.
 
 ## Milestone 10: Removal of unused automatic labels
 

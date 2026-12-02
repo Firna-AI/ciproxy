@@ -79,6 +79,18 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   with the free disk of its label, as `vm-disk.ts` gives it. In
   `job-details.ts`, ciproxy has no saved request for two jobs of the history, so
   their pages show an unknown request and the VM that ran each job.
+- The Labels tab of Settings ends with New labels: the switch Create labels
+  from jobs and the prefix rules, with the two rules that every workspace
+  starts with, ciproxy and ciproxy-macos. Labels from jobs are what-ifs of 18
+  November, 14:32, in `label-rules.ts`: mokly-ai creates labels from jobs since
+  3 November, and Cal Moore added the rule ciproxy-large. In the list and in
+  its edit dialog, each label that ciproxy created for a job names the
+  workflow and the repository of the job, and the day of its removal, 30 days
+  after its newest job, or after its creation while no job ran. Jobs tells of
+  a new label and of each name that ciproxy could not create, with the refusal
+  of GitHub for a refused name. In a second what-if, an Admin deleted
+  ciproxy-16vcpu, the template of the rule ciproxy-render, and the rule keeps
+  its platform and size.
 - A machine that gets its first job image takes no job until the image is
   ready. Every page that shows such a machine says so: the machine list and
   the machine page show it as Preparing, and Setup and Add a machine show it
@@ -163,8 +175,8 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   and a feature that ships later says "Coming later", through
   `src/components/tier-feature-list.tsx`.
 - One value has one format: `src/fixtures/format.ts` holds the money, count,
-  and date formats, and `unbroken()` keeps a short value such as a date on one
-  line.
+  date, and clock time formats, and `unbroken()` keeps a short value such as a
+  date on one line.
 - The look is Graphite: light and monochrome, Geist and Geist Mono, hairline
   borders, small radii, and black primary buttons. Colour marks status only,
   as a dot beside its word. Its tokens live in
@@ -294,6 +306,14 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   of the current image by the free disk of its label. It mirrors `RootSizing`
   of `ciproxy-agent`, and it holds the root size of the current image. No
   other mockup file repeats the rule or that size.
+- `src/fixtures/label-rules.ts`: labels from jobs. It holds the prefix rules,
+  the rule of a name, which is the longest prefix that the name starts with,
+  the labels that ciproxy created for jobs with the day of their removal, and
+  the names that jobs asked for and ciproxy did not create.
+  `src/screens/settings/new-labels.tsx` shows the switch and the rules on the
+  Labels tab, `rule-dialog.tsx` adds or edits a rule, and
+  `new-labels-scenes.ts` gives the section of each state. The notices of these
+  labels on Jobs come from `src/screens/jobs/label-job-notices.tsx`.
 - `src/fixtures/machines.ts`: the own machines of each moment. The machine
   cache and the Docker disks of a machine each hold the figures that it
   measured, or no figures when they are unavailable. A screen shows an

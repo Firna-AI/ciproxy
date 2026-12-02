@@ -8,13 +8,16 @@
 // 33 says: the add dialog refuses a name that breaks the rules, and the edit
 // dialog shows the name with a lock, beside Delete label, which a rename uses.
 // A label keeps its platform too: the add dialog asks for it, and the edit
-// dialog shows it with a lock. A macOS label runs on the Macs only.
+// dialog shows it with a lock. A macOS label runs on the Macs only. The edit
+// dialog of a label that ciproxy created for a job says under the name where
+// the label came from and when ciproxy removes it, as the list does.
 
 import { Action, LinkAction } from "../../components/actions.tsx";
 import { Dialog } from "../../components/dialog.tsx";
 import { TextField } from "../../components/fields.tsx";
 import { paths, type CataloguePath } from "../../components/paths.ts";
 import { unbroken } from "../../fixtures/format.ts";
+import { newLabel } from "../../fixtures/label-rules.ts";
 import { macScene } from "../../fixtures/macs.ts";
 import { machineScenes, type Machine } from "../../fixtures/machines.ts";
 import {
@@ -24,11 +27,13 @@ import {
   macosLabel,
   nothingFitsLabel,
   refusedLabel,
+  spaceRefusal,
   type Label,
 } from "../../fixtures/settings.ts";
 import { minimumFreeDiskGb } from "../../fixtures/sizes.ts";
 import { diskText, vmDiskBytes } from "../../fixtures/vm-disk.ts";
 import { FitNote } from "./label-fit.tsx";
+import { OriginNote } from "./label-origin.tsx";
 import { LabelPlaces, PlatformField } from "./label-platform.tsx";
 
 export type LabelDialogMode =
@@ -39,7 +44,8 @@ export type LabelDialogMode =
   | "refused-name"
   | "no-boat"
   | "add-macos"
-  | "edit-macos";
+  | "edit-macos"
+  | "automatic";
 
 type DialogCopy = {
   label: Label;
@@ -93,7 +99,7 @@ const dialogs: Record<LabelDialogMode, DialogCopy> = {
     edits: false,
     list: paths.settings,
     machines: steady,
-    nameError: `A label name cannot have spaces. Use ${refusedLabel.name.replaceAll(" ", "-")} instead.`,
+    nameError: `${spaceRefusal} Use ${refusedLabel.name.replaceAll(" ", "-")} instead.`,
   },
   "no-boat": {
     label: labelNamed("ciproxy-large"),
@@ -113,6 +119,12 @@ const dialogs: Record<LabelDialogMode, DialogCopy> = {
     edits: true,
     list: paths.labelsMacos,
     machines: macScene,
+  },
+  automatic: {
+    label: newLabel,
+    edits: true,
+    list: paths.automaticLabels,
+    machines: steady,
   },
 };
 
@@ -167,6 +179,7 @@ export function LabelDialog({ mode }: { mode: LabelDialogMode }) {
           error={copy.nameError}
         />
       )}
+      {label.origin ? <OriginNote origin={label.origin} /> : null}
       <PlatformField platform={label.platform} edits={copy.edits} />
       <div className="stack-tight">
         <div className="field-row">

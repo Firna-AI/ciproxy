@@ -12,6 +12,7 @@ import {
 import { countSlots, machineScenes } from "../../fixtures/machines.ts";
 import type { TierKey } from "../../fixtures/org.ts";
 import { boatRefused, nothingFits } from "../../fixtures/waiting-jobs.ts";
+import { labelNoticeStates } from "./label-job-notices.tsx";
 import { factScenes, factStates } from "./live-fact-scenes.ts";
 
 export const liveStates = [
@@ -28,6 +29,7 @@ export const liveStates = [
   ...factStates,
   "suspended-current",
   "refused-current",
+  ...labelNoticeStates,
 ] as const;
 
 export type LiveState = (typeof liveStates)[number];
@@ -162,4 +164,8 @@ export const liveScenes: Readonly<Record<LiveState, LiveScene>> = {
   ...factScenes,
   "suspended-current": appSuspended,
   "refused-current": boatRefusedScene,
+  "new-label": steady,
+  "label-switch-off": steady,
+  "label-refused": steady,
+  "label-more-labels": steady,
 };

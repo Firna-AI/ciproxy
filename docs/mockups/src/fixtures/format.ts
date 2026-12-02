@@ -49,9 +49,12 @@ export function monthly(amount: number): string {
   return unbroken(`${formatMoney(amount)} a month`);
 }
 
-/** Values joined by " · ". A line breaks after a dot, never before one. */
+/** The " · " between values. A line breaks after a dot, never before one. */
+export const dotSeparator = `${nbsp}· `;
+
+/** Values joined by " · ". */
 export function dotJoin(...parts: readonly string[]): string {
-  return parts.join(`${nbsp}· `);
+  return parts.join(dotSeparator);
 }
 
 /** "4 November – 3 December": each date whole, the dash with the first. */
@@ -68,4 +71,16 @@ const dayMonth = new Intl.DateTimeFormat("en-GB", {
 /** A day of the story in UTC, such as "20 December", whole on one line. */
 export function formatDay(date: Date): string {
   return unbroken(dayMonth.format(date));
+}
+
+const clock = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+});
+
+/** A clock time of the story in UTC, such as "14:05". */
+export function formatClock(date: Date): string {
+  return clock.format(date);
 }

@@ -27,7 +27,8 @@ export function Notice({
   actions,
 }: {
   tone: NoticeTone;
-  title: string;
+  /** The title, which can keep a value such as a label name on one line. */
+  title: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
 }) {

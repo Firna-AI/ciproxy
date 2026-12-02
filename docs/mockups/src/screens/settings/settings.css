@@ -27,6 +27,13 @@
   padding: 6px 0;
 }
 
+/* The job of a label from a job and its removal day, in its edit dialog. */
+.origin-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .label-cards {
   display: flex;
   flex-direction: column;

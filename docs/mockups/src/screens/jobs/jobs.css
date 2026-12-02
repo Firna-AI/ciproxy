@@ -126,3 +126,10 @@ a.job-name-title:hover {
     display: none;
   }
 }
+
+/* The line under a notice of labels from jobs: the workflow and the
+   repository of the jobs, and a time. */
+
+.notice-source {
+  margin-top: 4px;
+}

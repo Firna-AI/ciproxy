@@ -19,6 +19,7 @@ import { nothingFitsLabel } from "../../fixtures/settings.ts";
 import { sizePhrase } from "../../fixtures/sizes.ts";
 import { appSuspension } from "../../fixtures/access.ts";
 import { boatRefused } from "../../fixtures/waiting-jobs.ts";
+import { labelNotice } from "./label-job-notices.tsx";
 import { factNotice } from "./live-fact-notices.tsx";
 import type { LiveScene, LiveState } from "./live-scenes.ts";
 
@@ -100,6 +101,6 @@ export function liveNotice(
         </Notice>
       );
     default:
-      return factNotice(state, scene, role);
+      return labelNotice(state, role) ?? factNotice(state, scene, role);
   }
 }

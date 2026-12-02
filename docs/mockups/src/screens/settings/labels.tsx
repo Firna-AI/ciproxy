@@ -8,8 +8,11 @@
 // Boat account, after a setup that skipped Boat, shows the list and the edit
 // of ciproxy-large, whose jobs run on the machines only. A what-if with a Mac
 // shows the list with the macOS label ciproxy-macos, the add dialog with
-// macOS picked, and the edit of ciproxy-macos.
+// macOS picked, and the edit of ciproxy-macos. Under the labels, the New
+// labels section holds the switch and the prefix rules of labels from jobs,
+// with the rule dialog and the what-ifs of new-labels-scenes.ts.
 
+import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
 
@@ -26,10 +29,20 @@ import {
   labels,
   macosLabels,
   nothingFitsLabel,
+  type Label,
 } from "../../fixtures/settings.ts";
 import { sizePhrase } from "../../fixtures/sizes.ts";
 import { LabelDialog, type LabelDialogMode } from "./label-dialog.tsx";
 import { LabelList } from "./label-list.tsx";
+import { NewLabelsPanel, type NewLabelsScene } from "./new-labels.tsx";
+import {
+  labelsFromJobs,
+  mainNewLabels,
+  newLabelsScenes,
+  ruleDialogModes,
+  ruleStates,
+} from "./new-labels-scenes.ts";
+import { RuleDialog, type RuleDialogMode } from "./rule-dialog.tsx";
 import { SettingsFrame } from "./settings-frame.tsx";
 
 export const labelsStates = [
@@ -47,6 +60,7 @@ export const labelsStates = [
   "edit-macos",
   "loading",
   "error",
+  ...ruleStates,
 ] as const;
 export type LabelsState = (typeof labelsStates)[number];
 
@@ -59,19 +73,39 @@ const dialogModes: Partial<Record<LabelsState, LabelDialogMode>> = {
   "no-boat-edit": "no-boat",
   "add-macos": "add-macos",
   "edit-macos": "edit-macos",
+  "edit-automatic": "automatic",
 };
+
+const ruleModes: Partial<Record<LabelsState, RuleDialogMode>> = ruleDialogModes;
+const newLabelsOf: Partial<Record<LabelsState, NewLabelsScene>> =
+  newLabelsScenes;
+const fromJobsOf: Partial<Record<LabelsState, readonly Label[]>> =
+  labelsFromJobs;
 
 /** The states of the what-if with mac-studio-1. */
 function withMacs(state: LabelsState): boolean {
   return state === "macos" || state === "add-macos" || state === "edit-macos";
 }
 
-/** The list holds ciproxy-32vcpu once mokly-ai added it for load tests. */
-function labelsOf(state: LabelsState) {
+/**
+ * The list holds ciproxy-32vcpu once mokly-ai added it for load tests, and
+ * the labels from jobs in their what-if.
+ */
+function labelsOf(state: LabelsState): readonly Label[] {
   if (withMacs(state)) return [...labels, ...macosLabels];
+  const fromJobs = fromJobsOf[state];
+  if (fromJobs) return [...labels, ...fromJobs];
   return state === "nothing-fits" || state === "label-waits"
     ? [...labels, nothingFitsLabel]
     : labels;
+}
+
+/** The label dialog or the rule dialog that a state opens over the list. */
+function overlayOf(state: LabelsState): ReactNode {
+  const mode = dialogModes[state];
+  if (mode) return <LabelDialog mode={mode} />;
+  const ruleMode = ruleModes[state];
+  return ruleMode ? <RuleDialog mode={ruleMode} /> : undefined;
 }
 
 export function LabelsScreen({
@@ -81,7 +115,6 @@ export function LabelsScreen({
   viewport: Viewport;
   state: LabelsState;
 }) {
-  const mode = dialogModes[state];
   const boat = state !== "no-boat" && state !== "no-boat-edit";
   return (
     <SettingsFrame
@@ -93,7 +126,7 @@ export function LabelsScreen({
           ? usageBanner("over-machines", "other")
           : undefined
       }
-      overlay={mode ? <LabelDialog mode={mode} /> : undefined}
+      overlay={overlayOf(state)}
     >
       {state === "error" ? (
         <Panel>
@@ -145,6 +178,11 @@ export function LabelsScreen({
               ? ` A Mac runs at most ${macosVmLimit} job VMs at a time.`
               : null}
           </p>
+          <NewLabelsPanel
+            viewport={viewport}
+            scene={newLabelsOf[state] ?? mainNewLabels}
+            loading={state === "loading"}
+          />
         </>
       )}
     </SettingsFrame>
