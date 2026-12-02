@@ -176,7 +176,7 @@ Design calls, mine, 22 November 2026:
 
 ### 3. Boat cannot run arm64 overflow jobs
 
-- **Severity:** Medium. **Effort:** Small.
+- **Severity:** Medium. **Effort:** Medium.
 - **Source:** Design.
 - **Category:** Docs or spec.
 - **Location:** `docs/protocol/overflow.md:90`
@@ -187,7 +187,7 @@ Design calls, mine, 22 November 2026:
   - GitHub gives a queued job only to the runners of its label. So ciproxy
     cannot pass an arm64 job to GitHub's own arm64 runners.
   - Six places in the Rust code send only `linux_x64` labels to Boat:
-    `crates/ciproxy-api/src/handlers/label_views.rs:20`,
+    `crates/ciproxy-api/src/handlers/label_views.rs:21`,
     `crates/ciproxy-api/src/handlers/label_boat.rs:48`,
     `crates/ciproxy-github/src/app/installation.rs:212`,
     `crates/ciproxy-scaler/src/snapshot.rs:74`, and two store queries in
