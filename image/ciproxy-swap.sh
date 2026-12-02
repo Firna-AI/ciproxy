@@ -25,11 +25,20 @@ zram_available() {
     [[ -d $sys_root/class/zram-control || -d $sys_root/block/zram0 ]]
 }
 
-if ! active=$(awk '$1 ~ /^\/dev\/zram[0-9]+$/ { print $1; exit }' "$proc_root/swaps"); then
+if ! active=$(awk '$1 ~ /^\/dev\/zram[0-9]+$/ { print $1, $3; exit }' "$proc_root/swaps"); then
     warn 'Could not read active swaps.'
     exit 0
 fi
 if [[ -n $active ]]; then
+    # Keep an active zram swap. Warn when its size is not the one that this
+    # script would set, so a Boat change shows in the launch log.
+    read -r active_device active_kib <<<"$active"
+    expected_kib=$(awk -v cap=$((8 * 1024 * 1024)) \
+        '$1 == "MemTotal:" { print ($2 < cap ? $2 : cap); exit }' "$proc_root/meminfo")
+    if [[ $active_kib =~ ^[0-9]+$ && $expected_kib =~ ^[0-9]+$ ]] &&
+        (( active_kib < expected_kib - 64 || active_kib > expected_kib + 64 )); then
+        warn "Keeping the active zram swap $active_device of $active_kib KiB. ciproxy sets $expected_kib KiB."
+    fi
     exit 0
 fi
 

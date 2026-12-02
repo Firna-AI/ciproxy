@@ -107,11 +107,19 @@ if tool == 'zramctl' and '--find' in args:
 
     def test_leaves_active_zram_swap_alone(self):
         with self.swaps.open("a") as swaps:
-            swaps.write("/dev/zram7 partition 8192 0 100\n")
+            swaps.write("/dev/zram7 partition 3999996 0 100\n")
         stderr, calls = self.run_swap()
         self.assertEqual(stderr, "")
         self.assertEqual(calls, [])
         self.assertEqual((self.vm / "page-cluster").read_text(), "3\n")
+
+    def test_warns_when_active_zram_swap_has_another_size(self):
+        with self.swaps.open("a") as swaps:
+            swaps.write("/dev/zram7 partition 8192 0 100\n")
+        stderr, calls = self.run_swap()
+        self.assertEqual(calls, [])
+        self.assertEqual(stderr, "Warning: Keeping the active zram swap /dev/zram7 of 8192 KiB. "
+                                 "ciproxy sets 4000000 KiB.\n")
 
     def test_warns_and_continues_when_zram_is_missing(self):
         self.zram_control.rmdir()

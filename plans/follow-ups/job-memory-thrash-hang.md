@@ -29,6 +29,10 @@
   - The job VM kernel has `CONFIG_PSI=y` and
     `CONFIG_PSI_DEFAULT_DISABLED=y`, so PSI needs `psi=1` on the kernel
     command line.
+  - On Boat, a spike on 2 December 2026 found that Boat's controller sets
+    `/sys/kernel/mm/lru_gen/min_ttl_ms` to 1000. Its log says that a
+    sandbox that thrashes outside `user.slice` then gets a kernel
+    out-of-memory kill instead of a hang. A job VM has no such setting.
   - When the kernel stops a process of a step, systemd stops the whole
     guest service, because `image/ciproxy-guest.service` sets no OOM
     policy.
