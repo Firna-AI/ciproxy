@@ -552,17 +552,30 @@ The boot scripts, logs, and timing are in
 
 Depends on: 5
 
-- [ ] Build the `aarch64-unknown-linux-gnu` archives of the agent and the
+Design calls, implementor, 2 December 2026:
+
+- The gate checks the agent, cache sidecar, guest, and protocol crate in
+  one Cargo invocation per check. This shares dependency builds. The
+  hosted control plane runs on x64 GKE and uses the host checks.
+- The Linux release job uses one matrix entry per target. Each entry
+  runs the version check on its own architecture and uploads a separate
+  artifact for the publish job.
+- The arm64 CI job packages the debug agent and runs its tests on the
+  same runner. This shares the Cargo build between both steps.
+
+- [x] Build the `aarch64-unknown-linux-gnu` archives of the agent and the
       cache sidecar in `.github/workflows/agent-release.yml`.
-- [ ] Package the arm64 archive in `.github/workflows/ci.yml`, as CI does
+- [x] Package the arm64 archive in `.github/workflows/ci.yml`, as CI does
       for the macOS archive.
-- [ ] Add a `rust-linux-arm64` gate phase: `cargo check` and `cargo clippy`
+- [x] Add a `rust-linux-arm64` gate phase: `cargo check` and `cargo clippy`
       of the Linux crates for `aarch64-unknown-linux-gnu`. Update
       `xtask/README.md`.
-- [ ] Run the unit tests of the agent on a GitHub-hosted
+- [x] Run the unit tests of the agent on a GitHub-hosted
       `ubuntu-24.04-arm` runner in `.github/workflows/ci.yml`.
-- [ ] Add the third target to `deploy/release-server.md` and
+- [x] Add the third target to `deploy/release-server.md` and
       `crates/ciproxy-agent/updates-and-releases.md`.
+
+Evidence: `.context/linux-arm64-own-machines/m6-checks/`.
 
 ## Milestone 7: The arm64 machine image
 
