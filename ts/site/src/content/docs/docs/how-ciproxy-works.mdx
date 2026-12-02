@@ -34,8 +34,8 @@ provider.
 1. GitHub queues a job whose `runs-on` names a ciproxy label, and tells
    ciproxy about it.
 2. When the label order sends the job to your machines, a ready warm
-   runner of that label takes it at once. Otherwise, ciproxy starts a
-   runner on a machine that has room.
+   runner of that label takes it at once. If no warm runner is ready,
+   ciproxy starts a runner on a machine that has room.
 3. The runner runs the job in a fresh VM that no other job used.
 4. When the job ends, the agent ends the VM. If a warm runner took the
    job, ciproxy starts a new one when the machine has room for it.
@@ -78,9 +78,10 @@ rest for the host. The machine cache uses the disk that the jobs leave.
 ciproxy starts a runner at the first place in the label order that can
 take the job. If no place can take it, the job stays queued in GitHub.
 
-- A Linux job that one of your machines can run waits there for room up
-  to the overflow wait. The wait is 30 seconds by default. If none of
-  your machines can run it, the job goes to the next place at once.
+- When a Linux job reaches your machines in its label order, it can wait
+  for room before it goes to the next place. The overflow wait is 30
+  seconds by default. If none of your machines can run the job, it goes
+  to the next place at once.
 - Jobs move between providers without an extra wait. A job skips a
   provider when overflow is off, the provider is disconnected or
   unavailable, or the provider rejected its key.

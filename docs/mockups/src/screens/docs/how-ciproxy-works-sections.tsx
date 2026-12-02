@@ -50,10 +50,10 @@ export function OverflowSection() {
       </p>
       <ul className="docs-list">
         <li>
-          A Linux job that one of your machines can run waits there for room up
-          to the overflow wait. The wait is {overflow.waitSeconds} seconds by
-          default. If none of your machines can run it, the job goes to the next
-          place at once.
+          When a Linux job reaches your machines in its label order, it can wait
+          for room before it goes to the next place. The overflow wait is{" "}
+          {overflow.waitSeconds} seconds by default. If none of your machines
+          can run the job, it goes to the next place at once.
         </li>
         <li>
           Jobs move between providers without an extra wait. A job skips a

@@ -81,8 +81,8 @@ function JobSteps() {
       </li>
       <li>
         When the label order sends the job to your machines, a ready warm runner
-        of that label takes it at once. Otherwise, ciproxy starts a runner on a
-        machine that has room.
+        of that label takes it at once. If no warm runner is ready, ciproxy
+        starts a runner on a machine that has room.
       </li>
       <li>The runner runs the job in a fresh VM that no other job used.</li>
       <li>
