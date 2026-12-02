@@ -3,7 +3,7 @@
 use ciproxy_protocol::platform::Platform;
 use uuid::Uuid;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::vm_size::VmSize;
 
 /// What to do when no allowed machine or Boat size fits a label.
@@ -35,6 +35,36 @@ pub struct Label {
     pub when_nothing_fits: WhenNothingFits,
 }
 
+/// A label with valid size and platform settings.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CheckedLabel(Label);
+
+impl CheckedLabel {
+    /// Check that counts are positive and Boat settings are valid for the platform.
+    pub fn new(label: Label) -> Result<Self> {
+        let size = label.size;
+        if size.vcpus < 1 || size.memory_gb < 1 || size.disk_gb < 1 {
+            return Err(Error::InvalidValue);
+        }
+        if label.platform != Platform::LinuxX64
+            && (label.allow_boat || label.when_nothing_fits != WhenNothingFits::Wait)
+        {
+            return Err(Error::InvalidValue);
+        }
+        Ok(Self(label))
+    }
+
+    /// Read the checked label.
+    pub fn label(&self) -> &Label {
+        &self.0
+    }
+
+    /// Take the checked label.
+    pub fn into_label(self) -> Label {
+        self.0
+    }
+}
+
 /// Queries scoped to the workspace that owns each label.
 pub trait LabelStore: Send + Sync {
     /// Insert a label. Label names and platforms do not change after insertion.
@@ -45,3 +75,7 @@ pub trait LabelStore: Send + Sync {
     /// Keep its name and platform.
     fn update_label(&self, workspace_id: Uuid, label: &Label) -> Result<()>;
 }
+
+#[cfg(test)]
+#[path = "_tests_/labels_tests.rs"]
+mod labels_tests;

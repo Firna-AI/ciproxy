@@ -100,11 +100,8 @@ pub(crate) async fn create(
         .require_role(&principal, path.workspace_id, true)
         .await?;
     let label = label_views::stored(state.runtime.identifier(), input)?;
-    state
-        .github
-        .create_label(workspace_id, label.clone())
-        .await
-        .api()?;
+    let label_id = label.label().id.to_string();
+    state.github.create_label(workspace_id, label).await.api()?;
     Ok(Json(
         read(
             &state,
@@ -113,7 +110,7 @@ pub(crate) async fn create(
         )
         .await?
         .into_iter()
-        .find(|saved| saved.id == label.id.to_string())
+        .find(|saved| saved.id == label_id)
         .ok_or(Error::NotFound)?,
     ))
 }
@@ -140,7 +137,7 @@ pub(crate) async fn update(
     }
     let label = label_views::stored(path.label_id, input)?;
     query(state.store.clone(), move |store| {
-        store.update_label(workspace_id, &label)
+        store.update_label(workspace_id, label.label())
     })
     .await?;
     Ok(Json(

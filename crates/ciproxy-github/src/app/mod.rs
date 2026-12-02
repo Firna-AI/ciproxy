@@ -17,7 +17,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use ciproxy_store_interface::github_lifecycle::LifecycleEvent;
 use ciproxy_store_interface::installation_links::InstallationClaim;
-use ciproxy_store_interface::labels::Label;
+use ciproxy_store_interface::labels::CheckedLabel;
 use ciproxy_store_interface::organizations::{Organization, RepositoryAccess};
 use uuid::Uuid;
 
@@ -102,7 +102,7 @@ pub trait GitHubApp: Send + Sync {
     async fn create_label(
         &self,
         workspace_id: Uuid,
-        label: Label,
+        label: CheckedLabel,
     ) -> std::result::Result<(), CreateLabelError>;
     /// Reconcile active label bindings and retired completion resources.
     async fn reconcile_labels(&self, workspace_id: Uuid) -> Result<()>;
@@ -155,7 +155,7 @@ impl GitHubApp for AppService {
     async fn create_label(
         &self,
         workspace_id: Uuid,
-        label: Label,
+        label: CheckedLabel,
     ) -> std::result::Result<(), CreateLabelError> {
         self.create_workspace_label(workspace_id, label).await
     }

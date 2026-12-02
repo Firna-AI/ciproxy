@@ -1,8 +1,6 @@
 //! Shared GitHub App label creation.
 
-use std::error;
-
-use ciproxy_store_interface::labels::Label;
+use ciproxy_store_interface::labels::CheckedLabel;
 use uuid::Uuid;
 
 use crate::error::{CreateLabelError, Error};
@@ -14,12 +12,19 @@ impl AppService {
     pub(super) async fn create_workspace_label(
         &self,
         workspace_id: Uuid,
-        label: Label,
+        label: CheckedLabel,
     ) -> Result<(), CreateLabelError> {
-        if let Err(error) = self.validate_label(workspace_id, label.clone()).await {
-            return Err(match label_refusal_message(&error) {
-                Some(message) => CreateLabelError::Refused { message },
-                None => CreateLabelError::Unchecked(error),
+        if let Err(error) = self
+            .validate_label(workspace_id, label.label().clone())
+            .await
+        {
+            return Err(match error {
+                Error::ScaleSetRefused { name, message }
+                    if name.to_lowercase() == label.label().name.to_lowercase() =>
+                {
+                    CreateLabelError::Refused { message }
+                }
+                error => CreateLabelError::Unchecked(error),
             });
         }
         if let Err(error) = self.store.create_label(workspace_id, label).await {
@@ -30,24 +35,4 @@ impl AppService {
         }
         Ok(())
     }
-}
-
-/// Return the validation message from a rejected scale-set creation request.
-fn label_refusal_message(error: &Error) -> Option<String> {
-    let mut source: Option<&(dyn error::Error + 'static)> = Some(error);
-    while let Some(current) = source {
-        if let Some(sdk) = current.downcast_ref::<scaleset::Error>()
-            && let Some(response) = sdk.api_error()
-            && response.method == reqwest::Method::POST
-            && reqwest::Url::parse(&response.url)
-                .ok()
-                .is_some_and(|url| url.path().ends_with("/runnerscalesets"))
-            && matches!(response.status.as_u16(), 400 | 422)
-            && let Some(exception) = &response.exception
-        {
-            return Some(exception.message.clone());
-        }
-        source = current.source();
-    }
-    None
 }

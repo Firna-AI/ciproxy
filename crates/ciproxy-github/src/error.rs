@@ -55,6 +55,14 @@ pub enum Error {
         /// The different group still reported by GitHub.
         actual_group: i64,
     },
+    /// GitHub refused to create a scale set for this name.
+    #[error("[github] scale set {name} was refused: {message}")]
+    ScaleSetRefused {
+        /// The scale-set name in the creation request.
+        name: String,
+        /// Validation message from GitHub.
+        message: String,
+    },
     /// A message omits metadata required to persist correct demand.
     #[error("[github] job message has no scale-set assignment time")]
     MissingAssignmentTime,

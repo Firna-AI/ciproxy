@@ -1,6 +1,6 @@
 //! Resource-specific SDK failure classification without treating auth as absence.
 
-use reqwest::{StatusCode, Url};
+use reqwest::{Method, StatusCode, Url};
 
 #[derive(Clone, Copy)]
 pub(super) enum Operation<'a> {
@@ -17,6 +17,26 @@ pub(super) fn missing(error: &scaleset::Error, operation: Operation<'_>) -> bool
         || error.is_runner_not_found()
         || error.status() == Some(StatusCode::NO_CONTENT))
         && matches(error, operation)
+}
+
+/// Read GitHub's validation message for a refused scale-set creation request.
+pub(super) fn refusal_message(error: &scaleset::Error) -> Option<&str> {
+    let response = error.api_error()?;
+    if response.method == Method::POST
+        && Url::parse(&response.url)
+            .ok()
+            .is_some_and(|url| url.path().ends_with("/runnerscalesets"))
+        && matches!(
+            response.status,
+            StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY
+        )
+    {
+        return response
+            .exception
+            .as_ref()
+            .map(|exception| exception.message.as_str());
+    }
+    None
 }
 
 pub(super) fn matches(error: &scaleset::Error, operation: Operation<'_>) -> bool {

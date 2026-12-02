@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use ciproxy_github::error::{CreateLabelError, Error};
+use ciproxy_store_interface::labels::CheckedLabel;
 use ciproxy_store_interface::organizations::RepositoryAccess;
 use diesel::prelude::*;
 use diesel::sql_types::Bool;
@@ -162,6 +163,7 @@ async fn refused_label_keeps_repository_access_saved_while_validation_waits_for_
         .remove(0);
     label.id = id(88);
     label.name = "refused-label".to_owned();
+    let label = CheckedLabel::new(label).unwrap();
     let mut validation =
         tokio::spawn(async move { validator.create_label(target.workspace_id, label).await });
     let mut completed = None;

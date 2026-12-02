@@ -2,28 +2,18 @@
 
 use ciproxy_agent::root_sizing::RootFit;
 use ciproxy_gateway::types::{MachineView, Presence};
-use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{GIGABYTE, Resources, VmSize};
-use ciproxy_store_interface::labels::{Label, WhenNothingFits};
+use ciproxy_store_interface::labels::{CheckedLabel, Label, WhenNothingFits};
 use uuid::Uuid;
 
 use crate::capacity::{MachineCapacity, platform_vms};
-use crate::error::{Error, Result};
+use crate::error::{Result, ServiceResultExt};
 use crate::wire::facts::{LabelMachineFit, LabelPlacement};
 use crate::wire::job_fit::BoatLabelFit;
 use crate::wire::settings::{LabelFit, LabelInput, LabelView, NothingFits};
 
-pub(super) fn stored(id: Uuid, input: LabelInput) -> Result<Label> {
-    if input.vcpus < 1 || input.memory_gb < 1 || input.disk_gb < 1 {
-        return Err(Error::InvalidInput);
-    }
-    // A macOS label never uses Boat, because cloud Macs bill 24 hours at minimum.
-    if input.platform != Platform::LinuxX64
-        && (input.allow_boat || !matches!(input.when_nothing_fits, NothingFits::Wait))
-    {
-        return Err(Error::InvalidInput);
-    }
-    Ok(Label {
+pub(super) fn stored(id: Uuid, input: LabelInput) -> Result<CheckedLabel> {
+    CheckedLabel::new(Label {
         id,
         name: input.name,
         platform: input.platform,
@@ -39,6 +29,7 @@ pub(super) fn stored(id: Uuid, input: LabelInput) -> Result<Label> {
             NothingFits::LargestBoat => WhenNothingFits::LargestBoat,
         },
     })
+    .api()
 }
 
 pub(super) fn label(
