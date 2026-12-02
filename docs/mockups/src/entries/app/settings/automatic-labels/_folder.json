@@ -1,0 +1,10 @@
+{
+  "title": "Automatic labels",
+  "order": [
+    "labels",
+    "edit-label",
+    "edit-rule",
+    "deleted-template",
+    "edit-deleted-template"
+  ]
+}

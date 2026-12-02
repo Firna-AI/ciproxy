@@ -5,7 +5,8 @@
 // each of its jobs, and the fit counts the whole VM disk of vm-disk.ts. A
 // label keeps its platform, and its jobs run only on machines of that
 // platform. A macOS label runs on the Macs only and never on Boat, so its
-// jobs wait when no Mac fits them.
+// jobs wait when no Mac fits them. A label that ciproxy created for a job
+// keeps the job and the template that it copied, as label-rules.ts says.
 
 import {
   jobsAtOnce,
@@ -13,6 +14,7 @@ import {
   slotsFor,
   type Hardware,
 } from "./hardware.ts";
+import type { JobOrigin } from "./label-rules.ts";
 import { machineScenes, type Machine } from "./machines.ts";
 import { labsOrg, org, type Organization } from "./org.ts";
 import type { Platform } from "./platform.ts";
@@ -34,6 +36,8 @@ export type Label = Size & {
   /** Jobs in the last 30 days. */
   jobs: number;
   whenNothingFits: WhenNothingFits;
+  /** The job that ciproxy created the label for; none when an Admin added it. */
+  origin?: JobOrigin;
 };
 
 export const labels: readonly Label[] = [
@@ -103,6 +107,12 @@ export const refusedLabel: Label = {
   jobs: 0,
   whenNothingFits: "wait",
 };
+
+/**
+ * The refusal of GitHub for a label name with a space. The add dialog shows
+ * it, and so does the notice of a name from a job that GitHub refused.
+ */
+export const spaceRefusal = "A label name cannot have spaces.";
 
 /** The default macOS label ciproxy-macos. */
 export const macosLabel: Label = {

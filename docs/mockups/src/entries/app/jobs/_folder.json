@@ -2,6 +2,7 @@
   "order": [
     "live",
     "waiting",
+    "labels-from-jobs",
     "history",
     "job",
     "unknown-request",

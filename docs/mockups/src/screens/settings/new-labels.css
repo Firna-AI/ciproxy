@@ -1,0 +1,73 @@
+/* The New labels section (new-labels.tsx, rule-list.tsx): the switch above
+   the prefix rules, and the rules as a table on desktop and cards on mobile.
+   A rule row is one link. On desktop, the link of the prefix covers its whole
+   row, so the row keeps the table look and its hover fill. */
+
+.rule-switch {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.mockup-mobile .rule-switch {
+  padding: 12px 14px;
+}
+
+.rule-table tbody tr {
+  position: relative;
+}
+
+.rule-link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.rule-link:focus-visible {
+  outline: none;
+}
+
+.rule-link:focus-visible::after {
+  outline: 2px solid var(--c-ink);
+  outline-offset: -2px;
+}
+
+.rule-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--c-border);
+}
+
+.rule-cards > li:first-child > .rule-card {
+  border-top: 0;
+}
+
+a.rule-card:hover {
+  background: var(--c-soft);
+}
+
+a.rule-card:focus-visible {
+  outline: 2px solid var(--c-ink);
+  outline-offset: -2px;
+}
+
+/* The prefix and the template of a card, each after its term. */
+.rule-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.rule-facts .label-cell {
+  padding: 0;
+}

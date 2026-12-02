@@ -4,7 +4,10 @@
 // the name. Without a Boat account, the labels that fit a machine run on the
 // machines only. A macOS label runs on the Macs only, with or without Boat.
 // The list shows the Linux labels first, then the macOS labels, each from the
-// smallest size to the largest.
+// smallest size to the largest. A label that ciproxy created for a job names
+// the job and the day of its removal under its size. Edit opens the dialog
+// that the scene of the page names for the label, and is a plain button
+// otherwise.
 
 import { Pencil } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
@@ -15,19 +18,18 @@ import {
   LoadingRows,
   type Column,
 } from "../../components/data-table.tsx";
-import { paths, type CataloguePath } from "../../components/paths.ts";
 import { DotLabel, Tag } from "../../components/status.tsx";
 import { dotJoin, formatCount } from "../../fixtures/format.ts";
 import type { Machine } from "../../fixtures/machines.ts";
 import { platformName, type Platform } from "../../fixtures/platform.ts";
 import {
-  macosLabel,
-  nothingFitsLabel,
   placementOf,
   type Label,
   type Placement,
 } from "../../fixtures/settings.ts";
 import { sizeText } from "../../fixtures/sizes.ts";
+import type { DialogPages } from "./dialog-pages.ts";
+import { OriginLines } from "./label-origin.tsx";
 
 const columns: readonly Column[] = [
   { key: "label", label: "Label", flex: 3 },
@@ -44,15 +46,8 @@ const placementText: Record<Placement, string> = {
   waits: "Waits: nothing fits",
 };
 
-/** The labels whose dialog has a screen of its own, with and without Boat. */
-const editPaths: Readonly<Record<string, CataloguePath>> = {
-  "ciproxy-large": paths.editLabel,
-  [nothingFitsLabel.name]: paths.nothingFits,
-  [macosLabel.name]: paths.editMacosLabel,
-};
-const editPathsNoBoat: Readonly<Record<string, CataloguePath>> = {
-  "ciproxy-large": paths.editLabelNoBoat,
-};
+/** The dialog that Edit of each label opens, by its name, when it has a screen. */
+type LabelDialogs = Readonly<Record<string, DialogPages>>;
 
 /** Linux labels come before macOS labels in the list. */
 const platformRank: Readonly<Record<Platform, number>> = {
@@ -61,7 +56,7 @@ const platformRank: Readonly<Record<Platform, number>> = {
 };
 
 /** Two names by character code, so the order is the same in every locale. */
-function byCharacterCode(a: string, b: string): number {
+export function byCharacterCode(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
@@ -70,7 +65,7 @@ function byCharacterCode(a: string, b: string): number {
  * The order of the list: by platform, then vCPU, memory, free disk, and
  * name, as "The label list" in docs/protocol/labels.md says.
  */
-function listOrder(a: Label, b: Label): number {
+export function listOrder(a: Label, b: Label): number {
   return (
     platformRank[a.platform] - platformRank[b.platform] ||
     a.vcpu - b.vcpu ||
@@ -90,22 +85,23 @@ function LabelName({ label }: { label: Label }) {
 }
 
 /** "Linux · 2 vCPU · 8 GB · 20 GB free disk": the platform and the size. */
-function labelText(label: Label): string {
+export function labelText(label: Label): string {
   return dotJoin(platformName[label.platform], sizeText(label));
 }
 
-/** The name, and the platform and size under it. */
+/** The name, the platform and size under it, and the job it came from. */
 function LabelCell({ label }: { label: Label }) {
   return (
     <span className="label-cell">
       <LabelName label={label} />
       <span className="caption">{labelText(label)}</span>
+      {label.origin ? <OriginLines origin={label.origin} /> : null}
     </span>
   );
 }
 
 /** Where the jobs of a label run, and the machines that decide it. */
-type Where = { boat: boolean; machines?: readonly Machine[] };
+type Where = { boat: boolean; machines: readonly Machine[] };
 
 function Placed({ label, where }: { label: Label; where: Where }) {
   const placement = placementOf(label, where.boat, where.machines);
@@ -116,10 +112,9 @@ function Placed({ label, where }: { label: Label; where: Where }) {
   );
 }
 
-function EditLabel({ label, boat }: { label: Label; boat: boolean }) {
-  const to = (boat ? editPaths : editPathsNoBoat)[label.name];
-  return to ? (
-    <LinkAction to={to} size="sm" icon={Pencil}>
+function EditLabel({ dialog }: { dialog?: DialogPages }) {
+  return dialog ? (
+    <LinkAction to={dialog.screen} size="sm" icon={Pencil}>
       Edit
     </LinkAction>
   ) : (
@@ -129,7 +124,7 @@ function EditLabel({ label, boat }: { label: Label; boat: boolean }) {
   );
 }
 
-function cell(label: Label, key: string, where: Where) {
+function cell(label: Label, key: string, where: Where, edits: LabelDialogs) {
   switch (key) {
     case "label":
       return <LabelCell label={label} />;
@@ -138,7 +133,7 @@ function cell(label: Label, key: string, where: Where) {
     case "jobs":
       return <span className="num">{formatCount(label.jobs)}</span>;
     default:
-      return <EditLabel label={label} boat={where.boat} />;
+      return <EditLabel dialog={edits[label.name]} />;
   }
 }
 
@@ -146,16 +141,18 @@ export function LabelList({
   viewport,
   labels,
   loading,
-  boat = true,
+  boat,
   machines,
+  edits,
 }: {
   viewport: Viewport;
   labels: readonly Label[];
   loading: boolean;
   /** The workspace has a Boat account. */
-  boat?: boolean;
-  /** The machines of the moment, when they are not the busy afternoon's. */
-  machines?: readonly Machine[];
+  boat: boolean;
+  /** The machines of the moment, which decide where the jobs run. */
+  machines: readonly Machine[];
+  edits: LabelDialogs;
 }) {
   const where: Where = { boat, machines };
   const ordered = [...labels].sort(listOrder);
@@ -165,7 +162,7 @@ export function LabelList({
         columns={columns}
         rows={loading ? [] : ordered}
         rowKey={(label) => label.name}
-        cell={(label, key) => cell(label, key, where)}
+        cell={(label, key) => cell(label, key, where, edits)}
         loading={loading}
         loadingRowCount={3}
       />
@@ -185,8 +182,9 @@ export function LabelList({
             <span className="caption">
               {formatCount(label.jobs)} jobs in 30 days
             </span>
+            {label.origin ? <OriginLines origin={label.origin} /> : null}
           </span>
-          <EditLabel label={label} boat={boat} />
+          <EditLabel dialog={edits[label.name]} />
         </li>
       ))}
     </ul>

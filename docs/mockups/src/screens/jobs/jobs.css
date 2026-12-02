@@ -126,3 +126,29 @@ a.job-name-title:hover {
     display: none;
   }
 }
+
+/* The line under a notice of labels from jobs: the workflow and the
+   repository of the jobs, and a time. */
+
+.notice-source {
+  margin-top: 4px;
+}
+
+/* A label name in a notice of labels from jobs, with the punctuation right
+   after it. It stays whole on a line when it fits. A name longer than a line
+   breaks where the line needs it, so it never runs past the notice. */
+
+.notice-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Code with a label name in a notice of labels from jobs, such as the
+   runs-on that works. A name longer than the line wraps, so the code never
+   runs past the notice. */
+
+.notice-code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

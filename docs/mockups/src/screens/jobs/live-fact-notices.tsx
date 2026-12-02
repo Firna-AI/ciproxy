@@ -27,7 +27,12 @@ import { largestBoat, unknownFit } from "../../fixtures/wait-facts.ts";
 import type { LiveScene, LiveState } from "./live-scenes.ts";
 import { placeFactNotice, requestPhrase } from "./place-fact-notices.tsx";
 
-function adminLink(role: Role, to: CataloguePath, label: string): ReactNode {
+/** The link of a setting for an Admin, and Ask an Admin for everyone else. */
+export function adminLink(
+  role: Role,
+  to: CataloguePath,
+  label: string,
+): ReactNode {
   if (role !== "admin") return <AskAdmin />;
   return (
     <LinkAction to={to} size="sm">
