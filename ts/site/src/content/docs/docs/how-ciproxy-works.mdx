@@ -3,10 +3,16 @@ title: How ciproxy works
 description: Warm runners, slots, overflow, and the cache.
 ---
 
+import { jsx } from "astro/jsx-runtime";
+
+import JobPathFigure from "../../../components/docs/JobPathFigure.astro";
+
 ciproxy is the runner provider of its labels on GitHub. A job uses ciproxy
 when its `runs-on` line names a ciproxy label. The label has an order of
 places where jobs can run. Each place is your own machines or one overflow
 provider.
+
+{jsx(JobPathFigure)}
 
 ## The parts
 
@@ -21,14 +27,15 @@ provider.
   Apache-2.0.
 - **Your overflow provider accounts** run Linux jobs in sandboxes. Each
   provider bills you for its sandboxes.
+  [Where a job runs](#where-a-job-runs) gives the rules.
 
 ## A job on your machines
 
 1. GitHub queues a job whose `runs-on` names a ciproxy label, and tells
    ciproxy about it.
-2. A ready warm runner of the label takes the job at once. Otherwise,
-   when the job goes to your machines, ciproxy starts a runner on a
-   machine that has room.
+2. When the label order sends the job to your machines, a ready warm
+   runner of that label takes it at once. Otherwise, ciproxy starts a
+   runner on a machine that has room.
 3. The runner runs the job in a fresh VM that no other job used.
 4. When the job ends, the agent ends the VM. If a warm runner took the
    job, ciproxy starts a new one when the machine has room for it.
@@ -50,7 +57,7 @@ decides how many runners start and where, not which job a runner takes.
   warm runners to free the slots and the disk that a waiting job needs.
 - A draining machine keeps no warm runners.
 - In a workspace with several organizations, the warm runners of a machine
-  go to each organization by its jobs of the label `ciproxy` in the last
+  go to each organization by its jobs for the warm runner label in the last
   24 hours.
 
 ## Slots and disk
@@ -64,20 +71,23 @@ its label. A machine first keeps disk for the images, then a quarter of the
 rest for the host. The machine cache uses the disk that the jobs leave.
 [Labels and VM sizes](/docs/reference/labels/) gives the numbers.
 
+{jsx("span", { id: "overflow-to-boat" })}
+
 ## Where a job runs
 
 ciproxy starts a runner at the first place in the label order that can
 take the job. If no place can take it, the job stays queued in GitHub.
 
-- A Linux job waits for room on your machines up to the overflow wait
-  before it goes to the next place. If none of your machines can run it,
-  the job goes to the next place at once.
+- A Linux job that one of your machines can run waits there for room up
+  to the overflow wait. The wait is 30 seconds by default. If none of
+  your machines can run it, the job goes to the next place at once.
 - Jobs move between providers without an extra wait. A job skips a
   provider when overflow is off, the provider is disconnected or
   unavailable, or the provider rejected its key.
 - A job also skips a provider when its spend limit holds new starts, its
   account needs billing, a refusal blocks new starts, or no size fits.
-- macOS jobs wait for a Mac that can take them.
+- macOS jobs wait for a Mac that can take them. See
+  [macOS labels](/docs/reference/labels/#macos-labels).
 
 If a provider refuses new sandboxes, ciproxy tries it again for jobs that
 still wait. ciproxy never reruns a job by itself.
@@ -104,9 +114,10 @@ and [Set a spend limit](/docs/guides/set-a-spend-limit/) give the settings.
 
 - `actions/cache` and other actions that use the GitHub cache work without
   workflow edits.
-- On your machines, a job restores an entry from the machine cache when the
-  machine has it, and from the GitHub cache otherwise. A save goes to both.
-- A job on an overflow provider uses the GitHub cache only.
+- On your Linux machines, a job restores an entry from the machine cache
+  when the machine has it, and from the GitHub cache otherwise. A save goes
+  to both.
+- Jobs on Macs and overflow providers use the GitHub cache.
 - Only jobs on the default branch write entries that every branch can
   restore. [Job isolation](/docs/security/job-isolation/#the-cache) gives
   the rules.
@@ -116,18 +127,21 @@ and [Set a spend limit](/docs/guides/set-a-spend-limit/) give the settings.
   machine cache. It never deletes an entry of the GitHub cache.
 
 On Team and Business, sticky Docker disks keep the Docker data of each
-repository on each machine between its jobs.
-[Docker disks](/docs/security/job-isolation/#docker-disks) gives the rules.
+repository on each Linux machine between its jobs. A macOS job VM has no
+Docker. [Docker disks](/docs/security/job-isolation/#docker-disks) gives
+the rules.
 
 ## The job image
 
 Each Linux job starts with the software of the GitHub runner image for
-`ubuntu-latest`, on your machines and on overflow providers. You can keep
-your workflow steps when you change its `runs-on` line.
+`ubuntu-latest`, on your machines and on overflow providers. Each macOS
+job starts with an image based on `macos-latest`.
+[The macOS image](/docs/reference/macos-image/) lists the differences.
+To use ciproxy, change the `runs-on` line of your workflow.
 
-A job can run its steps in any Docker image, with the `container:` key of
-GitHub Actions, on every plan. [Run steps in another image][container] gives
-the full example.
+A Linux job can run its steps in any Docker image, with the
+`container:` key of GitHub Actions, on every plan.
+[Run steps in another image][container] gives the full example.
 
 [container]: /docs/guides/move-your-workflows/#run-steps-in-another-image
 [fit]: /docs/reference/labels/#when-nothing-fits
