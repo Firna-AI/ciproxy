@@ -1,7 +1,7 @@
 # Overflow provider interface
 
-Status: Active. On branch `calummoore/ciproxy-providers-interface-s8rp`, no
-pull request yet. The pull request that completes the work deletes this plan,
+Status: Active. [PR #149](https://github.com/Firna-AI/ciproxy/pull/149) is
+open. The pull request that completes the work deletes this plan,
 as the `plans` skill says.
 
 ciproxy starts overflow runners on Boat only. Boat names run through every
