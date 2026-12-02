@@ -48,7 +48,14 @@
     `ciproxy-<env>-release`, which now have no backends. A new cluster
     cannot use a NEG that holds the UID of another cluster.
   - The uptime checks `ciproxy-<env>-api` and `ciproxy-<env>-releases`,
-    and their alert policies, are deleted for both environments.
+    and their alert policies, are deleted for both environments. On
+    2026-12-02 the user also chose to keep main preview without uptime
+    checks after a restore, so its `site`, `docs`, and `dashboard` checks
+    and alert policies are deleted too. Each check runs each minute from
+    three regions. Google charges $0.30 for each 1,000 runs above 1
+    million runs a month in the project. The 5 production checks fit in
+    that allowance. The 10 checks of both environments cost about $94 a
+    month.
   - The load balancers, the static site and dashboard buckets, the image
     buckets, the DNS zones, the KMS keys, the secrets, the Artifact
     Registry repository, the network, and the Terraform state stay. The
@@ -68,8 +75,10 @@
   1. Wait at least seven days after 2026-12-01. Cloud SQL can refuse the
      name of a deleted instance for up to one week.
   2. In the GitHub environments `main-preview` and `production`, set
-     `CONTROL_PLANE_RUNTIME_READY=false`. Keep `PUBLIC_UPTIME_ENABLED=true`
-     and the repository variable `PRODUCTION_DEPLOY_ENABLED=true`. Check
+     `CONTROL_PLANE_RUNTIME_READY=false`. Set `PUBLIC_UPTIME_ENABLED=false`
+     in `main-preview`, so that its checks stay off. Keep
+     `PUBLIC_UPTIME_ENABLED=true` in `production`, and the repository
+     variable `PRODUCTION_DEPLOY_ENABLED=true`. Check
      that the other deploy variables of `deploy/setup.md` are still set.
      With the runtime off, the first runs need no database.
   3. Recreate the cluster, the router, and the NAT. CI cannot do this,
@@ -130,7 +139,8 @@
      main preview run installs the release server and creates new NEGs.
      The production run then replaces the runtime bindings, creates both
      Cloud SQL instances, and promotes both edge roots. The edge roots
-     attach the new NEGs and recreate the `releases` uptime checks.
+     attach the new NEGs and recreate the production `releases` uptime
+     check.
   8. For each environment, run the token exchange probe of "First live
      token exchange" in `deploy/runtime-identity.md`. A failure blocks the
      runtime. Do not work around it with a name-based member.
@@ -140,7 +150,8 @@
   10. Set `CONTROL_PLANE_RUNTIME_READY=true` in both GitHub environments.
       Remove `deploy/approvals/shared/shared.json` in a new pull request,
       because a consumed approval fails the next plan. Merge it. These runs
-      start the control plane and recreate the `api` uptime checks.
+      start the control plane and recreate the production `api` uptime
+      check.
   11. Delete the local UID file
       `.context/deploy/ciproxy/resume-runtime-uids.json`.
 - **Impact if no action:** The dashboard API, the agent connection, and
@@ -157,5 +168,6 @@
   - `https://br-main.preview.app.ciproxy.dev/api/health/ready`,
     `https://app.ciproxy.dev/api/health/ready`, and
     `https://get.ciproxy.dev/` return 200.
-  - The uptime checks `ciproxy-<env>-api` and `ciproxy-<env>-releases`
-    and their alert policies exist again.
+  - Production has the uptime checks `site`, `docs`, `dashboard`,
+    `releases`, and `api`, with their alert policies. Main preview has no
+    uptime checks.
