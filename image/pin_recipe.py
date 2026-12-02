@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import urllib.request
 
+from image_architecture import pin_suffix
 from pin_dynamic import apply_dynamic
 from pin_packages import apply_packages
 from pin_scripts import apply_scripts
@@ -19,15 +20,16 @@ PINNED_RECIPE_DIRECTORY = dict(line.split("=", 1) for line in
     if line and not line.startswith("#"))["PINNED_RECIPE_DIRECTORY"]
 
 
-def render(upstream, output):
+def render(upstream, output, arch="x64"):
     shutil.copytree(upstream, output, dirs_exist_ok=True)
     definition = pathlib.Path(__file__).parent
-    pins = json.loads((definition / "software-pins.json").read_text())
-    apt = json.loads((definition / "software-apt-pins.json").read_text())["packages"]
-    apply_toolset(output, pins)
-    apply_packages(output, pins, apt)
-    apply_dynamic(output, pins)
-    apply_scripts(output, pins)
+    suffix = pin_suffix(arch)
+    pins = json.loads((definition / f"software-pins{suffix}.json").read_text())
+    apt = json.loads((definition / f"software-apt-pins{suffix}.json").read_text())["packages"]
+    apply_toolset(output, pins, arch)
+    apply_packages(output, pins, apt, arch)
+    apply_dynamic(output, pins, arch)
+    apply_scripts(output, pins, arch)
     helper = output / "images/ubuntu/scripts/helpers/install.sh"
     content = helper.read_text().replace("get_github_api_json() {", "get_github_api_json_network() {", 1)
     content += '''

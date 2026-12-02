@@ -3,7 +3,9 @@
 set -euo pipefail
 
 definition=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$definition/pins.env"
+# shellcheck source=architecture.sh
+source "$definition/architecture.sh"
+# shellcheck source=paths.env
 source "$definition/paths.env"
 work_dir=$(realpath "${1:?Usage: image/export.sh WORK_DIR [from-rootfs]}")
 mode=${2:-from-source}
@@ -26,16 +28,16 @@ sudo rm -f "$rootfs/opt/ciproxy-image/boat-run.sh" \
     "$rootfs/opt/ciproxy-image/boat-start.sh" \
     "$rootfs/opt/ciproxy-image/file-capabilities.py" \
     "$rootfs/etc/ciproxy/file-capabilities.json"
-sudo python3 "$definition/measure.py" "$rootfs" > "$work_dir/installed-size.json"
+sudo python3 "$definition/measure.py" "$rootfs" | tee "$work_dir/installed-size.json" > /dev/null
 
 sudo env ROOTFS_BYTES="${ROOTFS_BYTES:-}" python3 \
     "$definition/create-root-disk.py" "$rootfs" "$artifacts/rootfs.ext4" \
     --report "$work_dir/root-disk-sizing.json"
-cp "$work_dir/vmlinux" "$artifacts/vmlinux"
+cp "$work_dir/$kernel_file" "$artifacts/$kernel_file"
 cp "$work_dir/upstream-software.json" "$artifacts/upstream-software.json"
 cp "$work_dir/$PINNED_RECIPE_DIRECTORY/images/ubuntu/software-report.json" \
     "$artifacts/software-report.json"
-sudo python3 "$definition/measure.py" "$rootfs" --artifacts "$artifacts" \
-    > "$artifacts/measurement.json"
+sudo env IMAGE_ARCH="$image_arch" python3 "$definition/measure.py" "$rootfs" --artifacts "$artifacts" \
+    | tee "$artifacts/measurement.json" > /dev/null
 IMAGE_RELEASE_ID="$IMAGE_ID" python3 "$definition/write-manifest.py" "$artifacts" "$rootfs"
 bash "$definition/package.sh" "$artifacts"

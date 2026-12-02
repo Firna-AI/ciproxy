@@ -6,6 +6,9 @@ Check the generated QEMU bootstrap without KVM or package downloads:
 python3 image/check-template.py
 ```
 
+The arm64 fixture checks the Ubuntu Ports sources, arm64 toolset, kernel
+upload, and the Docker cache pull for the Dependabot manifest.
+
 Check the kernel build environment without compiling Linux:
 
 ```sh
@@ -14,6 +17,7 @@ python3 image/check-kernel-metadata.py
 
 This fixture checks neutral metadata at the Make process boundary.
 It needs Git, Bash, and Python. It does not prove a real kernel build.
+The arm64 case checks the cross-compiler and the raw `Image` output.
 
 ## Kernel build metadata
 
@@ -51,6 +55,8 @@ against the actual file length. The fixture uses real ext4 resizing tools.
 It grows a copy of the packaged release disk with plain `resize2fs`.
 It neither forces resizing nor repairs the copy first.
 This check cannot prove real guestfish inspection, mounts, or a VM boot.
+The arm64 case checks the `Image` bundle member, arm64 manifest and APT
+measurement, `firecracker_arm64` download entry, and the upload inputs.
 
 ## Guest network
 
@@ -78,6 +84,8 @@ sudo python3 image/smoke-network.py .context/ciproxy-image-build/artifacts \
 ```
 
 Use the checked Firecracker and jailer directory from host preparation.
+For arm64 artifacts, build and run the driver on arm64 Linux.
+The probe uses the kernel file named by the driver's VM configuration.
 The probe needs `ip`, nftables, systemd, e2fsprogs, and root access.
 The opt-in driver calls the production agent network and VM configuration
 code. It supplies the boot arguments, namespace, and both firewall paths.

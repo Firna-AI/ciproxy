@@ -579,26 +579,40 @@ Evidence: `.context/linux-arm64-own-machines/m6-checks/`.
 
 ## Milestone 7: The arm64 machine image
 
-Depends on: 2, 5, and the Lima arm64 VM on the Mac mini of decision 5 = D
+Depends on: 2, 5. The full build also needs an arm64 Linux host with KVM.
 
-- [ ] Pin the arm64 inputs in `image/pins.env`: the Ubuntu arm64 cloud
-      image of the Ubuntu release of the x64 image, the `linux-arm64`
-      runner, and the aarch64 guest kernel configuration of Firecracker.
-- [ ] Build the patched Worker for `linux-arm64` with
-      `image/build-runner.sh`.
-- [ ] Build the guest, the cache sidecar, and the guest kernel for arm64.
-- [ ] Add an aarch64 QEMU source for Packer, with UEFI firmware and KVM.
-      Run the recipe that decision 1 chooses.
+Design calls, implementor, 2 December 2026:
+
+- The arm64 build uses the same runner-images source commit and Ubuntu
+  cloud disk serial as x64. Its inventory is the matching arm64 release
+  from the same publication week, `ubuntu24-arm64/20261101.172`.
+- `IMAGE_ARCH=arm64` selects the arm64 pins and a separate release
+  prefix in the Linux image bucket. The aarch64 QEMU build uses AAVMF
+  firmware and the cloud disk's Ubuntu Ports package sources.
+- The arm64 build requests linux/amd64 for the Dependabot cache image
+  because its public registry tag has one amd64 manifest.
+
+- [x] Pin the arm64 cloud disk, stock runner, Firecracker guest kernel
+      configuration, software inventory, and arm64 software and APT pins.
+- [x] Build the patched Worker for `linux-arm64` and its overlay with
+      `image/build-runner.sh` and `worker-overlay.py`.
+- [x] Build the guest, cache sidecar, and raw `Image` kernel for arm64.
+      Evidence: `.context/linux-arm64-own-machines/m7a/`.
+- [x] Add an aarch64 QEMU source for Packer, with UEFI firmware and KVM.
+      Prepare the recipe that decision 1 chooses.
+- [x] Write and check the arm64 packaging and publish paths. Document
+      the build command in `image/README.md`. The bundle holds `Image`.
+      `downloads.json` uses `firecracker_arm64`.
+- [ ] Run the full arm64 recipe on the selected Linux arm64 KVM host.
+      The host decision is open. Allow 180 GB free for the build.
 - [ ] Measure the image. Set the arm64 image budget and the disk minimum in
       `crates/ciproxy-protocol` and in the docs. Replace the placeholders in
       `docs/protocol/agent-install.md`, under "arm64 Linux", and in
-      `docs/protocol/job-routing-capacity.md`, under "Disk".
-- [ ] Publish the arm64 image release beside the x64 release. Update
-      `image/README.md`. The bundle holds the raw arm64 kernel as `Image`,
-      which the agent of Milestone 5 requires. `downloads.json` names the
-      archive `firecracker_arm64`, which the control plane of Milestone 4
-      reads.
-- [ ] Pass the optional pod setting `ARM64_IMAGE_MANIFEST_PATH`, relative
+      `docs/protocol/job-routing-capacity.md`, under "Disk". This needs
+      the built release and a booted arm64 job disk for the measurements.
+- [ ] Publish the arm64 image release beside the x64 release. This needs
+      the built release, the arm64 image checks, and access to the bucket.
+- [x] Pass the optional pod setting `ARM64_IMAGE_MANIFEST_PATH`, relative
       to `IMAGE_URL_PREFIX`, from the deploy workflows, through
       `deploy/scripts/deploy.py` and its test, and document it in
       `deploy/runtime.md` and `deploy/setup.md`. Milestone 4 reads it.

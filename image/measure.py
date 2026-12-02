@@ -43,9 +43,12 @@ def main():
     }
     if args.artifacts:
         from apt_pin_report import compare_pins
-        result["apt_pin_differences"] = compare_pins(rootfs)
+        from image_architecture import image_architecture, kernel_file
+
+        arch = image_architecture()
+        result["apt_pin_differences"] = compare_pins(rootfs, arch)
         result["root_disk_bytes"] = (args.artifacts / "rootfs.ext4").stat().st_size
-        for name in ["rootfs.ext4", "vmlinux"]:
+        for name in ["rootfs.ext4", kernel_file(arch)]:
             path = args.artifacts / name
             info = path.stat()
             result["artifacts"][name] = {

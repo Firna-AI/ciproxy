@@ -42,7 +42,8 @@ def probe(args):
                 raise RuntimeError("The probe disk cannot shrink the release")
             os.truncate(root / "rootfs.ext4", args.disk_bytes)
             run("resize2fs", str(root / "rootfs.ext4"))
-        shutil.copyfile(args.artifacts / "vmlinux", root / "vmlinux")
+        kernel = Path(config["boot-source"]["kernel_image_path"]).name
+        shutil.copyfile(args.artifacts / kernel, root / kernel)
         (root / "docker-slot").write_bytes(b"\0" * 4096)
         service = work / "network-proof.service"
         service.write_text("[Unit]\nAfter=network-online.target docker.service systemd-networkd.service systemd-resolved.service\n"

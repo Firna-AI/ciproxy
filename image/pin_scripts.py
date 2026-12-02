@@ -8,7 +8,7 @@ from pin_release_tools import azcopy_script, bazel_script, docker_cache, ruby_sc
 from pin_github import lookup_script
 
 
-def apply_scripts(upstream, pins):
+def apply_scripts(upstream, pins, arch="x64"):
     scripts = upstream / "images/ubuntu/scripts/build"
     versions, extra = pins["versions"], pins["extra"]
 
@@ -28,7 +28,6 @@ def apply_scripts(upstream, pins):
     for filename, variable, version in [
         ("install-swift.sh", "swift_version", "Swift"),
         ("install-pulumi.sh", "version", "Pulumi"),
-        ("install-julia.sh", "julia_version", "Julia"),
         ("install-java-tools.sh", "gradleLatestVersion", "Gradle"),
         ("install-kubernetes-tools.sh", "kubectl_minor_version", "Kubectl"),
         ("install-kubernetes-tools.sh", "minikube_version", "Minikube"),
@@ -44,8 +43,10 @@ def apply_scripts(upstream, pins):
     assignment("install-kubernetes-tools.sh", "exact_latest_url",
                json.dumps("https://github.com/kubernetes-sigs/kustomize/releases/tag/kustomize/v" + versions["Kustomize"]))
     edit("install-kubernetes-tools.sh", '| bash\n', '| bash -s -- --version v' + versions["Helm"] + "\n")
-    edit("install-miniconda.sh", "Miniconda3-latest-Linux-x86_64.sh",
-         "Miniconda3-py313_" + versions["Miniconda"] + "-1-Linux-x86_64.sh")
+    if arch == "x64":
+        assignment("install-julia.sh", "julia_version", json.dumps(versions["Julia"]))
+        edit("install-miniconda.sh", "Miniconda3-latest-Linux-x86_64.sh",
+             "Miniconda3-py313_" + versions["Miniconda"] + "-1-Linux-x86_64.sh")
     edit("install-rust.sh", "--default-toolchain=stable", "--default-toolchain=" + versions["Rust"])
     edit("install-aws-tools.sh", "awscli-exe-linux-${cli_suffix}.zip",
          "awscli-exe-linux-${cli_suffix}-" + versions["AWS CLI"] + ".zip")
@@ -71,7 +72,7 @@ def apply_scripts(upstream, pins):
     path = scripts / "install-azcopy.sh"
     path.write_text(azcopy_script(path.read_text(), versions["AzCopy"].split()[0]))
     path = scripts / "install-docker.sh"
-    path.write_text(docker_cache(path.read_text(), pins["docker_images"]))
+    path.write_text(docker_cache(path.read_text(), pins["docker_images"], pins.get("docker_platforms")))
     path = scripts / "install-ruby.sh"
     path.write_text(ruby_script(path.read_text()))
     assignment("install-docker.sh", "aws_latest_release_url",
@@ -82,8 +83,10 @@ def apply_scripts(upstream, pins):
         for repo, tag in pins["github"].items():
             content = content.replace("repos/" + repo + "/releases/latest", "repos/" + repo + "/releases/tags/" + tag)
         path.write_text(content)
-    for name, variable in (("install-awf.sh", "releases"), ("install-java-tools.sh", "gradleJson"),
-                           ("install-julia.sh", "json")):
+    dynamic_assignments = [("install-awf.sh", "releases"), ("install-java-tools.sh", "gradleJson")]
+    if arch == "x64":
+        dynamic_assignments.append(("install-julia.sh", "json"))
+    for name, variable in dynamic_assignments:
         path = scripts / name
         path.write_text(re.sub(r"(?m)^" + variable + r"=\$\(curl[^\n]*\)\n", "", path.read_text()))
     helper = upstream / "images/ubuntu/scripts/helpers"

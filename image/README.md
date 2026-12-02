@@ -1,10 +1,9 @@
 # The full ciproxy job image
 
-This Apache-2.0 image definition keeps the full Ubuntu 24.04 x64 software
-recipe of `actions/runner-images`.
-Each release builds it twice, with the same recipe and version pins.
-The machine build makes the Firecracker disk, which boots the bundled Linux
-kernel.
+This Apache-2.0 image definition uses the full Ubuntu 24.04 recipes from
+`actions/runner-images` for Linux x64 and Linux arm64.
+Each machine build makes a Firecracker disk, which boots the bundled Linux
+kernel. The x64 machine build and the Boat build share a recipe and pins.
 The [Boat build](boat.md) installs the same software on Boat's own Ubuntu
 system and saves it as the Boat snapshot.
 The stock runner is the same in both.
@@ -18,6 +17,9 @@ each difference that stays.
 The [guest guide](../crates/ciproxy-guest/README.md) explains supervision.
 
 ## Inputs and build
+
+These inputs serve the x64 machine and Boat builds.
+See [Linux arm64 machine build](#linux-arm64-machine-build) for arm64.
 
 [pins.env](pins.env) fixes the runner-images commit, Ubuntu base disk,
 software inventory, stock runner, Linux source, and Firecracker kernel
@@ -144,13 +146,75 @@ Keep the full software set. Do not remove software to meet a disk budget.
 The [retained export guide](checks.md#retained-userspace-export) exports a
 complete release tree without software provisioning.
 
+## Linux arm64 machine build
+
+Set `IMAGE_ARCH=arm64` and use a separate `WORK_DIR` for this build. It
+uses the Ubuntu 24.04 arm64 cloud disk and the upstream Ubuntu 24.04 arm64
+Packer template. [pins-arm64.env](pins-arm64.env) supplies the arm64
+checksums and release ID. The [arm64 software pins](software-pins-arm64.json)
+and [APT pins](software-apt-pins-arm64.json) use the published
+`ubuntu24-arm64/20261101.172` inventory. The build keeps the Ubuntu Ports
+APT sources and the upstream provisioners and checks for arm64. The
+Dependabot container cache uses the upstream linux/amd64 manifest.
+Boat uses the x64 recipe.
+
+Use an arm64 Linux host with read and write access to `/dev/kvm`.
+Install `qemu-system-aarch64` and AAVMF firmware as well as the build
+tools above. Ubuntu packages the firmware as `qemu-efi-aarch64`.
+The QEMU builder uses the `virt` machine and the host CPU.
+If the firmware is in another location, set
+`PKR_VAR_efi_firmware_code` and `PKR_VAR_efi_firmware_vars` to its two
+files. Install the .NET SDK pinned by the runner source in
+`src/global.json`. Install the Rust target `aarch64-unknown-linux-gnu`,
+`cargo-zigbuild`, and Zig. The guest and cache sidecar link to glibc
+2.17. The Worker and kernel can also build on x64 Linux. For the kernel,
+install `gcc-aarch64-linux-gnu` on the x64 host.
+
+Allow **180 GB of free disk** and **2 to 4 hours** on a host that can
+give the build VM 4 fast vCPUs and 16 GiB of memory. These are planning
+estimates. The x64 image uses 58.3 GB installed and 18.3 GB compressed.
+GitHub reported about 27 GB in use at arm64 job start. At the x64
+compression ratio, 27 GB gives about 8.5 GB per archive. The build keeps
+the QEMU disk, extracted userspace, ext4 disk, and both archives at
+once. Estimate 100 to 165 GB at peak, depending on how much of the 80 GiB
+QEMU disk the build writes.
+
+Use `IMAGE_ARCH=arm64 bash image/build.sh WORK_DIR prepare-only` to
+check the downloads and render the template. The full build also writes
+the installed size and ext4 geometry. Its `downloads.json` contains the
+compressed size and SHA-256. Use [the release checks](checks.md) on the
+first arm64 build and review its generated software report before upload.
+Run the two scripts separately when you need to inspect the build before
+upload.
+
+On a release host with an authenticated Google Cloud CLI, this command
+builds, measures, and publishes to a new prefix in the shared Linux image
+bucket. Replace `IMAGE_BUCKET` with the deployment's image bucket.
+
+```sh
+IMAGE_ARCH=arm64 bash -ec '
+  bash image/build.sh "$1"
+  bash image/publish.sh "$1/artifacts" "$2" --new-release
+' _ "$PWD/.context/ciproxy-image-build-arm64" \
+  gs://IMAGE_BUCKET/ubuntu24-arm64-20261101.172-runner-2.338.2-handoff-v1
+```
+
+The arm64 disk bundle is `firecracker-arm64.tar.zst`. It contains the raw
+kernel `Image`. Its `downloads.json` entry is `firecracker_arm64`.
+After upload, set [ARM64_IMAGE_MANIFEST_PATH][arm64-manifest] to
+`ubuntu24-arm64-20261101.172-runner-2.338.2-handoff-v1/manifest.json`.
+
+[arm64-manifest]: ../deploy/runtime.md#linux-arm64-images
+
 ## Artifacts and measurements
 
-`WORK_DIR/artifacts` holds `rootfs.ext4`, `vmlinux`, the reference
+`WORK_DIR/artifacts` holds `rootfs.ext4`, the kernel, the reference
 software inventory, the generated software report, the release manifest,
-and `SHA256SUMS`.
-`firecracker.tar.zst` bundles the sparse ext4 disk, kernel, inner manifest,
-inventories, measurement, and `firecracker-content.sha256`.
+and `SHA256SUMS`. The kernel is `vmlinux` on x64 and `Image` on arm64.
+The bundle is `firecracker.tar.zst` on x64 or
+`firecracker-arm64.tar.zst` on arm64. It contains the sparse ext4 disk,
+kernel, inner manifest, inventories, measurement, and
+`firecracker-content.sha256`.
 The agent's single `ImageDownload` URL must point to that bundle.
 `downloads.json` gives its actual SHA-256 and byte size.
 After extraction, check `firecracker-content.sha256` before boot.
@@ -158,6 +222,7 @@ The inner manifest excludes the bundle's own hash to avoid a hash cycle.
 Boat uses no release download. The [Boat build](boat.md) installs the
 same pinned image definition on Boat's own system.
 `package.sh ARTIFACT_DIR` can repeat the bundle and checksum step.
+Use the same `IMAGE_ARCH` as the build.
 Each artifact records its logical and allocated bytes.
 The measurement and release manifest expose `root_disk_bytes` at the top
 level. This is the actual logical length of `rootfs.ext4` in SI bytes.
@@ -169,7 +234,7 @@ bytes. The extraction's backing filesystem has separate fields.
 Record actual boot and job free-disk measurements from the running VM or
 Boat filesystem with the release evidence.
 
-Firecracker uses the unpartitioned ext4 disk and the supplied `vmlinux`.
+Firecracker uses the unpartitioned ext4 disk and the supplied kernel.
 Its root arguments include `root=/dev/vda rw`.
 Each label states free job disk. `RootSizing` adds it and a filesystem
 allowance for ext4 metadata and reserves to the selected image's
@@ -215,8 +280,8 @@ Ship a required security update at once.
 GitHub can refuse an old runner after a newer release, or at once for a
 critical security update.
 The release check prints version data. A live smoke job proves acceptance.
-Repeat the machine build, publication, the Boat build and snapshot, and
-both smoke jobs when the pins change.
+When the x64 pins change, repeat the machine build, publication, the Boat
+build and snapshot, and both smoke jobs.
 
 ## Boat shared snapshot
 

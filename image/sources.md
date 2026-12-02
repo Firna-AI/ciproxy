@@ -1,6 +1,11 @@
 # Image sources
 
 - [Pinned full Ubuntu recipe](https://github.com/actions/runner-images/tree/add4380b0d6685806e9192c33c37359ee0aa4023)
+- [Pinned Ubuntu arm64 template](https://github.com/actions/runner-images/blob/add4380b0d6685806e9192c33c37359ee0aa4023/images/ubuntu/templates/build.ubuntu-24_04-arm64.pkr.hcl)
+- [Ubuntu arm64 software inventory release](https://github.com/actions/runner-images/releases/tag/ubuntu24-arm64/20261101.172)
+- [Ubuntu Noble cloud disk checksums](https://cloud-images.ubuntu.com/noble/20261017/SHA256SUMS)
+- [Firecracker arm64 kernel configuration](https://github.com/firecracker-microvm/firecracker/blob/v1.17.0/resources/guest_configs/microvm-kernel-ci-aarch64-6.18.config)
+- [Linux kernel source](https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.60.tar.xz)
 - [Runner release](https://github.com/actions/runner/releases/tag/v2.338.2)
 - [GitHub runner updates](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)
 - [Packer QEMU builder](https://developer.hashicorp.com/packer/integrations/hashicorp/qemu/latest/components/builder/qemu)

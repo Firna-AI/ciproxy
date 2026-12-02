@@ -23,7 +23,8 @@ def provision_sandbox(source, image):
     for relative in ["usr/bin", "dev", "image", "etc/ciproxy", "etc/sudoers.d",
                      "etc/systemd/network", "etc/systemd/system", "usr/local/bin", "sbin"]:
         (source / relative).mkdir(parents=True, exist_ok=True)
-    for name in ["provision.sh", "boat-build-clean-image.sh", "pins.env", "ciproxy-guest.service"]:
+    for name in ["provision.sh", "architecture.sh", "boat-build-clean-image.sh",
+                 "pins.env", "pins-arm64.env", "ciproxy-guest.service"]:
         shutil.copyfile(image / name, source / "image" / name)
     # The Worker install has its own checks, so the export fixture stubs it.
     (source / "image/runner-patch").mkdir()
@@ -51,6 +52,8 @@ case "${0##*/}" in
         if [[ ${@: -2:1} == /image/ciproxy-guest.service ]]; then
             while IFS= read -r line; do printf '%s\\n' "$line"; done \\
                 < /image/ciproxy-guest.service > /etc/systemd/system/ciproxy-guest.service
+        elif [[ ${@: -2:1} == /tmp/*-ciproxy ]]; then
+            printf '%s\\n' "${@: -2:2}" > /kernel-install-observation
         fi ;;
     sha256sum) while IFS= read -r line; do :; done ;;
 esac

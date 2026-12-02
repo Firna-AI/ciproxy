@@ -3,7 +3,8 @@
 set -euo pipefail
 
 definition=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$definition/pins.env"
+# shellcheck source=architecture.sh
+source "$definition/architecture.sh"
 printf 'Pinned runner: %s\n' "$RUNNER_VERSION"
 curl --fail --silent --show-error \
     https://api.github.com/repos/actions/runner/releases/latest | \

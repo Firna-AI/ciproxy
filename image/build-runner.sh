@@ -3,12 +3,12 @@
 set -euo pipefail
 
 definition=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$definition/pins.env"
-work_dir=$(realpath "${1:?Usage: image/build-runner.sh WORK_DIR [linux-x64|osx-arm64]}")
-runtime=${2:-linux-x64}
+work_dir=$(realpath "${1:?Usage: image/build-runner.sh WORK_DIR [linux-x64|linux-arm64|osx-arm64]}")
+runtime=${2:-linux-${IMAGE_ARCH:-x64}}
 case $runtime in
-    linux-x64) output="$work_dir/patched-worker" build_os=Linux ;;
-    osx-arm64) output="$work_dir/patched-worker-osx-arm64" build_os=Darwin ;;
+    linux-x64) IMAGE_ARCH=x64 output="$work_dir/patched-worker" build_os=Linux ;;
+    linux-arm64) IMAGE_ARCH=arm64 output="$work_dir/patched-worker-arm64" build_os=Linux ;;
+    osx-arm64) IMAGE_ARCH=x64 output="$work_dir/patched-worker-osx-arm64" build_os=Darwin ;;
     *) echo "unsupported runner runtime: $runtime" >&2; exit 2 ;;
 esac
 # The runner source takes its OS constants from the build host, not from
@@ -17,6 +17,8 @@ if [[ $(uname -s) != "$build_os" ]]; then
     echo "build the $runtime Worker on $build_os" >&2
     exit 2
 fi
+# shellcheck source=architecture.sh
+source "$definition/architecture.sh"
 commit=d1eb12d4b115c301201de27d667284e1a80f2ab5
 digest=a0fa836ec067173a6de1d5afc1ae7c9f5e23cd576884385d6d020c7a529c6e5e
 source_dir="$work_dir/runner-$commit"

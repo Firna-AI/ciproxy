@@ -5,6 +5,8 @@ import fnmatch
 import json
 import pathlib
 
+from image_architecture import pin_suffix
+
 
 def stanzas(content):
     for paragraph in content.replace("\r\n", "\n").split("\n\n"):
@@ -17,11 +19,12 @@ def stanzas(content):
             yield fields
 
 
-def compare_pins(root):
+def compare_pins(root, arch="x64"):
     root = pathlib.Path(root)
     result = {"differences_fail_build": False, "difference_count": 0, "differences": []}
     try:
-        pins = json.loads(pathlib.Path(__file__).with_name("software-apt-pins.json").read_text())["packages"]
+        path = pathlib.Path(__file__).with_name(f"software-apt-pins{pin_suffix(arch)}.json")
+        pins = json.loads(path.read_text())["packages"]
         installed = list(stanzas((root / "var/lib/dpkg/status").read_text()))
     except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError):
         return {**result, "available": False, "reason": "APT pin or installed-package metadata is unavailable."}

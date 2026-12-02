@@ -3,8 +3,15 @@
 set -euo pipefail
 
 definition=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$definition/pins.env"
 mode=${1:-machine}
+if [[ $mode == boat ]]; then
+    # shellcheck source=pins.env
+    source "$definition/pins.env"
+    kernel_file=vmlinux
+else
+    # shellcheck source=architecture.sh
+    source "$definition/architecture.sh"
+fi
 install -d /etc/ciproxy /opt/actions-runner /usr/local/libexec /opt/ciproxy-image
 id runner >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --groups sudo,docker runner
 printf 'runner ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/ciproxy-runner
@@ -30,7 +37,7 @@ if [[ $mode == boat ]]; then
         "$definition/ciproxy-boat-guest.service" /etc/systemd/system/
     printf 'IMAGE_ID=%s\n' "$IMAGE_ID" > /etc/ciproxy/guest.env
 else
-    install -m 0644 /tmp/vmlinux-ciproxy /boot/vmlinux-ciproxy
+    install -m 0644 "/tmp/$kernel_file-ciproxy" "/boot/$kernel_file-ciproxy"
     install -m 0644 "$definition/ciproxy-guest.service" /etc/systemd/system/
     printf 'IMAGE_ID=%s\nVSOCK_PORT=5252\n' "$IMAGE_ID" > /etc/ciproxy/guest.env
 fi
@@ -65,6 +72,6 @@ KeepConfiguration=yes
 DNS=1.1.1.1
 EOF
 systemctl enable systemd-networkd systemd-resolved
-rm -f /tmp/ciproxy-runner.tar.gz /tmp/ciproxy-guest /tmp/vmlinux-ciproxy \
+rm -f /tmp/ciproxy-runner.tar.gz /tmp/ciproxy-guest "/tmp/$kernel_file-ciproxy" \
     /tmp/ciproxy-cache-sidecar
 rm -rf /tmp/ciproxy-worker

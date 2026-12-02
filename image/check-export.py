@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True
 from _checks_.export_fixture import (
     CAPABILITY, RELEASE_FSTAB, SOURCE_FSTAB, create, disk_attribute, disk_file, run,
 )
+from _checks_.arm64_release import check_arm64_release
 from _checks_.image_cleanup import assert_clean_image
 
 
@@ -158,7 +159,9 @@ def main():
     started = time.perf_counter()
     case = unittest.FunctionTestCase(lambda: check_export(args.work_dir),
                                      description="source mounts and pinned software report reach the machine disk")
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case]))
+    arm64 = unittest.FunctionTestCase(lambda: check_arm64_release(args.work_dir),
+                                     description="arm64 export publishes its own measured release and raw kernel")
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case, arm64]))
     print(f"Regression command duration: {time.perf_counter() - started:.3f}s")
     return 0 if result.wasSuccessful() else 1
 

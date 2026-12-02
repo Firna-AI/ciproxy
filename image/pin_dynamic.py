@@ -7,7 +7,7 @@ import re
 from pin_release_tools import pypy_script
 
 
-def apply_dynamic(upstream, pins):
+def apply_dynamic(upstream, pins, arch="x64"):
     scripts = upstream / "images/ubuntu/scripts/build"
     versions, extra = pins["versions"], pins["extra"]
 
@@ -17,12 +17,20 @@ def apply_dynamic(upstream, pins):
         first, last = text.index(start), text.index(end, text.index(start))
         path.write_text(text[:first] + replacement + "\n" + text[last:])
 
-    section("install-codeql-bundle.sh", "# Retrieve the latest major", "bundle_tag_name=",
-            "bundle_version=" + json.dumps(versions["CodeQL Action Bundle"]))
     section("install-copilot-cli.sh", "# Pin to the catch-all", "# Download the release tarball",
             "copilot_version=" + json.dumps(extra["copilot"]))
     section("install-dotnetcore-sdk.sh", "sdks=()", "## Download installer",
             "sorted_sdks='" + " ".join(versions[".NET Core SDK"]) + "'")
+    rustup_target = "aarch64-unknown-linux-gnu" if arch == "arm64" else "x86_64-unknown-linux-gnu"
+    path = scripts / "install-rust.sh"
+    path.write_text(path.read_text().replace("curl -fsSL https://sh.rustup.rs | sh -s --",
+        "curl -fsSL https://static.rust-lang.org/rustup/archive/" + versions["Rustup"] +
+        "/" + rustup_target + "/rustup-init -o /tmp/rustup-init\n"
+        "chmod +x /tmp/rustup-init\n/tmp/rustup-init"))
+    if arch == "arm64":
+        return
+    section("install-codeql-bundle.sh", "# Retrieve the latest major", "bundle_tag_name=",
+            "bundle_version=" + json.dumps(versions["CodeQL Action Bundle"]))
     section("install-haskell.sh", "# Install GHCup", 'chmod -R 777',
             'mkdir -p "$ghcup_bin"\n'
             'curl -fsSL https://downloads.haskell.org/~ghcup/' + versions["GHCup"] +
@@ -36,11 +44,6 @@ def apply_dynamic(upstream, pins):
         'curl -fsSL https://github.com/commercialhaskell/stack/releases/download/v' + versions["Stack"] +
         '/stack-' + versions["Stack"] + '-linux-x86_64.tar.gz | '
         'tar -xz --strip-components=1 -C /usr/local/bin --wildcards "*/stack"'))
-    path = scripts / "install-rust.sh"
-    path.write_text(path.read_text().replace("curl -fsSL https://sh.rustup.rs | sh -s --",
-        "curl -fsSL https://static.rust-lang.org/rustup/archive/" + versions["Rustup"] +
-        "/x86_64-unknown-linux-gnu/rustup-init -o /tmp/rustup-init\n"
-        "chmod +x /tmp/rustup-init\n/tmp/rustup-init"))
     path = scripts / "install-julia.sh"
     path.write_text(re.sub(r"(?m)^julia_tar_url=.*$", "julia_tar_url=" + json.dumps(
         "https://julialang-s3.julialang.org/bin/linux/x64/" + ".".join(versions["Julia"].split(".")[:2]) +

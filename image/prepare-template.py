@@ -6,13 +6,19 @@ import argparse
 import pathlib
 import shutil
 
+from image_architecture import image_architecture, kernel_file, pin_suffix
 from pin_recipe import PINNED_RECIPE_DIRECTORY, render
 
 
-def prepare_template(templates, output):
-    recipe = (templates / "build.ubuntu-24_04.pkr.hcl").read_text()
-    recipe = recipe.replace('sources = ["source.azure-arm.image"]',
-                            'sources = ["source.qemu.image"]')
+def prepare_template(templates, output, arch="x64"):
+    build_name = "ubuntu-24_04" + pin_suffix(arch)
+    recipe = (templates / f"build.{build_name}.pkr.hcl").read_text()
+    azure_source = 'sources = ["source.azure-arm.image"]'
+    marker = f'  name = "{build_name}"'
+    if azure_source not in recipe or marker not in recipe:
+        raise RuntimeError("Pinned upstream Azure source or build name changed")
+    qemu_source = "image" if arch == "x64" else "arm64"
+    recipe = recipe.replace(azure_source, f'sources = ["source.qemu.{qemu_source}"]')
     recipe = recipe.replace("${path.root}", str(templates))
     azure_cleanup = '''  provisioner "shell" {
     execute_command = "sudo sh -c '{{ .Vars }} {{ .Path }}'"
@@ -22,20 +28,17 @@ def prepare_template(templates, output):
     if azure_cleanup not in recipe:
         raise RuntimeError("Pinned upstream Azure packaging block changed")
     recipe = recipe.replace(azure_cleanup, "")
-    # Upstream "Apt sources resolve through the mirror list" rewrites Azure's URI.
-    # Cloud-init drops the generic archive URI's trailing slash.
-    # Normalize the generic base before that provisioner owns the mirror list.
     bootstrap = '''
   provisioner "shell" {
     inline = [
       "sudo cloud-init status --wait",
       "sudo apt-get update",
-      "sudo apt-get install -y walinuxagent grub2-common",
-      "sudo sed -i -E 's|http://archive[.]ubuntu[.]com/ubuntu/?$|http://azure.archive.ubuntu.com/ubuntu/|' /etc/apt/sources.list.d/ubuntu.sources"
-    ]
-  }
-'''
-    marker = '  name = "ubuntu-24_04"'
+      "sudo apt-get install -y walinuxagent grub2-common"'''
+    # Upstream checks that x64 uses the mirror list and arm64 uses Ubuntu Ports.
+    if arch == "x64":
+        bootstrap += ''',
+      "sudo sed -i -E 's|http://archive[.]ubuntu[.]com/ubuntu/?$|http://azure.archive.ubuntu.com/ubuntu/|' /etc/apt/sources.list.d/ubuntu.sources"'''
+    bootstrap += "\n    ]\n  }\n"
     recipe = recipe.replace(marker, marker + "\n" + bootstrap)
     packaging = '''
   provisioner "file" {
@@ -62,18 +65,26 @@ def prepare_template(templates, output):
     destination = "/tmp/ciproxy-runner.tar.gz"
   }
   provisioner "file" {
-    source = "${var.work_dir}/vmlinux"
-    destination = "/tmp/vmlinux-ciproxy"
+    source = "${var.work_dir}/@KERNEL@"
+    destination = "/tmp/@KERNEL@-ciproxy"
   }
   provisioner "shell" {
-    inline = ["sudo bash /tmp/ciproxy-image/provision.sh"]
+    inline = ["sudo @ENV@bash /tmp/ciproxy-image/provision.sh"]
   }
 '''
+    environment = "env IMAGE_ARCH=arm64 " if arch == "arm64" else ""
+    packaging = packaging.replace("@KERNEL@", kernel_file(arch)).replace("@ENV@", environment)
     recipe = recipe.rstrip().removesuffix("}") + packaging + "}\n"
     output.mkdir(parents=True, exist_ok=True)
     (output / "build.pkr.hcl").write_text(recipe)
     shutil.copy(templates / "variable.ubuntu.pkr.hcl", output)
-    shutil.copy(pathlib.Path(__file__).with_name("source.qemu.pkr.hcl"), output)
+    definition = pathlib.Path(__file__).parent
+    shutil.copy(definition / "source.qemu.pkr.hcl", output)
+    arm64_source = definition / "source.arm64.qemu.pkr.hcl"
+    if arch == "arm64":
+        shutil.copy(arm64_source, output)
+    else:
+        (output / arm64_source.name).unlink(missing_ok=True)
 
 
 def main():
@@ -82,8 +93,9 @@ def main():
     parser.add_argument("output", type=pathlib.Path)
     args = parser.parse_args()
     pinned = args.output.resolve().parent / PINNED_RECIPE_DIRECTORY
-    render(args.upstream.resolve(), pinned)
-    prepare_template(pinned / "images/ubuntu/templates", args.output)
+    arch = image_architecture()
+    render(args.upstream.resolve(), pinned, arch)
+    prepare_template(pinned / "images/ubuntu/templates", args.output, arch)
 
 
 if __name__ == "__main__":

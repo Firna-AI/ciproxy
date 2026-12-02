@@ -73,6 +73,7 @@ supplies this interface:
 | macOS images      | Read the optional `MACOS_IMAGE_URL_PREFIX` and `MACOS_IMAGE_MANIFEST_PATH` pod variables from this environment's GitHub variables, and the optional `R2_IMAGES_KEY` pod variable from a Kubernetes Secret. See [macOS images](#macos-images).                                                                                                                                                 |
 | GitHub App        | Read the pod variables `GITHUB_APP_ID`, `GITHUB_OAUTH_CLIENT_ID`, and `GITHUB_APP_SLUG`. Deploy maps them from this environment's `CIPROXY_APP_ID`, `CIPROXY_APP_CLIENT_ID`, and `CIPROXY_APP_SLUG` GitHub variables. Build the installation URL from the slug. The OAuth secret stays in `github-oauth-secret`.                                                                              |
 | Job image         | Read `JOB_IMAGE_MANIFEST_PATH` from this environment's GitHub variable. It pins one immutable path relative to `IMAGE_URL_PREFIX`, such as `<release>/manifest.json`.                                                                                                                                                                                                                         |
+| Linux arm64 image | Read the optional `ARM64_IMAGE_MANIFEST_PATH` from this environment's GitHub variable. See [Linux arm64 images](#linux-arm64-images).                                                                                                                                                                                                                                                         |
 | Build and install | Read `BUILD_ID` from the trusted deployment source commit. Read `DOWNLOAD_URL` from the HTTPS origin of this environment's release host. Deploy derives both values.                                                                                                                                                                                                                          |
 | Secrets           | Read the files `github-app-private-key`, `github-webhook-secret`, `github-oauth-secret`, `stripe-secret-key`, `stripe-webhook-secret`, `session-key`, and `cdn-signing-key` in `SECRETS_DIRECTORY`, which is `/var/run/secrets/ciproxy`. The `cdn-signing-key` file holds secret version N, which `CDN_SIGNING_KEY_NAME` names. Each other file holds the latest version when the pod starts. |
 | Process           | Run as a non-root user with a read-only root file system, and stop within 300 seconds.                                                                                                                                                                                                                                                                                                        |
@@ -191,6 +192,16 @@ This role supplies `cloudkms.cryptoKeyVersions.useToEncrypt` and
 The runtime gets access tokens from the GKE metadata service through its
 [UID binding](runtime-identity.md). Offline checks cannot prove live IAM
 access or a real Boat start.
+
+## Linux arm64 images
+
+Set the GitHub environment variable `ARM64_IMAGE_MANIFEST_PATH` after the
+[Linux arm64 image release](../image/README.md#linux-arm64-machine-build)
+is in the shared Linux image bucket. Use its immutable path relative to
+`IMAGE_URL_PREFIX`, such as `<arm64-release>/manifest.json`. The control
+plane reads the `firecracker_arm64` entry in the sibling `downloads.json`.
+Deploy passes the path to the control-plane pod. Leave it empty while no
+arm64 release is available. Linux arm64 machines wait for an image then.
 
 ## macOS images
 

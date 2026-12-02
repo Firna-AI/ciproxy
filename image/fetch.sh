@@ -3,7 +3,8 @@
 set -euo pipefail
 
 definition=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-source "$definition/pins.env"
+# shellcheck source=architecture.sh
+source "$definition/architecture.sh"
 work_dir=${1:?Usage: image/fetch.sh WORK_DIR}
 mkdir -p "$work_dir"
 

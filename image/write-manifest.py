@@ -8,15 +8,15 @@ import json
 import os
 from pathlib import Path
 
+from image_architecture import image_architecture, input_pins
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("rootfs", type=Path)
     args = parser.parse_args()
-    definition = Path(__file__).resolve().parent
-    pins = dict(line.split("=", 1) for line in (definition / "pins.env").read_text().splitlines()
-                if line and not line.startswith("#"))
+    pins = input_pins(image_architecture())
     measurement = json.loads((args.artifacts / "measurement.json").read_text())
     guest = args.rootfs / "usr/local/bin/ciproxy-guest"
     manifest = {"image_id": os.environ.get("IMAGE_RELEASE_ID", pins["IMAGE_ID"]),

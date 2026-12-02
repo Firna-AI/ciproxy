@@ -12,6 +12,8 @@ import tempfile
 import time
 import unittest
 
+from _checks_.arm64_kernel import check_arm64_kernel
+
 
 def check_metadata(workspace):
     workspace.mkdir(parents=True, exist_ok=True)
@@ -19,7 +21,9 @@ def check_metadata(workspace):
     repository = root / "repository"
     image = repository / "image"
     image.mkdir(parents=True)
-    shutil.copyfile(pathlib.Path(__file__).with_name("build-kernel.sh"), image / "build-kernel.sh")
+    for script in ("build-kernel.sh", "architecture.sh"):
+        source = pathlib.Path(__file__).with_name(script)
+        shutil.copyfile(source, image / script)
     (image / "pins.env").write_text("KERNEL_VERSION=fixture\n")
     environment = {**os.environ, "LC_ALL": "C", "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z",
                    "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z"}
@@ -76,7 +80,9 @@ def main():
     started = time.perf_counter()
     case = unittest.FunctionTestCase(lambda: check_metadata(args.work_dir),
                                      description="kernel metadata excludes the build account and host")
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case]))
+    arm64 = unittest.FunctionTestCase(lambda: check_arm64_kernel(args.work_dir),
+                                     description="arm64 cross-build exports the raw kernel Image")
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case, arm64]))
     print(f"Regression command duration: {time.perf_counter() - started:.3f}s")
     return 0 if result.wasSuccessful() else 1
 

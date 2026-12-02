@@ -10,8 +10,7 @@ from pin_recipe import render
 from _checks_.boat_owners import PINNED_TEST
 
 
-def rendered(workspace):
-    root = pathlib.Path(tempfile.mkdtemp(dir=workspace)).resolve()
+def create_upstream(root, arch="x64"):
     source = root / "upstream"
     ubuntu = source / "images/ubuntu"
     scripts = ubuntu / "scripts/build"
@@ -74,8 +73,21 @@ def rendered(workspace):
                "cmake": {"version": "3.31.6"}, "pwsh": {"version": "7.6"}, "node": {"default": "22"}, "selenium": {"version": "4"},
                "node_modules": [], "powershellModules": [], "docker": {"components": [], "plugins": []}}
     toolset["toolcache"].append({"name": "go", "versions": ["1.24.*"], "default": "1.24.*"})
+    if arch == "arm64":
+        pypy = next(tool for tool in toolset["toolcache"] if tool["name"] == "PyPy")
+        pypy.update(arch="arm64", versions=[])
+        toolset["docker"]["plugins"] = [{"plugin": "buildx", "version": "latest", "asset": "linux-arm64"}]
+        with (scripts / "install-docker.sh").open("a") as script:
+            script.write("docker pull ghcr.io/dependabot/dependabot-updater-core:latest\n")
     (ubuntu / "toolsets").mkdir()
-    (ubuntu / "toolsets/toolset-2404.json").write_text(json.dumps(toolset))
+    toolset_name = "toolset-2404.json" if arch == "x64" else "toolset-2404-arm64.json"
+    (ubuntu / "toolsets" / toolset_name).write_text(json.dumps(toolset))
+    return source
+
+
+def rendered(workspace):
+    root = pathlib.Path(tempfile.mkdtemp(dir=workspace)).resolve()
+    source = create_upstream(root)
     output = root / "rendered"
     pins = render(source, output)
     return root, output, pins

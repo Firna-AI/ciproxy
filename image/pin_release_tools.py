@@ -22,11 +22,14 @@ def ansible_injection(script, version):
     return script.replace("pipx inject $package ansible", "pipx inject $package ansible==" + version)
 
 
-def docker_cache(script, images):
+def docker_cache(script, images, platforms=None):
+    platforms = platforms or {}
     for name, digest in images.items():
         original, pinned = "ghcr.io/" + name + ":latest", "ghcr.io/" + name + "@" + digest
+        platform = " --platform=" + platforms[name] if name in platforms else ""
         script = script.replace("docker pull " + original,
-                                "docker pull " + pinned + "\n    docker tag " + pinned + " " + original)
+                                "docker pull" + platform + " " + pinned +
+                                "\n    docker tag " + pinned + " " + original)
     return script
 
 

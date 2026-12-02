@@ -21,7 +21,7 @@ def apt_install_commands(script):
     apt-get install --no-install-recommends "$install_package"''')
 
 
-def apply_packages(upstream, pins, apt):
+def apply_packages(upstream, pins, apt, arch="x64"):
     scripts = upstream / "images/ubuntu/scripts/build"
     versions = pins["versions"]
 
@@ -56,8 +56,10 @@ def apply_packages(upstream, pins, apt):
          '    pipx install "$package==$version"')
     pipx = scripts / "install-pipx-packages.sh"
     pipx.write_text(ansible_injection(pipx.read_text(), pins["extra"]["ansible"]))
-    edit("install-pypy.sh", "--ignore-installed pip", "--ignore-installed pip==" + versions["Pip"])
     edit("install-packer.sh", "/releases/packer/latest", "/releases/packer/" + versions["Packer"])
+    if arch == "arm64":
+        return
+    edit("install-pypy.sh", "--ignore-installed pip", "--ignore-installed pip==" + versions["Pip"])
     edit("install-google-chrome.sh", "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb",
          "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_" + versions["Google Chrome"] + "-1_amd64.deb")
     for variable, value in {

@@ -14,6 +14,8 @@ import tempfile
 import time
 import unittest
 
+from _checks_.arm64_recipe import check_arm64_recipe
+
 
 def check_sources(workspace):
     workspace.mkdir(parents=True, exist_ok=True)
@@ -82,7 +84,9 @@ def main():
     started = time.perf_counter()
     case = unittest.FunctionTestCase(lambda: check_sources(args.work_dir),
                                      description="generic Ubuntu sources enter the upstream mirror-list path")
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case]))
+    arm64 = unittest.FunctionTestCase(lambda: check_arm64_recipe(args.work_dir),
+                                     description="arm64 bootstrap keeps the Ports base and uses arm64 tool pins")
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case, arm64]))
     print(f"Regression command duration: {time.perf_counter() - started:.3f}s")
     return 0 if result.wasSuccessful() else 1
 
