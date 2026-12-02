@@ -17,8 +17,8 @@ The plan keeps the slot rule, so a machine with 8 GB of memory still gets no
 slots. The follow-up item
 [Small labels do not fit small machines](follow-ups/small-label-fit.md)
 holds that work. The plan adds no Linux arm64 jobs on Macs. Boat offers
-x86_64 machines only. Decision 3 says where an arm64 job runs when the arm64
-machines are busy.
+x86_64 machines only. So an arm64 job waits for a free arm64 machine, as
+decision 3 = C says. Each backend names the platforms that it serves.
 
 Contract owners:
 
@@ -68,6 +68,14 @@ User decisions, 23 November 2026:
   mini M4, over Tailscale, runs the VM checks, the image build, and the
   live checks before the Pi arrives. The user wrote "5 = D" and "I will
   get the pi ready in the background".
+
+User decisions, 2 December 2026:
+
+- Decision 1 = B: arm64 jobs run in fresh Firecracker VMs with the full
+  image from GitHub's open arm64 recipe. The user wrote "1 = B".
+- Decision 3 = C: a label uses a backend only when the backend offers the
+  platform of the label. arm64 jobs wait for a free arm64 machine. The
+  user wrote "3 = C".
 
 Earlier user decisions that hold:
 
@@ -173,6 +181,7 @@ Design calls, mine, 22 November 2026:
   fallback if Firecracker fails the Pi checks.
 - **Action:** ask the user, because it adds a platform image and a gate
   check, and no recorded decision covers either.
+- **Answer:** B, from the user on 2 December 2026.
 
 ### 3. Boat cannot run arm64 overflow jobs
 
@@ -236,6 +245,7 @@ Design calls, mine, 22 November 2026:
   rule in one place. The first recommendation was A.
 - **Action:** ask the user, because options A and C change the rule that
   every Linux label can overflow to Boat.
+- **Answer:** C, from the user on 2 December 2026.
 
 ### 5. No arm64 machine until the Pi arrives
 
@@ -334,8 +344,9 @@ platform, as the macOS mockups do.
 
 - [ ] Name the platforms so that a reader can tell Linux x64 from Linux
       arm64, on each screen that names a platform.
-- [ ] Add Linux arm64 to the platform choice of the label dialog. Its Boat
-      switch and "When nothing fits" follow decision 3.
+- [ ] Add Linux arm64 to the platform choice of the label dialog. Boat
+      serves Linux x64 only, so an arm64 label has no Boat switch and
+      always waits, as a macOS label does. This is decision 3 = C.
 - [ ] Show the two default arm64 labels in the labels list of Settings.
 - [ ] Show an arm64 machine, a Raspberry Pi 5, on the Machines page and the
       machine page, with its platform, processor, and slots.
@@ -357,12 +368,17 @@ protocol docs and the architecture doc.
       job VMs, and its virtualization check.
 - [ ] `docs/protocol/agent-install.md`: what an arm64 machine needs, the
       placeholder disk minimum, and the SSD advice.
-- [ ] `docs/protocol/agent-images.md`: the arm64 machine image, as decision
-      1 says, and no Boat snapshot for arm64.
-- [ ] `docs/protocol/labels.md`: the Linux arm64 platform, the two default
-      arm64 labels, and the Boat rule of decision 3.
-- [ ] `docs/protocol/job-routing.md` and `docs/protocol/overflow.md`: where
-      an arm64 job runs, as decision 3 says.
+- [ ] `docs/protocol/agent-images.md`: the arm64 machine image from
+      GitHub's open arm64 recipe, as decision 1 = B says, and no Boat
+      snapshot for arm64.
+- [ ] `docs/protocol/labels.md`: the Linux arm64 platform and the two
+      default arm64 labels. A label may use Boat only when Boat serves its
+      platform.
+- [ ] `docs/protocol/overflow.md`: replace "Only the jobs of Linux labels
+      overflow to Boat" with the rule of decision 3 = C. The backend
+      contract names the platforms of each backend. Boat serves Linux x64.
+      `docs/protocol/job-routing.md`: an arm64 job waits for an arm64
+      machine.
 - [ ] `docs/protocol/billing.md`: arm64 machines in the tier features, at
       the price of any own machine.
 - [ ] `docs/protocol/security.md`: the job isolation of arm64 job VMs, the
@@ -388,14 +404,18 @@ Depends on: 3
 - [ ] Carry the platform through the API, the scaler, and the gateway.
       Regenerate the API types with `npm --prefix ts run api:generate`.
 - [ ] Add the default arm64 labels to the installation defaults in
-      `crates/ciproxy-github`, with the Boat rule of decision 3.
+      `crates/ciproxy-github`, with Boat off, as decision 3 = C says.
 - [ ] Give Linux arm64 its warm-runner label and default machine label,
       `ciproxy-arm64`, in `crates/ciproxy-scaler/src/snapshot.rs` and the
       API. Replace the hand-made platform lists, such as `warm_candidate`
       in `crates/ciproxy-scaler/src/state.rs`, with exhaustive matches.
-- [ ] Apply the Boat rule of decision 3 at each place that tests for
-      `linux_x64` today, in the API, the GitHub defaults, the scaler, and
-      the two store queries. Test that arm64 labels and runners follow it.
+- [ ] Apply decision 3 = C. Add one exhaustive match in
+      `crates/ciproxy-protocol` that says whether Boat serves a platform.
+      Use it at each place that tests for `linux_x64` today: the API, the
+      GitHub defaults, and the scaler. The two store queries keep a SQL
+      platform list that the match feeds or a test pins. The API tells the
+      dashboard which platforms Boat serves. Test that arm64 labels and
+      runners never use Boat.
 - [ ] Serve the arm64 image release, so that an arm64 machine gets only
       an arm64 image, and waits while none exists. Add a `linux_arm64`
       arm to the platform match of `SignedReleases::current` in
@@ -427,8 +447,8 @@ Depends on: 3
       `crates/ciproxy-agent/README.md`,
       `crates/ciproxy-agent/host-preparation.md`, and
       `crates/ciproxy-agent/updates-and-releases.md`.
-- [ ] When decision 5 gives a host before the Pi, boot a Firecracker
-      aarch64 VM with the VM configuration of the agent on that host. Keep
+- [ ] Boot a Firecracker aarch64 VM with the VM configuration of the
+      agent in the Lima arm64 VM on the Mac mini, as decision 5 = D says. Keep
       the spike code and its evidence under
       `.context/linux-arm64-own-machines/`.
 
@@ -450,7 +470,7 @@ Depends on: 5
 
 ## Milestone 7: The arm64 machine image
 
-Depends on: 2, 5, and the arm64 build host of decision 5
+Depends on: 2, 5, and the Lima arm64 VM on the Mac mini of decision 5 = D
 
 - [ ] Pin the arm64 inputs in `image/pins.env`: the Ubuntu arm64 cloud
       image of the Ubuntu release of the x64 image, the `linux-arm64`
@@ -477,8 +497,9 @@ Depends on: 1, 4
       an arm64 machine `ciproxy-arm64` as its default label. Today
       `defaultLabelName` in `ts/app/src/view/platform.ts` gives `ciproxy`
       to each machine that is not a Mac.
-- [ ] Show the Boat switch only for the platforms that decision 3 sends to
-      Boat. Today the dashboard tests for a macOS label instead.
+- [ ] Show the Boat switch only for the platforms that the API says Boat
+      serves, as decision 3 = C says. Today the dashboard tests for a
+      macOS label instead.
 - [ ] Add arm64 Linux and the Raspberry Pi to the install guide, the
       requirements, and the labels reference of `ts/site`.
 - [ ] Run `npm --prefix ts run app:typecheck`, `npm --prefix ts run
