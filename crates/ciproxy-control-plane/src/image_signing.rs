@@ -70,6 +70,7 @@ impl PlatformSigning {
             .filter_map(|download| {
                 let signing = match download.platform {
                     Platform::LinuxX64 => self.linux.clone(),
+                    Platform::LinuxArm64 => return None,
                     Platform::MacosArm64 => {
                         let Some(signing) = self.macos.clone() else {
                             tracing::warn!("the macOS release has no R2 signer and is not offered");

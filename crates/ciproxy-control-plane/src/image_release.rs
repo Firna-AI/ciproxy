@@ -137,6 +137,7 @@ impl ImageReleases for SignedReleases {
         let path = format!("{directory}/downloads.json");
         let artifact = match self.platform {
             Platform::LinuxX64 => self.read::<LinuxDownloads>(&path).await?.firecracker,
+            Platform::LinuxArm64 => return Err(Error::MissingArtifact("linux_arm64")),
             Platform::MacosArm64 => {
                 // Other keys stay unread, so one bad entry cannot hide this artifact.
                 let mut downloads: HashMap<String, serde_json::Value> = self.read(&path).await?;

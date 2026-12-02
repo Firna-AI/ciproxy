@@ -104,10 +104,11 @@ export type LabelRow = {
   jobs: string | null;
 };
 
-/** Linux labels come before macOS labels in the list. */
+/** Linux x64, then Linux arm64, then macOS labels, as the protocol orders them. */
 const platformRank: Readonly<Record<Platform, number>> = {
   linux_x64: 0,
-  macos_arm64: 1,
+  linux_arm64: 1,
+  macos_arm64: 2,
 };
 
 /** Two names by character code, so the order is the same in every locale. */

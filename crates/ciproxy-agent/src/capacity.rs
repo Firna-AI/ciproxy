@@ -23,7 +23,7 @@ pub(crate) fn machine_resources(hardware: &HardwareReport, image_budget: u64) ->
 /// complete root, so the count is the real space and this check passes.
 pub(crate) fn real_space_fits(hardware: &HardwareReport, size: VmSize) -> bool {
     match hardware.platform {
-        Platform::LinuxX64 => true,
+        Platform::LinuxX64 | Platform::LinuxArm64 => true,
         Platform::MacosArm64 => hardware
             .disks
             .first()

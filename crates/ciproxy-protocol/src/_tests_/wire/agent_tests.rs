@@ -2,9 +2,10 @@
 
 use crate::agent::{AgentMessage, CommandFailure, CommandOutcome};
 use crate::cache::{DockerDiskReport, MachineCacheReport};
+use crate::images::ImageReport;
 use crate::platform::{Platform, Virtualization};
 use crate::reports::{DiskReport, HardwareReport, MachineReport};
-use crate::resources::GIGABYTE;
+use crate::resources::{GIGABYTE, Slots};
 use crate::runners::RunnerExit;
 use crate::secret::Secret;
 use crate::statistics::Statistics;
@@ -81,6 +82,36 @@ fn report_carries_slots_health_and_eligible_cache_counts() {
         AgentMessage::Report {
             report: fixtures::report(),
         },
+    );
+}
+
+#[test]
+fn linux_arm64_report_carries_its_platform_and_virtualization_state() {
+    let report = MachineReport {
+        hardware: HardwareReport {
+            platform: Platform::LinuxArm64,
+            processor: "Arm Cortex-A76".into(),
+            threads: 4,
+            memory_bytes: 16 * GIGABYTE,
+            virtualization: Virtualization::KvmUnavailable,
+            disks: vec![],
+        },
+        capacity: Slots(0),
+        job_disk_bytes: 0,
+        slots: vec![],
+        runners: vec![],
+        cache: Statistics::Unavailable,
+        docker_disks: Statistics::Unavailable,
+        images: ImageReport {
+            available: vec![],
+            newest: None,
+        },
+        ..fixtures::report()
+    };
+    snapshot(
+        "agent_report_linux_arm64",
+        "report",
+        AgentMessage::Report { report },
     );
 }
 

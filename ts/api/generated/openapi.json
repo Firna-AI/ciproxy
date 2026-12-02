@@ -16290,6 +16290,7 @@
         "description": "An operating system and processor architecture that ciproxy supports.\n\nA label, a machine, an image, and a job VM each have one platform. A job\nVM runs only on a machine, and from an image, of the label's platform.",
         "enum": [
           "linux_x64",
+          "linux_arm64",
           "macos_arm64"
         ]
       },

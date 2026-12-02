@@ -15,6 +15,8 @@ pub const MACOS_VM_LIMIT: u64 = 2;
 pub enum Platform {
     /// Linux on x64, with Firecracker VMs over KVM.
     LinuxX64,
+    /// Linux on arm64, with Firecracker VMs over KVM.
+    LinuxArm64,
     /// macOS on Apple Silicon, with macOS VMs over Virtualization.framework.
     MacosArm64,
 }
@@ -25,8 +27,16 @@ impl Platform {
     /// No value means that only slots and job disk limit the VMs.
     pub fn vm_limit(self) -> Option<u64> {
         match self {
-            Self::LinuxX64 => None,
+            Self::LinuxX64 | Self::LinuxArm64 => None,
             Self::MacosArm64 => Some(MACOS_VM_LIMIT),
+        }
+    }
+
+    /// Whether Boat can start job VMs of this platform.
+    pub fn boat_serves(self) -> bool {
+        match self {
+            Self::LinuxX64 => true,
+            Self::LinuxArm64 | Self::MacosArm64 => false,
         }
     }
 }

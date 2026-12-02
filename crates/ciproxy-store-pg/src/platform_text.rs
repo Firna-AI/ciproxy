@@ -7,6 +7,7 @@ use ciproxy_store_interface::error::{Error, Result};
 pub(crate) fn platform_text(platform: Platform) -> &'static str {
     match platform {
         Platform::LinuxX64 => "linux_x64",
+        Platform::LinuxArm64 => "linux_arm64",
         Platform::MacosArm64 => "macos_arm64",
     }
 }
@@ -44,3 +45,7 @@ pub(crate) fn parse_virtualization(text: &str) -> Result<Virtualization> {
     .find(|value| virtualization_text(*value) == text)
     .ok_or(Error::InvalidValue)
 }
+
+#[cfg(test)]
+#[path = "_tests_/platform_text_tests.rs"]
+mod platform_text_tests;

@@ -108,7 +108,9 @@ impl RootRule {
         fallback: RootSizing,
     ) -> Self {
         match platform {
-            Platform::LinuxX64 => Self::Ext4(image.map_or(fallback, RootSizing::for_image)),
+            Platform::LinuxX64 | Platform::LinuxArm64 => {
+                Self::Ext4(image.map_or(fallback, RootSizing::for_image))
+            }
             Platform::MacosArm64 => Self::ApfsClone {
                 image_free_bytes: image.and_then(|image| image.free_job_bytes),
             },

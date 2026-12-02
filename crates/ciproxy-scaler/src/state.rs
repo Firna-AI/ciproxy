@@ -81,6 +81,7 @@ pub(crate) fn idle(runner: &Runner) -> bool {
 
 pub(crate) fn warm_candidate(runner: &Runner) -> bool {
     (runner.label.0 == warm_label(Platform::LinuxX64)
+        || runner.label.0 == warm_label(Platform::LinuxArm64)
         || runner.label.0 == warm_label(Platform::MacosArm64))
         && idle(runner)
 }

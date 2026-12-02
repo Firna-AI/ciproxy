@@ -20,11 +20,14 @@ as JSON with a `type` tag and snake-case variant names.
 The connection hello carries the same full machine state as later reports.
 Reports include hardware, health, slots, runners, images, cache counts,
 and Docker disk use. The report interval is ten seconds.
-The hardware carries the machine's `Platform`, `linux_x64` or `macos_arm64`,
-and a `Virtualization` result: `available` or the cause of the failure.
+The hardware carries the machine's `Platform`. The wire values are
+`linux_x64`, `linux_arm64`, and `macos_arm64`. The `Virtualization` result
+gives `available` or the cause of the failure.
 A runner start and an image download name their platform too. The agent
-refuses a mismatch with `platform_mismatch`. A Mac runs at most
-`MACOS_VM_LIMIT`, which is 2, job VMs at a time.
+refuses a mismatch with `platform_mismatch`. Slots and job disk limit the
+number of job VMs on Linux. A Mac has an additional cap of `MACOS_VM_LIMIT`,
+which is 2. `Platform::boat_serves` reports whether Boat can start job VMs
+for the platform. Boat serves only Linux x64.
 The optional `openapi` feature also exports `Platform` and `Virtualization`.
 Each cache and Docker section uses `Statistics<T>`: measured figures or an
 unavailable result. Measured fields stay flat beside `status: "measured"`.
@@ -174,6 +177,8 @@ Review snapshot changes before accepting them.
 ### Key Code
 
 - [src/images.rs](src/images.rs) carries verified per-release disk metadata.
+- [src/platform.rs](src/platform.rs) defines each platform, its VM limit,
+  and whether Boat serves it.
 - [src/resources.rs](src/resources.rs) calculates slots and job disk.
   `Resources` checks fit, concurrency, and availability for complete sizes.
 - [src/identifiers.rs](src/identifiers.rs) distinguishes workspace,

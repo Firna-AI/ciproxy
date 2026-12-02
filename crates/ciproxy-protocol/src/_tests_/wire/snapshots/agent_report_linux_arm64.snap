@@ -1,0 +1,35 @@
+---
+source: crates/ciproxy-protocol/src/_tests_/wire/assertions.rs
+description: Tagged JSON for agent_report_linux_arm64; all credentials are dummy test values.
+expression: message
+---
+{
+  "type": "report",
+  "report": {
+    "hostname": "build-machine",
+    "agent_version": "0.1.0",
+    "hardware": {
+      "platform": "linux_arm64",
+      "processor": "Arm Cortex-A76",
+      "threads": 4,
+      "memory_bytes": 16000000000,
+      "virtualization": "kvm_unavailable",
+      "disks": []
+    },
+    "capacity": 0,
+    "job_disk_bytes": 0,
+    "slots": [],
+    "runners": [],
+    "drain": "active",
+    "cache": {
+      "status": "unavailable"
+    },
+    "docker_disks": {
+      "status": "unavailable"
+    },
+    "images": {
+      "available": [],
+      "newest": null
+    }
+  }
+}

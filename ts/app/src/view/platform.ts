@@ -12,6 +12,7 @@ import type {
 
 export const platformName: Readonly<Record<Platform, string>> = {
   linux_x64: "Linux",
+  linux_arm64: "Linux arm64",
   macos_arm64: "macOS",
 };
 

@@ -1,6 +1,9 @@
 //! Gateway replies and commands sent to an own machine.
 
 use crate::agent::{ControlMessage, JobPreparationOutcome};
+use crate::identifiers::LabelName;
+use crate::platform::Platform;
+use crate::runners::RunnerSpec;
 use crate::secret::Secret;
 use crate::version::ProtocolVersion;
 
@@ -39,6 +42,22 @@ fn start_runner_delivers_size_label_and_one_use_registration() {
         ControlMessage::StartRunner {
             command_id: fixtures::command_id(),
             runner: fixtures::runner(),
+        },
+    );
+}
+
+#[test]
+fn linux_arm64_runner_start_names_its_platform() {
+    snapshot(
+        "control_start_runner_linux_arm64",
+        "start_runner",
+        ControlMessage::StartRunner {
+            command_id: fixtures::command_id(),
+            runner: RunnerSpec {
+                label: LabelName("arm64-test".into()),
+                platform: Platform::LinuxArm64,
+                ..fixtures::runner()
+            },
         },
     );
 }

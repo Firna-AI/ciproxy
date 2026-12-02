@@ -7,6 +7,7 @@ import type { Platform, Virtualization } from "./schema.ts";
 
 export const readPlatform = oneOf<Platform>({
   linux_x64: true,
+  linux_arm64: true,
   macos_arm64: true,
 });
 

@@ -474,37 +474,43 @@ protocol docs and the architecture doc.
 
 Depends on: 2
 
-- [ ] Add `Platform::LinuxArm64`, `linux_arm64` on the wire, with no VM
-      limit, in `crates/ciproxy-protocol`. Update its README and the wire
-      snapshots.
-- [ ] Run the tests of the protocol crate and the early check.
+- [x] Add `Platform::LinuxArm64`, `linux_arm64` on the wire, with no VM
+      limit, in `crates/ciproxy-protocol`. Document and test the exhaustive
+      `Platform::boat_serves` match. Update the README and wire snapshots.
+- [x] Build the workspace and test the affected crates. Regenerate the API
+      types and add the required dashboard entries. Run the early check
+      and the `api-types` and `markdown` phases.
 
 ## Milestone 4: The platform in the control plane
 
 Depends on: 3
 
-- [ ] Add a migration that allows `linux_arm64` in the platform checks, and
-      its text mapping in `crates/ciproxy-store-pg`, with store tests.
+- [ ] Add a migration that allows `linux_arm64` in the platform checks.
+      Add its read mapping in `crates/ciproxy-store-pg/src/platform_text.rs`.
+      Test writing and reading the platform in the store.
 - [ ] Carry the platform through the API, the scaler, and the gateway.
       Regenerate the API types with `npm --prefix ts run api:generate`.
 - [ ] Add the default arm64 labels to the installation defaults in
       `crates/ciproxy-github`, with Boat off, as decision 3 = C says.
 - [ ] Give Linux arm64 its warm-runner label and default machine label,
-      `ciproxy-arm64`, in `crates/ciproxy-scaler/src/snapshot.rs` and the
-      API. Replace the hand-made platform lists, such as `warm_candidate`
-      in `crates/ciproxy-scaler/src/state.rs`, with exhaustive matches.
-- [ ] Apply decision 3 = C. Add one exhaustive match in
-      `crates/ciproxy-protocol` that says whether Boat serves a platform.
-      Use it at each place that tests for `linux_x64` today: the API, the
-      GitHub defaults, and the scaler. The two store queries keep a SQL
-      platform list that the match feeds or a test pins. The API tells the
-      dashboard which platforms Boat serves. Test that arm64 labels and
-      runners never use Boat.
-- [ ] Serve the arm64 image release, so that an arm64 machine gets only
-      an arm64 image, and waits while none exists. Add a `linux_arm64`
-      arm to the platform match of `SignedReleases::current` in
-      `crates/ciproxy-control-plane/src/image_release.rs`, beside the
-      `linux_x64` and `macos_arm64` arms.
+      `ciproxy-arm64`. Milestone 3 already returns it from `warm_label` in
+      `crates/ciproxy-scaler/src/snapshot.rs`. Verify
+      warm starts in `crates/ciproxy-scaler/src/warm.rs`, warm job history in
+      `crates/ciproxy-control-plane/src/snapshot.rs`, and the default size in
+      `crates/ciproxy-api/src/handlers/machines.rs`. Replace the hand-made
+      platform lists, such as `warm_candidate` in
+      `crates/ciproxy-scaler/src/state.rs`, with exhaustive matches.
+- [ ] Apply decision 3 = C. Use `Platform::boat_serves` in the API, the
+      GitHub defaults, and the scaler checks for `linux_x64`. The two store
+      queries keep a SQL platform list that the match feeds or a test pins.
+      The API tells the dashboard which platforms Boat serves. Test that
+      arm64 labels and runners never use Boat.
+- [ ] Serve the arm64 image release. An arm64 machine gets an arm64 image
+      and waits while none exists. Read the release in
+      `SignedReleases::current` in
+      `crates/ciproxy-control-plane/src/image_release.rs`. Offer it with
+      its signer in `PlatformSigning::offers` in
+      `crates/ciproxy-control-plane/src/image_signing.rs`.
 - [ ] Run the targeted tests, with the store tests, and the early check.
 
 ## Milestone 5: The agent on Linux arm64
@@ -528,7 +534,9 @@ Depends on: 3
       each architecture.
 - [ ] Pick the release target of the host architecture for agent updates and
       for the cache sidecar.
-- [ ] Add unit tests for each architecture branch. Update
+- [ ] Add unit tests for each architecture branch. Cover the ext4 root
+      sizing in `crates/ciproxy-agent/src/root_sizing.rs` and the Linux
+      disk-space check in `crates/ciproxy-agent/src/capacity.rs`. Update
       `crates/ciproxy-agent/README.md`,
       `crates/ciproxy-agent/host-preparation.md`, and
       `crates/ciproxy-agent/updates-and-releases.md`.

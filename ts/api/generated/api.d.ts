@@ -1852,7 +1852,7 @@ export interface components {
          *     VM runs only on a machine, and from an image, of the label's platform.
          * @enum {string}
          */
-        Platform: "linux_x64" | "macos_arm64";
+        Platform: "linux_x64" | "linux_arm64" | "macos_arm64";
         /** @description One Stripe portal redirect for invoices, card, or cancellation. */
         PortalLink: {
             /** @description Stripe-hosted customer portal URL. */

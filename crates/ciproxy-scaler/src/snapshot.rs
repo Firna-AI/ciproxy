@@ -44,6 +44,7 @@ pub struct Snapshot {
 pub fn warm_label(platform: Platform) -> &'static str {
     match platform {
         Platform::LinuxX64 => "ciproxy",
+        Platform::LinuxArm64 => "ciproxy-arm64",
         Platform::MacosArm64 => "ciproxy-macos",
     }
 }
