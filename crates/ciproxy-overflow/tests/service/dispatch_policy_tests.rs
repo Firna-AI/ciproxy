@@ -4,9 +4,10 @@ use chrono::Duration;
 use ciproxy_overflow::api::{Overflow, StartOutcome, WaitReason};
 use ciproxy_overflow::error::Error;
 use ciproxy_scaler::actions::{Destination, StartReason};
-use ciproxy_scaler::boat::BoatSizeId;
+use ciproxy_scaler::provider::{ProviderId, ProviderSizeId};
 use ciproxy_store_interface::labels::WhenNothingFits;
 use ciproxy_store_interface::overflow::account::SizeOffer;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use rust_decimal::Decimal;
 
 use super::dispatch_support::Provider;
@@ -21,7 +22,7 @@ async fn unsent_selection_obeys_current_wait_and_largest_choice() {
     label.size.vcpus = 32;
     label.size.memory_gb = 64;
     label.size.disk_gb = 500;
-    label.when_nothing_fits = WhenNothingFits::LargestBoat;
+    label.when_nothing_fits = WhenNothingFits::LargestOverflow;
     harness.database.store.update_label(id(1), &label).unwrap();
     let mut action = request();
     action.action.requested_size.vcpu = 32;
@@ -40,7 +41,7 @@ async fn unsent_selection_obeys_current_wait_and_largest_choice() {
         StartOutcome::Waiting(WaitReason::SizeUnavailable)
     );
     assert_eq!(harness.start(id(11)), pending);
-    label.when_nothing_fits = WhenNothingFits::LargestBoat;
+    label.when_nothing_fits = WhenNothingFits::LargestOverflow;
     harness.database.store.update_label(id(1), &label).unwrap();
     let store = harness.database.store.clone();
     let mut current = label.clone();
@@ -70,7 +71,7 @@ async fn catalog_downgrade_preserves_scaler_own_machine_fit_context() {
     label.size.vcpus = 16;
     label.size.memory_gb = 32;
     label.size.disk_gb = 180;
-    label.when_nothing_fits = WhenNothingFits::LargestBoat;
+    label.when_nothing_fits = WhenNothingFits::LargestOverflow;
     harness.database.store.update_label(id(1), &label).unwrap();
     let mut account = harness.snapshot().accounts.remove(0);
     account.state.sizes.push(SizeOffer {
@@ -88,7 +89,10 @@ async fn catalog_downgrade_preserves_scaler_own_machine_fit_context() {
     action.action.size.vcpu = 16;
     action.action.size.memory_bytes = 32_000_000_000;
     action.action.size.disk_bytes = 251_000_000_000;
-    action.action.destination = Destination::Boat(BoatSizeId("xlarge".to_owned()));
+    action.action.destination = Destination::Provider {
+        provider: ProviderId::new(OverflowProvider::Boat.as_str()),
+        size_id: ProviderSizeId("xlarge".to_owned()),
+    };
     action.action.reason = StartReason::OverflowWaitElapsed {
         waited: std::time::Duration::from_secs(60),
     };

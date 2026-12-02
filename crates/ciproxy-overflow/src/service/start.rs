@@ -1,6 +1,8 @@
-//! Durable acceptance of a scaler Boat action before provider dispatch.
+//! Durable acceptance of a scaler action before provider dispatch.
 
 use ciproxy_scaler::actions::{Destination, StartReason};
+use ciproxy_scaler::provider::ProviderId;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::{EncryptedLaunch, StartPhase, StartRecord};
 use ciproxy_store_interface::overflow::store::AccountRecord;
 use uuid::Uuid;
@@ -21,9 +23,12 @@ impl OverflowService {
         workspace_id: Uuid,
         request: StartRequest,
     ) -> Result<StartOutcome> {
-        let Destination::Boat(_) = &request.action.destination else {
-            return Err(Error::NotBoatAction);
+        let Destination::Provider { provider: id, .. } = request.action.destination else {
+            return Err(Error::NotProviderAction);
         };
+        let provider = OverflowProvider::all()
+            .find(|provider| ProviderId::new(provider.as_str()) == id)
+            .ok_or(Error::NotProviderAction)?;
         let session =
             Session::acquire(self.dependencies.store.clone(), workspace_id, false).await?;
         let mut snapshot = session.call(|session| session.snapshot()).await?;
@@ -32,7 +37,8 @@ impl OverflowService {
             .iter()
             .find(|record| record.delivery_id == request.delivery_id)
         {
-            if record.runner_id != request.runner_id
+            if record.provider != provider
+                || record.runner_id != request.runner_id
                 || record.organization_id != request.organization_id
                 || record.label_id != request.label_id
                 || record.scale_set_id != request.scale_set_id
@@ -47,11 +53,8 @@ impl OverflowService {
             return self.execute(&session, workspace_id, record.clone()).await;
         }
         let Some(mut account) = snapshot
-            .accounts
-            .iter()
-            .find(|account| {
-                account.account.retired_at.is_none() && account.account.rejected_at.is_none()
-            })
+            .active_account(provider)
+            .filter(|account| account.account.rejected_at.is_none())
             .cloned()
         else {
             return Ok(StartOutcome::Waiting(WaitReason::Disconnected));
@@ -59,30 +62,30 @@ impl OverflowService {
         if !snapshot.enabled {
             return Ok(StartOutcome::Waiting(WaitReason::Disconnected));
         }
-        let Some(required_root_disk_bytes) = self
-            .config
+        let image = self.dependencies.providers.start_image(provider)?;
+        let Some(required_root_disk_bytes) = image
             .root_sizing
             .root_bytes(request.action.requested_size.disk_bytes)
         else {
             return Ok(StartOutcome::Waiting(WaitReason::SizeUnavailable));
         };
-        let backend = match self
+        let capabilities = match self
             .refresh_catalog(&session, workspace_id, &mut account)
             .await
         {
-            Ok(backend) => backend,
+            Ok(capabilities) => capabilities,
             Err(Error::RejectedKey) => return Ok(StartOutcome::Waiting(WaitReason::Disconnected)),
             Err(error) => return Err(error),
         };
-        self.refresh_costs(&session, workspace_id, &mut snapshot)
+        self.refresh_costs(&session, workspace_id, provider, &mut snapshot)
             .await?;
         let now = self.dependencies.clock.now();
-        spend::current(&snapshot.starts, now)?.counted_usd()?;
+        spend::current(provider, &snapshot.starts, now)?.counted_usd()?;
         if let Some(wait @ WaitReason::RetryAt(_)) = preparation_wait(&account.state, now) {
             return Ok(StartOutcome::Waiting(wait));
         }
         let facts = match self
-            .refresh_start_account(&session, &mut account, &backend)
+            .refresh_start_account(&session, &mut account, &capabilities)
             .await
         {
             Ok(facts) => facts,
@@ -92,9 +95,11 @@ impl OverflowService {
         if let Some(wait) = preparation_wait(&account.state, self.dependencies.clock.now()) {
             return Ok(StartOutcome::Waiting(wait));
         }
-        if facts.start_fee_bound_usd.is_none() {
-            return Err(Error::AccountingIncomplete);
-        }
+        let start_fee_bound_usd = provider
+            .descriptor()
+            .start_fee
+            .admission_bound(facts.start_fee_bound_usd)
+            .ok_or(Error::AccountingIncomplete)?;
         let token = self.dependencies.tokens.token();
         let input = self.launch_input(&request, token.clone())?;
         let ciphertext = self
@@ -110,6 +115,7 @@ impl OverflowService {
             )
             .await?;
         let mut record = StartRecord {
+            provider,
             delivery_id: request.delivery_id,
             runner_id: request.runner_id,
             organization_id: request.organization_id,
@@ -124,23 +130,23 @@ impl OverflowService {
                 request.action.requested_size.disk_bytes / 1_000_000_000,
             )
             .internal()?,
-            image_root_bytes: self.config.root_sizing.image_root_bytes,
+            image_root_bytes: image.root_sizing.image_root_bytes,
             required_root_disk_bytes,
             own_machine_fits: matches!(
                 request.action.reason,
-                StartReason::OverflowWaitElapsed { .. }
+                StartReason::OverflowWaitElapsed { .. } | StartReason::ProviderBeforeOwnMachines
             ),
             dispatch: None,
             key_id: account.account.id,
             deployment: format!("{}/{}", self.config.deployment, workspace_id),
-            snapshot: self.config.shared_snapshot.clone(),
+            snapshot: image.reference.clone(),
             phase: StartPhase::Unsent,
             sandbox: None,
             starts_at: now,
             launched_at: None,
             ends_at: None,
             billing: None,
-            start_fee_bound_usd: facts.start_fee_bound_usd,
+            start_fee_bound_usd: Some(start_fee_bound_usd),
             start_usd: None,
             reported_at: None,
             runtime: Vec::new(),

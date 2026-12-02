@@ -1,4 +1,4 @@
-//! Setup and Admin-only non-Boat workspace settings.
+//! Setup progress and Admin-only workspace settings.
 
 use std::sync::Arc;
 
@@ -55,7 +55,9 @@ pub(crate) async fn setup(
                         })
                         .map(|runner| match runner.place {
                             RunnerPlace::Machine { .. } => SetupPlace::Machine,
-                            RunnerPlace::Boat { .. } => SetupPlace::Boat,
+                            RunnerPlace::Overflow { provider, .. } => SetupPlace::Overflow {
+                                provider: provider.into(),
+                            },
                         })
                 } else {
                     None

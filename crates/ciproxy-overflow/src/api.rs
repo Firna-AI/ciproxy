@@ -2,33 +2,29 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use ciproxy_agent::root_sizing::RootSizing;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_scaler::actions::StartRunner;
-use ciproxy_store_interface::boat::BoatAccount;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::StartRecord;
+use ciproxy_store_interface::overflow_provider_accounts::OverflowProviderAccount;
 use sandbox_interface::SandboxStartRefusal;
 use unimock::unimock;
 use uuid::Uuid;
 
 use crate::error::Result;
-use crate::provider::KeyWallets;
+use crate::provider::KeyAccounts;
 use crate::view::OverflowView;
 
-/// Deployment-owned image and callback configuration.
+/// Shared deployment configuration for inventory and guest callbacks.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OverflowConfig {
     /// Stable deployment prefix. Workspace identity is added to every mark.
     pub deployment: String,
-    /// Shared saved-snapshot name or share code, never an account key.
-    pub shared_snapshot: String,
-    /// Root geometry for that same image release, shared with scaler snapshots.
-    pub root_sizing: RootSizing,
     /// HTTPS control-plane route that accepts the guest's sandbox-only token.
     pub exit_report_url: Secret,
 }
 
-/// One authorized Boat start chosen by the scaler.
+/// One authorized provider start chosen by the scaler.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StartRequest {
     /// Stable delivery identity. Retry this identity until its result is known.
@@ -41,7 +37,7 @@ pub struct StartRequest {
     pub label_id: Uuid,
     /// Store scale-set identity.
     pub scale_set_id: Uuid,
-    /// Boat action selected from a consistent scaler snapshot.
+    /// Provider action selected from a consistent scaler snapshot.
     pub action: StartRunner,
     /// One-use GitHub registration. The store receives only its ciphertext.
     pub registration: Secret,
@@ -107,26 +103,30 @@ pub trait RunnerAuthority: Send + Sync {
 /// All impure overflow entry points, consumed through dyn by the control plane.
 #[async_trait]
 pub trait Overflow: Send + Sync {
-    /// Verify a key and offer its named wallets without saving the key.
-    async fn wallets(&self, key: Secret) -> Result<KeyWallets>;
+    /// Verify a key and list its accessible billing accounts without saving it.
+    async fn check_key(&self, provider: OverflowProvider, key: Secret) -> Result<KeyAccounts>;
     /// Grant a pending connection before verification and encryption.
     /// Return ConnectionNotPermitted after last-App removal invalidates that grant.
     async fn connect(
         &self,
         workspace_id: Uuid,
+        provider: OverflowProvider,
         key_id: Uuid,
         key: Secret,
-        wallet: String,
+        billing_account: String,
         spend_limit_usd_micros: i64,
-    ) -> Result<BoatAccount>;
-    /// Stop new starts and retain keys until their last unfinished delivery ends.
-    async fn disconnect(&self, workspace_id: Uuid) -> Result<()>;
-    /// Refresh account sizes when five minutes old and return current scaler facts.
+    ) -> Result<OverflowProviderAccount>;
+    /// Stop new starts on one provider and retain its keys for unfinished deliveries.
+    async fn disconnect(&self, workspace_id: Uuid, provider: OverflowProvider) -> Result<()>;
+    /// Refresh provider catalogs when five minutes old and return workspace scaler facts.
     async fn view(&self, workspace_id: Uuid) -> Result<OverflowView>;
     /// Persist one scaler action and execute its sandbox delivery.
     async fn start(&self, workspace_id: Uuid, request: StartRequest) -> Result<StartOutcome>;
     /// Resume an existing delivery without creating a second sandbox or runner.
     async fn resume(&self, workspace_id: Uuid, delivery_id: Uuid) -> Result<StartOutcome>;
+    /// Withdraw an unsent delivery before starting its replacement.
+    /// Return false when dispatch has already begun and the delivery has yet to end.
+    async fn withdraw_unsent(&self, workspace_id: Uuid, delivery_id: Uuid) -> Result<bool>;
     /// Save one exit report per token before attempting deletion, which can defer to cleanup.
     async fn report_end(&self, token: Secret, runner_id: Uuid) -> Result<()>;
     /// Recover pending deletes and remove marked sandboxes whose runners are unneeded.

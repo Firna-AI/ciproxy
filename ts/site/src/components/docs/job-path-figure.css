@@ -3,7 +3,7 @@
    takes its layout from its own width, not from the window, because the docs
    sidebar and "On this page" take part of a wide window. In a narrow figure,
    the boxes stack in reading order with arrows down, and the other way to
-   Boat comes after the path. In a wide figure, the path runs from left to
+   a provider comes after the path. In a wide figure, the path runs from left to
    right and then down, and the other way leaves ciproxy downwards. White
    boxes with a hairline border; no colour, because colour marks status
    only. The figure carries `not-content`, so the Starlight article styles
@@ -33,7 +33,7 @@
 
 /* A box: a part of ciproxy and what it does. In a narrow figure, the number
    of the step, the name of the part, and the icon share the first line. The
-   Boat box has no number, so its name starts the line. */
+   provider box has no number, so its name starts the line. */
 
 .job-path-box {
   display: grid;
@@ -98,7 +98,7 @@
 }
 
 /* The other way: in a narrow figure, a line under the path, then the words
-   that say when a job takes it, then the Boat box. */
+   that say when a job takes it, then the provider box. */
 
 .job-path-when {
   display: flex;
@@ -134,7 +134,7 @@
     grid-template-areas:
       "github to-ciproxy ciproxy to-runner runner"
       "when when when . to-machine"
-      ". . boat . machine";
+      ". . provider . machine";
   }
 
   .job-path-github {
@@ -153,8 +153,8 @@
     grid-area: machine;
   }
 
-  .job-path-boat {
-    grid-area: boat;
+  .job-path-provider {
+    grid-area: provider;
   }
 
   .job-path-to-ciproxy {
@@ -169,7 +169,7 @@
     grid-area: to-machine;
   }
 
-  /* The number above the name. The head line keeps its height in the Boat
+  /* The number above the name. The head line keeps its height in the provider
      box, so that its name lines up with the name of step 04. */
   .job-path-box {
     grid-template-areas:

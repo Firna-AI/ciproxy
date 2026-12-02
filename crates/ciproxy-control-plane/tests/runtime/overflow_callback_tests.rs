@@ -3,10 +3,9 @@
 use std::sync::atomic::Ordering;
 
 use axum::Router;
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::StatusCode;
 use chrono::Duration;
-use ciproxy_control_plane::boat_callback;
+use ciproxy_control_plane::overflow_callback;
 use ciproxy_github::registrations::RegistrationRetirement;
 use ciproxy_overflow::api::StartRequest;
 use ciproxy_overflow::error::Error;
@@ -15,32 +14,23 @@ use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::VmSize;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_scaler::actions::{Destination, StartReason, StartRunner};
-use ciproxy_scaler::boat::BoatSizeId;
+use ciproxy_scaler::provider::{ProviderId, ProviderSizeId};
 use ciproxy_scaler::registration::RegistrationTarget;
 use ciproxy_store_interface::github::DemandPhase;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::StartPhase;
 use ciproxy_store_interface::scale_sets::ScaleSet;
 use ciproxy_store_interface::workspaces::Workspace;
-use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::held_remote::HeldRemote;
+use super::overflow_service::post_exit_at;
 use super::overflow_support::Harness;
 use super::settled::Settled;
 use super::support::at;
 
 async fn post_exit(router: &Router, token: &str, runner: &str) -> StatusCode {
-    let request = Request::builder()
-        .method("POST")
-        .uri("/hooks/boat/runner-exit")
-        .header("authorization", format!("Bearer {token}"))
-        .header("content-type", "application/json")
-        .body(Body::from(
-            serde_json::json!({"type":"runner_exited","runner_id":runner,"exit":{"code":0}})
-                .to_string(),
-        ))
-        .unwrap();
-    router.clone().oneshot(request).await.unwrap().status()
+    post_exit_at(router, "/hooks/boat/runner-exit", token, runner).await
 }
 
 #[tokio::test]
@@ -82,6 +72,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
         .service
         .connect(
             other,
+            OverflowProvider::Boat,
             Uuid::new_v4(),
             Secret::new("other-fake-key"),
             "personal".to_owned(),
@@ -119,7 +110,10 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
                         memory_bytes: 16_000_000_000,
                         disk_bytes: 111_000_000_000,
                     },
-                    destination: Destination::Boat(BoatSizeId("large".to_owned())),
+                    destination: Destination::Provider {
+                        provider: ProviderId::new(OverflowProvider::Boat.as_str()),
+                        size_id: ProviderSizeId("large".to_owned()),
+                    },
                     reason: StartReason::NoEligibleMachine,
                 },
                 registration: Secret::new("other-fake-jit"),
@@ -131,7 +125,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
     let first_token = inputs[0]["exit_report_token"].as_str().unwrap();
     let other_token = inputs[1]["exit_report_token"].as_str().unwrap();
     let first_runner = inputs[0]["configure"]["runner_id"].as_str().unwrap();
-    let router = boat_callback::router(harness.service.clone());
+    let router = overflow_callback::router(harness.service.clone());
     assert_eq!(
         post_exit(&router, first_token, "not-a-uuid").await,
         StatusCode::BAD_REQUEST
@@ -145,7 +139,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        store.boat_runtime_snapshot(other).unwrap().starts[0].ends_at,
+        store.overflow_runtime_snapshot(other).unwrap().starts[0].ends_at,
         None
     );
     assert_eq!(
@@ -153,7 +147,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        store.boat_runtime_snapshot(other).unwrap().starts[0].ends_at,
+        store.overflow_runtime_snapshot(other).unwrap().starts[0].ends_at,
         None
     );
     assert_eq!(
@@ -183,7 +177,7 @@ async fn callback_saves_exit_while_workspace_lock_remains_held() {
     let inputs = harness.ports.inputs.lock().unwrap().clone();
     let token = inputs[0]["exit_report_token"].as_str().unwrap();
     let runner = inputs[0]["configure"]["runner_id"].as_str().unwrap();
-    let router = boat_callback::router(harness.service.clone());
+    let router = overflow_callback::router(harness.service.clone());
     let reported_at = *harness.ports.now.lock().unwrap();
     let cleanup = harness.service.cleanup(workspace);
     tokio::pin!(cleanup);
@@ -197,7 +191,7 @@ async fn callback_saves_exit_while_workspace_lock_remains_held() {
         StatusCode::NO_CONTENT
     );
     let claim = store
-        .boat_runtime_snapshot(workspace)
+        .overflow_runtime_snapshot(workspace)
         .unwrap()
         .starts
         .remove(0);
@@ -213,7 +207,7 @@ async fn callback_saves_exit_while_workspace_lock_remains_held() {
     assert!(matches!(cleanup.await, Err(Error::ProviderUnavailable)));
     assert_eq!(harness.ports.deletes.load(Ordering::SeqCst), 0);
     assert_eq!(
-        store.boat_runtime_snapshot(workspace).unwrap().starts,
+        store.overflow_runtime_snapshot(workspace).unwrap().starts,
         vec![claim]
     );
 
@@ -221,7 +215,7 @@ async fn callback_saves_exit_while_workspace_lock_remains_held() {
     *harness.ports.now.lock().unwrap() = ended_at;
     harness.service.cleanup(workspace).await.unwrap();
     let ended = store
-        .boat_runtime_snapshot(workspace)
+        .overflow_runtime_snapshot(workspace)
         .unwrap()
         .starts
         .remove(0);
@@ -242,9 +236,9 @@ async fn callback_returns_503_for_claim_failure_and_204_for_delete_failure() {
     let inputs = harness.ports.inputs.lock().unwrap().clone();
     let token = inputs[0]["exit_report_token"].as_str().unwrap();
     let runner = inputs[0]["configure"]["runner_id"].as_str().unwrap();
-    let router = boat_callback::router(harness.service.clone());
+    let router = overflow_callback::router(harness.service.clone());
     let reported_at = *harness.ports.now.lock().unwrap();
-    let before = store.boat_runtime_snapshot(workspace).unwrap().starts;
+    let before = store.overflow_runtime_snapshot(workspace).unwrap().starts;
 
     harness.fixture.reject_boat_exit_claims();
     assert_eq!(
@@ -253,7 +247,7 @@ async fn callback_returns_503_for_claim_failure_and_204_for_delete_failure() {
         "a failed durable claim must return HTTP 503"
     );
     assert_eq!(
-        store.boat_runtime_snapshot(workspace).unwrap().starts,
+        store.overflow_runtime_snapshot(workspace).unwrap().starts,
         before
     );
     assert_eq!(harness.ports.deletes.load(Ordering::SeqCst), 0);
@@ -266,7 +260,7 @@ async fn callback_returns_503_for_claim_failure_and_204_for_delete_failure() {
         StatusCode::NO_CONTENT
     );
     let claim = store
-        .boat_runtime_snapshot(workspace)
+        .overflow_runtime_snapshot(workspace)
         .unwrap()
         .starts
         .remove(0);
@@ -282,7 +276,7 @@ async fn callback_returns_503_for_claim_failure_and_204_for_delete_failure() {
     harness.ports.delete_fail.store(false, Ordering::SeqCst);
     harness.service.cleanup(workspace).await.unwrap();
     let ended = store
-        .boat_runtime_snapshot(workspace)
+        .overflow_runtime_snapshot(workspace)
         .unwrap()
         .starts
         .remove(0);

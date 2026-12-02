@@ -30,8 +30,8 @@ const downwards: Extent = (rect) => ({
 
 const across: Extent = (rect) => ({ start: rect.x, end: rect.x + rect.width });
 
-/** The boxes of the picture in reading order: the path, then Boat. */
-const boxes = [...jobPath.steps, jobPath.boat];
+/** The boxes of the picture in reading order: machines, then the provider. */
+const boxes = [...jobPath.steps, jobPath.provider];
 
 /**
  * The parts of each line of boxes along one direction, in the order of that

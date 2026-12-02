@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Problem } from "../src/api/schema.ts";
+import { boatPlace, machinePlace } from "../scripts/m20-fixtures-labels.ts";
+
+import type {
+  LabelWaitReason,
+  Problem,
+  ProviderHold,
+} from "../src/api/schema.ts";
 import {
   checkDraft,
   editDraft,
@@ -16,48 +22,36 @@ import {
 } from "../src/view/settings-labels.ts";
 import { label, labelInput } from "./settings-support.ts";
 
-test("the label list says where jobs run now, as the API places them, and the jobs of 30 days", () => {
-  const noBoat = {
-    boat: { state: "unavailable" },
-    boat_connected: false,
-  } as const;
+test("the label list says where jobs run now, as the routing of the API places them, and the jobs of 30 days", () => {
+  const waits = (reason: LabelWaitReason) => ({
+    routing: { kind: "waits", reason } as const,
+  });
+  const held = (hold: ProviderHold) =>
+    waits({ kind: "provider", provider: "boat", hold });
   const rows = labelRows([
     label("a", { name: "ciproxy" }),
     label(
       "b",
-      { name: "own", allow_boat: false },
-      { placement: "machines_only" },
+      { name: "own", order: [machinePlace] },
+      { fitting_places: [machinePlace] },
     ),
-    label("c", { name: "huge" }, { placement: "boat_only" }),
-    label("d", { name: "giant" }, { placement: "waits" }),
+    label("c", { name: "huge" }, { fitting_places: [boatPlace] }),
+    label(
+      "d",
+      { name: "boat-first", order: [boatPlace, machinePlace] },
+      { fitting_places: [boatPlace, machinePlace] },
+    ),
     label(
       "e",
-      { name: "giant-own", allow_boat: false },
-      { placement: "waits" },
+      { name: "giant", when_nothing_fits: "largest_overflow" },
+      { routing: { kind: "largest", provider: "boat" } },
     ),
-    label(
-      "f",
-      { name: "giant-boat", allow_machines: false },
-      { placement: "waits" },
-    ),
-    label(
-      "g",
-      { name: "off", allow_machines: false, allow_boat: false },
-      { placement: "waits" },
-    ),
-    label("h", { name: "new-box" }, { placement: "unavailable" }),
-    label(
-      "i",
-      { name: "unknown" },
-      { placement: "unavailable", fitting_machines: 0 },
-    ),
-    label("j", { name: "no-boat" }, { ...noBoat, placement: "machines_only" }),
-    label("k", { name: "no-boat-big" }, { ...noBoat, placement: "waits" }),
-    label(
-      "l",
-      { name: "no-boat-only", allow_machines: false },
-      { ...noBoat, placement: "waits" },
-    ),
+    label("f", { name: "giant-wait" }, waits({ kind: "nothing_fits" })),
+    label("g", { name: "empty", order: [] }, waits({ kind: "empty_order" })),
+    label("h", { name: "held-off" }, held("off")),
+    label("i", { name: "held-limit" }, held("spend_limit")),
+    label("j", { name: "held-new" }, held("not_connected")),
+    label("k", { name: "unknown" }, waits({ kind: "unavailable" })),
   ]);
   assert.deepEqual(
     rows.map((row) => [
@@ -65,22 +59,20 @@ test("the label list says where jobs run now, as the API places them, and the jo
       row.isDefault,
       row.where.text,
       row.where.warn,
-      row.where.note,
     ]),
     // Every label has the same size, so the list orders them by name.
     [
-      ["ciproxy", true, "Your machines, then Boat", false, null],
-      ["giant", false, "Waits: nothing fits", true, null],
-      ["giant-boat", false, "Waits: no Boat size fits", true, null],
-      ["giant-own", false, "Waits: no machine fits", true, null],
-      ["huge", false, "Boat only", false, null],
-      ["new-box", false, "Your machines", false, "Boat fit not known yet"],
-      ["no-boat", false, "Your machines only", false, null],
-      ["no-boat-big", false, "Waits: no machine fits", true, null],
-      ["no-boat-only", false, "Waits: Boat is not connected", true, null],
-      ["off", false, "Waits: Your machines and Boat are off", true, null],
-      ["own", false, "Your machines only", false, null],
-      ["unknown", false, "Not known yet", false, null],
+      ["boat-first", false, "Boat, then Your machines", false],
+      ["ciproxy", true, "Your machines, then Boat", false],
+      ["empty", false, "Waits: no place", true],
+      ["giant", false, "Boat, largest size", false],
+      ["giant-wait", false, "Waits: nothing fits", true],
+      ["held-limit", false, "Waits: Boat reached its spend limit", true],
+      ["held-new", false, "Waits: Boat is not connected", true],
+      ["held-off", false, "Waits: overflow providers are off", true],
+      ["huge", false, "Boat only", false],
+      ["own", false, "Your machines only", false],
+      ["unknown", false, "Not known yet", false],
     ],
   );
   const counted = labelRows([
@@ -144,7 +136,11 @@ test("every label except ciproxy offers Delete label", () => {
 });
 
 test("an edit sends the saved name unchanged with the new size", () => {
-  const saved = labelInput({ name: "ciproxy-medium", disk_gb: 20 });
+  const saved = labelInput({
+    name: "ciproxy-medium",
+    disk_gb: 20,
+    order: [boatPlace, machinePlace],
+  });
   const draft = { ...editDraft(saved), disk: "40" };
   assert.deepEqual(checkDraft(draft), {
     ok: true,
@@ -153,7 +149,7 @@ test("an edit sends the saved name unchanged with the new size", () => {
 });
 
 test("a size needs whole numbers of at least 1", () => {
-  const draft = newDraft([]);
+  const draft = newDraft([], []);
   assert.deepEqual(
     [draft.name, draft.vcpus, draft.memory, draft.disk],
     ["", "", "", ""],
@@ -166,7 +162,7 @@ test("a size needs whole numbers of at least 1", () => {
     checkDraft({ ...draft, vcpus: "2147483648", memory: "8", disk: "1" }),
     { ok: false, errors: { vcpus: sizeError } },
   );
-  const started = newDraft([label("a", { name: "ciproxy", vcpus: 2 })]);
+  const started = newDraft([label("a", { name: "ciproxy", vcpus: 2 })], []);
   assert.deepEqual(
     [started.vcpus, started.memory, started.disk, started.whenNothingFits],
     ["2", "32", "60", "wait"],

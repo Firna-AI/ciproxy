@@ -1,6 +1,6 @@
 // The picture of the docs page How ciproxy works: the parts of ciproxy and
 // the path of one job, from the queue in GitHub to the end of its VM, with
-// the other way of a job to a sandbox in the Boat account. The numbers are
+// the other way of a job to a sandbox on an overflow provider. The numbers are
 // the steps of "A job on your machines". Boxes in a CSS grid with an arrow
 // between neighbours, from the tokens, so that the site builds the same
 // picture with plain HTML and CSS. The text is in reading order: the path
@@ -15,11 +15,11 @@ import { BrandMark } from "../../components/brand.tsx";
 import "./job-path-figure.css";
 
 /** The part that a box shows. It also names the place of the box. */
-type PartKey = "github" | "ciproxy" | "runner" | "machine" | "boat";
+type PartKey = "github" | "ciproxy" | "runner" | "machine" | "provider";
 
 type PathBox = {
   part: PartKey;
-  /** The number of the step in "A job on your machines". Boat has none. */
+  /** The step number in "A job on your machines", for boxes on that path. */
   step?: number;
   title: string;
   text: string;
@@ -32,7 +32,7 @@ const icons: Readonly<Record<PartKey, ReactNode>> = {
   ciproxy: <BrandMark size={iconSize} />,
   runner: <Box size={iconSize} strokeWidth={1.75} />,
   machine: <Server size={iconSize} strokeWidth={1.75} />,
-  boat: <Cloud size={iconSize} strokeWidth={1.75} />,
+  provider: <Cloud size={iconSize} strokeWidth={1.75} />,
 };
 
 /** The path of a job on your machines, in the order of its steps. */
@@ -63,19 +63,14 @@ const path: readonly PathBox[] = [
   },
 ];
 
-/** The other way of a job: from ciproxy to your Boat account. */
-const boat: PathBox = {
-  part: "boat",
-  title: "Your Boat account",
+/** The path from ciproxy to an overflow provider account. */
+const provider: PathBox = {
+  part: "provider",
+  title: "Your overflow provider",
   text: "Runs the job in its own sandbox.",
 };
 
-/**
- * When a job takes the other way. It covers a label that allows only Boat,
- * and it stays true for a macOS job, which never goes to Boat.
- */
-const boatWhen =
-  "Or, when your machines cannot take the job in time and Boat can";
+const providerWhen = "When the label order sends a Linux job to a provider";
 
 const caption =
   "A job on ciproxy, from the queue in GitHub to the end of its VM.";
@@ -125,10 +120,10 @@ export function JobPathFigure() {
           </Fragment>
         ))}
         <div className="job-path-when">
-          <p className="job-path-when-text">{boatWhen}</p>
-          <Arrow to={boat.part} />
+          <p className="job-path-when-text">{providerWhen}</p>
+          <Arrow to={provider.part} />
         </div>
-        <PathStep box={boat} />
+        <PathStep box={provider} />
       </div>
       <figcaption className="job-path-caption">{caption}</figcaption>
     </figure>

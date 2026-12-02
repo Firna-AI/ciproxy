@@ -1,18 +1,11 @@
 // The last sections of the docs page How ciproxy works (how-ciproxy-works.tsx):
-// slots and disk, overflow to Boat, the cache, and the job image. A link to a
-// docs page that has no mockup yet, such as Connect Boat, shows as its plain
-// title. A job starts on Boat only when Boat can take it. A macOS job never
-// runs on Boat, and a job that Boat cannot take waits for your machines when
-// its label allows them, or else stays queued in GitHub, as the job routing
-// doc says. The software of ubuntu-latest, the container: key, and the sticky
-// Docker disks are for Linux jobs. A macOS job starts from an image with the
-// software of macos-latest, and a macOS job VM has no Docker, as the agent
-// images doc and the Docker disks doc say.
+// slots and disk, overflow providers, the cache, and the job image. A link
+// to a docs page that has no mockup yet shows as its plain title.
 
 import { TextLink } from "../../components/actions.tsx";
 import { paths } from "../../components/paths.ts";
 import { slotSize } from "../../fixtures/hardware.ts";
-import { boat } from "../../fixtures/machines.ts";
+import { overflow } from "../../fixtures/overflow.ts";
 import { sizePhrase } from "../../fixtures/sizes.ts";
 import { features, includes, tierOrder, tiers } from "../../fixtures/tiers.ts";
 import { DocsH2 } from "./docs-parts.tsx";
@@ -50,44 +43,67 @@ export function SlotsSection() {
 export function OverflowSection() {
   return (
     <>
-      <DocsH2 id="overflow-to-boat">Overflow to Boat</DocsH2>
+      <DocsH2 id="where-a-job-runs">Where a job runs</DocsH2>
+      <p>
+        ciproxy starts a runner at the first place in the label order that can
+        take the job. If no place can take it, the job stays queued in GitHub.
+      </p>
       <ul className="docs-list">
         <li>
-          A job that one of your machines can run waits there for room, up to
-          the overflow wait. The wait is {boat.waitSeconds} seconds by default.
-          Then ciproxy starts one Boat runner for the job, when Boat can take
-          it.
+          When a Linux job reaches your machines in its label order, it can wait
+          for room before it goes to the next place. The overflow wait is{" "}
+          {overflow.waitSeconds} seconds by default. If none of your machines
+          can run the job, it goes to the next place at once.
         </li>
         <li>
-          When none of your machines can run the job, ciproxy starts the Boat
-          runner at once, when Boat can take it. An example is a job whose size
-          fits none of your machines, or whose label allows only Boat.
+          Jobs move between providers without an extra wait. A job skips a
+          provider when overflow is off, the provider is disconnected or
+          unavailable, or the provider rejected its key.
         </li>
         <li>
-          A job of a macOS label never runs on Boat. It waits for a free Mac, as{" "}
+          A job also skips a provider when its spend limit holds new starts, its
+          account needs billing, a refusal blocks new starts, or no size fits.
+        </li>
+        <li>
+          macOS jobs wait for a Mac that can take them. See{" "}
           <TextLink to={paths.labelsReference} fragment="macos-labels">
             macOS labels
-          </TextLink>{" "}
-          says.
+          </TextLink>
+          .
         </li>
-        <li>
-          Each job on Boat runs in its own sandbox. ciproxy chooses the cheapest
-          Boat size that covers its label. When none fits, the label&apos;s{" "}
-          <TextLink to={paths.labelsReference} fragment="custom-labels">
-            When nothing fits
-          </TextLink>{" "}
-          setting can allow the largest Boat size instead. ciproxy deletes the
-          sandbox when the job ends.
-        </li>
-        <li>
-          Boat can take a job only when you connected a Boat account, overflow
-          is on, the label allows Boat, and the spend limit has room. Otherwise
-          a job waits for your machines when its label allows them. A job whose
-          label allows only Boat stays queued in GitHub.
-        </li>
-        <li>ciproxy never runs a job again by itself.</li>
       </ul>
-      <p>Connect Boat and Set a spend limit give the settings.</p>
+      <p>
+        If a provider refuses new sandboxes, ciproxy tries it again for jobs
+        that still wait. ciproxy never reruns a job by itself.
+      </p>
+      <p>
+        <TextLink to={paths.labelsReference} fragment="custom-labels">
+          Labels and VM sizes
+        </TextLink>{" "}
+        explains how to set the order and the overflow wait.
+      </p>
+      <DocsH2 id="a-job-on-an-overflow-provider">
+        A job on an overflow provider
+      </DocsH2>
+      <p>
+        At each provider, ciproxy chooses the cheapest size in your account that
+        covers the label&apos;s vCPU, memory, and complete VM disk. The disk
+        holds the image, the label&apos;s free job disk, and the filesystem
+        allowance. When no place fits, the label&apos;s{" "}
+        <TextLink to={paths.labelsReference} fragment="custom-labels">
+          When nothing fits
+        </TextLink>{" "}
+        setting decides what to do.
+      </p>
+      <p>
+        Each sandbox has one runner that takes one job. The job page shows the
+        provider and the size that ran the job. ciproxy deletes the sandbox when
+        the job ends. ciproxy also deletes the sandbox of an idle runner when no
+        waiting job needs it.
+      </p>
+      <p>
+        Connect an overflow provider and Set a spend limit give the settings.
+      </p>
     </>
   );
 }
@@ -102,11 +118,11 @@ export function CacheSection() {
           that use the GitHub cache work without workflow edits.
         </li>
         <li>
-          On your machines, a job restores an entry from the machine cache when
-          the machine has it, and from the GitHub cache otherwise. A save goes
-          to both.
+          On your Linux machines, a job restores an entry from the machine cache
+          when the machine has it, and from the GitHub cache otherwise. A save
+          goes to both.
         </li>
-        <li>A job on Boat uses the GitHub cache only.</li>
+        <li>Jobs on Macs and overflow providers use the GitHub cache.</li>
         <li>
           Only jobs on the default branch write entries that every branch can
           restore. Job isolation gives the rules.
@@ -135,12 +151,11 @@ export function JobImageSection() {
     <>
       <DocsH2 id="the-job-image">The job image</DocsH2>
       <p>
-        Every Linux job starts from one image with the software of the GitHub
-        runner image of <span className="inline-code">ubuntu-latest</span>, on
-        your machines and on Boat. A macOS job starts from an image with the
-        software of <span className="inline-code">macos-latest</span>. So a
-        workflow keeps its steps, and only its{" "}
-        <span className="inline-code">runs-on</span> line changes.
+        Each Linux job starts with the software of the GitHub runner image for{" "}
+        <span className="inline-code">ubuntu-latest</span>, on your machines and
+        on overflow providers. Each macOS job starts with an image based on{" "}
+        <span className="inline-code">macos-latest</span>. The macOS image
+        reference lists the differences.
       </p>
       <p>
         A Linux job can run its steps in any Docker image, with the{" "}

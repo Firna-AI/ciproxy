@@ -1,10 +1,10 @@
 //! Shared workspace resources and organization-specific relationships.
 
 use ciproxy_store_interface::error::Error;
-use ciproxy_store_interface::labels::WhenNothingFits;
+use ciproxy_store_interface::labels::{LabelPlace, WhenNothingFits};
 use ciproxy_store_interface::organizations::RepositoryAccess;
 use ciproxy_store_interface::runners::{RunnerPlace, RunnerState};
-use ciproxy_store_interface::secrets::EncryptedBoatKey;
+use ciproxy_store_interface::secrets::EncryptedOverflowKey;
 use ciproxy_store_interface::settings::OverflowWait;
 use uuid::Uuid;
 
@@ -42,8 +42,8 @@ fn workspace_queries_share_machines_and_keep_organization_relationships() {
         vec![foreign_label.clone()]
     );
     assert_eq!(store.labels(owner.id).unwrap(), vec![label.clone()]);
-    label.allow_machines = false;
-    label.when_nothing_fits = WhenNothingFits::LargestBoat;
+    label.order.retain(|place| *place != LabelPlace::Machine);
+    label.when_nothing_fits = WhenNothingFits::LargestOverflow;
     assert!(matches!(
         store.update_label(stranger.id, &label),
         Err(Error::NotFound)
@@ -167,20 +167,25 @@ fn workspace_queries_share_machines_and_keep_organization_relationships() {
 
     let account = account();
     store
-        .connect_boat(
+        .connect_overflow_provider(
             owner.id,
             &account,
-            &EncryptedBoatKey::new(vec![9, 8, 7]),
+            &EncryptedOverflowKey::new(vec![9, 8, 7]),
             200_000_000,
         )
         .unwrap();
-    assert_eq!(store.boat_accounts(stranger.id).unwrap(), vec![]);
     assert_eq!(
-        store.encrypted_boat_key(stranger.id, account.id).unwrap(),
+        store.overflow_provider_accounts(stranger.id).unwrap(),
+        vec![]
+    );
+    assert_eq!(
+        store
+            .encrypted_overflow_key(stranger.id, account.id)
+            .unwrap(),
         None
     );
     assert!(matches!(
-        store.reject_boat_key(stranger.id, account.id, at()),
+        store.reject_overflow_key(stranger.id, account.id, at()),
         Err(Error::NotFound)
     ));
     let mut settings = store.settings(owner.id).unwrap();

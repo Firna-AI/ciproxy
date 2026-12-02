@@ -33,7 +33,12 @@ pub(crate) fn place_own(
     false
 }
 
-pub(crate) fn reserve_after_retirement(snapshot: &Snapshot, plan: &mut Plan, label: &Label) {
+pub(crate) fn reserve_after_retirement(
+    snapshot: &Snapshot,
+    plan: &mut Plan,
+    job: &WaitingJob,
+    label: &Label,
+) {
     for (index, machine) in snapshot.machines.iter().enumerate() {
         let Some(size) = machine.root_rule(snapshot.root_sizing).vm_size(label.size) else {
             continue;
@@ -47,7 +52,7 @@ pub(crate) fn reserve_after_retirement(snapshot: &Snapshot, plan: &mut Plan, lab
             if future.fits_held(machine, size) {
                 break;
             }
-            if warm_candidate(runner)
+            if warm_candidate(snapshot, runner)
                 && !plan.claimed.contains(&runner.id)
                 && !plan.retiring.contains(&runner.id)
             {
@@ -57,7 +62,12 @@ pub(crate) fn reserve_after_retirement(snapshot: &Snapshot, plan: &mut Plan, lab
         }
         if future.fits_held(machine, size) {
             for runner in retire {
-                plan.stop(runner, StopReason::WarmPreemption);
+                plan.stop(
+                    runner,
+                    StopReason::WarmPreemption {
+                        label_id: job.target.label_id.clone(),
+                    },
+                );
             }
             plan.reserved[index].add(size);
             return;

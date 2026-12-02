@@ -1,15 +1,16 @@
 # ciproxy-overflow
 
-Execute Boat overflow actions for the hosted ciproxy control plane.
-Use this crate after the scaler selects a Boat runner start.
+Execute overflow actions for the hosted ciproxy control plane.
+Use this crate after the scaler selects an overflow runner start.
 The crate owns sandbox delivery, encrypted keys, cost facts, and cleanup.
+Boat is its first provider.
 It has no open licence.
 
 ## Responsibilities
 
-The scaler decides where a runner is needed and proposes a Boat size.
-The shared scaler rule selects its current Boat size at dispatch.
-This crate supplies the account catalog and applies accepted Boat actions.
+The scaler decides where a runner is needed and proposes a size.
+At dispatch, the service checks the current label order and provider catalogs.
+This crate supplies a view for each provider and executes accepted actions.
 GitHub still assigns each job to a runner.
 A workspace can have several GitHub organizations.
 Each delivery keeps its organization, label, and scale-set identity.
@@ -19,22 +20,32 @@ and the HTTPS callback route.
 It supplies `RunnerAuthority` for idle registration removal.
 It must keep a runner with a job, and one that waiting demand needs until its
 [ready deadline](../../docs/protocol/overflow-sandbox-end.md#the-ready-deadline).
-The control plane must keep own-machine routing available when Boat fails.
+The control plane must keep own-machine routing available when a provider fails.
 
 ## What This Crate Does
+
+The control plane supplies a registry of provider factories and images.
+The registry includes each provider with its deployment settings.
+The service uses the provider of the saved account to refresh its catalog.
+It uses the provider and key version of each saved delivery for create,
+recovery, launch, and cleanup.
+The shared service owns delivery phases, budget checks, and cleanup.
+`ProviderAccountApi` checks keys and reads account and usage facts.
+`GuestLauncher` prepares private input and starts the guest.
+`GuestInspection` reads the launch marker.
 
 The dependency revision is
 `ac412fc52f201c9571531f08e4ada9a3ad837203` of `futex-ai/sandbox`.
 `BoatFactory` constructs the pinned lifecycle, capacity, and file capabilities.
 All capabilities use the same explicit personal or organization wallet.
-Account reads supply the verified name, trial state, and start-fee bound.
+Account reads supply the verified name, lifetime, billing state, and fee bound.
 Key checks list accessible wallets and Boat's likely selection without saving
 the key. An organization key offers its own wallet. Account keys can choose
 their personal wallet or an organization wallet.
 The service refreshes eligible sizes every five minutes.
 The scaler uses their dimensions and exact hourly prices to choose the
 cheapest fitting size or the label's explicit largest-size fallback.
-Dispatch uses that same pure rule with the current label and catalog.
+Dispatch uses that same size rule in the current label order.
 It retains the scaler's known own-machine fit from admission.
 The scaler owns later changes to own-machine capacity.
 
@@ -42,13 +53,15 @@ Each workspace has one PostgreSQL session lock.
 Synchronous queries run on blocking workers.
 The service saves the delivery, callback digest, and encrypted input before
 the first provider mutation.
+Each saved delivery identifies its provider and the exact image reference.
 The durable `Unsent` phase keeps pending demand and permits preparation retries.
 It holds no fixed provider parameters and counts no provider cost bound.
 Both key preparations finish before an atomic `Creating` transition.
-Dispatch reads current account trial and billing facts on each attempt.
+Dispatch reads current account lifetime and billing facts on each attempt.
 This read also runs inside the five-minute catalog refresh window.
 It selects size, lifetime, dispatch time, and required budget together.
-The transition rechecks current authority and monthly amounts.
+The transition rechecks current authority and the selected provider's limit.
+It counts starts on that provider across all organizations and key versions.
 It commits the budget reservation and fixed provider parameters together.
 The create call follows it directly.
 An unsent retry uses its actual dispatch time for UTC spend and lifetime.
@@ -87,13 +100,12 @@ That retry selects the current size and lifetime and keeps its saved fee.
 After `Creating`, recovery keeps the exact committed provider parameters.
 `canStart` does not decide whether create will succeed.
 
-Every sandbox restores the shared snapshot with ciproxy marks.
+Boat restores the shared snapshot with ciproxy marks.
 The snapshot setting can be a saved snapshot name or a share code.
 The pinned adapter sends that exact source in each create.
 Its recovery labels hold only a hash of a share code.
-The pinned adapter sets `noEnv`, disables monitoring and snapshots, and sets
-a six-hour lifetime.
-A free trial gets two hours.
+The pinned adapter sets `noEnv` and disables monitoring and snapshots.
+The Boat descriptor gives a six-hour lifetime, or two hours on a trial.
 The runner input contains `AgentToGuest::ConfigureRunner`, the callback URL,
 and a sandbox-only callback token.
 It contains no Boat key and no machine-cache connection.
@@ -160,7 +172,7 @@ They also require overflow to remain enabled in the workspace.
 A delivery also needs its own organization to have an active GitHub App.
 One current store query checks all three facts from the saved delivery.
 The same policy also requires the saved scale set and current label authority.
-The label must allow Boat and match all original requested dimensions.
+The label must allow the saved provider and match all original requested dimensions.
 The selected provider size can differ under the explicit largest-size fallback.
 An undersized fixed delivery requires fallback permission at each startup stage.
 Changing that permission to Wait withdraws its fixed startup authority.
@@ -188,39 +200,44 @@ cargo test --package ciproxy-overflow
 
 Construct `OverflowService` with `OverflowConfig` and
 `OverflowDependencies` at the control-plane composition root.
-Set `OverflowConfig.root_sizing` from the same image release as
-`shared_snapshot`. Share that value with the scaler snapshot.
+Register `BoatFactory` with the shared snapshot reference and its
+`ImageSource.root_sizing` in `ProviderRegistry`.
+Share that sizing value with the provider account in the scaler snapshot.
 The agent library defines the complete root allocation from free label bytes.
 Each accepted delivery saves the image length and required root allocation.
 Retries keep those facts when the deployment selects a newer image.
 The largest-size fallback must still hold the complete saved image.
 Inject the store as `Arc<dyn OverflowStore>`.
 Inject `CloudKmsCipher` over `CloudKmsRest` and `MetadataAccessTokens`.
-Inject `BoatFactory`, `SystemClock`, `RandomTokens`, and the caller's
+Inject the registry, `SystemClock`, `RandomTokens`, and the caller's
 `RunnerAuthority`.
 Consume the result as `Arc<dyn Overflow>`.
 
 Call the public boundary in this order:
 
-1. Call `wallets` to check a key and offer its named wallets. Call `connect`
-   with the key, its new version ID, the chosen wallet, and a positive limit.
-2. Call `view` for the current catalog and spend.
-3. Call `OverflowView::scaler_account` with the snapshot's UTC clock origin.
+1. Call `check_key` with the provider and key to list its billing accounts.
+   Call `connect` with the provider, key, new version ID, selected billing
+   account, and positive limit. The store saves the limit and records the
+   first offer with the key. A first offer appends that provider to active
+   Linux labels. Call `disconnect` with the provider to retire its key.
+2. Call `view` to read each provider's catalog, refusals, and spend.
+3. Call `ProviderView::scaler_account` with the snapshot's UTC clock origin.
 4. Build a consistent scaler snapshot and run its placement decision.
 5. Allocate a stable runner ID and a stable delivery ID.
 6. Obtain the GitHub registration for the action's organization and scale set.
 7. Call `start` with the action and those identities.
 8. Include accepted pending deliveries in the next scaler snapshot.
-   Set `required_root_disk_bytes` and `launched_at` of a retained `BoatRunner`
-   from its saved `StartRecord`, also after an image update.
+   Set `required_root_disk_bytes` and `launched_at` of a retained
+   `ProviderRunner` from its saved `StartRecord`, also after an image update.
 9. Call `resume` after a restart or an uncertain result.
 10. Pass authenticated guest exit reports to `report_end`.
 11. Call `cleanup` during regular reconciliation and after an outage.
 
-`OverflowView::from_snapshot` builds the view from durable store facts,
-with no provider call. Use it when `view` fails, so that accepted supply
-stays in the scaler snapshot. `OverflowView::retained_scaler_account` keeps
-the saved size catalog for those runners and permits no new start.
+`OverflowView::from_snapshot` reads durable store facts without a provider
+call. The live view reports refresh status for each provider and keeps
+saved account and spend facts when that provider is unavailable.
+`ProviderView::retained_scaler_account` keeps the saved size catalog for
+accepted runners and permits no new start.
 The [control-plane overflow guide](../ciproxy-control-plane/overflow.md)
 gives the production composition and its configuration.
 
@@ -254,6 +271,28 @@ They keep certificate and host verification enabled.
 They check a create from a share code and the delete confirmation header.
 The cipher unit tests use a mocked KMS transport.
 
+### Add a provider
+
+1. Add the lifecycle, capacity, and file adapter to the shared sandbox
+   library. [futex-ai/sandbox](https://github.com/futex-ai/sandbox)
+2. Add the `OverflowProvider` value and its fixed descriptor. Add the
+   stored value and wire value with it.
+   [Provider facts](../ciproxy-store-interface/src/overflow/provider.rs)
+3. Implement `ProviderFactory`, `ProviderAccountApi`, `GuestLauncher`, and
+   `GuestInspection` under `src/<provider>/`. Use the shared sandbox
+   capabilities for lifecycle, capacity, and file transfer.
+   [Boat implementation](src/boat)
+4. Build the provider image and register its source and root sizing in the
+   control-plane composition. Register it when its deployment settings
+   are present. [Agent images](../../docs/protocol/agent-images.md)
+5. Add the provider's connect form and product copy to the dashboard app.
+   [Dashboard](../../ts/app/README.md)
+6. Add the provider's rules to the protocol and its connection steps to
+   the site guide. [Overflow protocol](../../docs/protocol/overflow.md)
+   [Boat guide](../../ts/site/src/content/docs/docs/guides/connect-boat.md)
+7. Add live probes for the account, image, launch, runtime, recovery, and
+   deletion. [Boat probes](LIVE.md)
+
 ### Live commands
 
 The [live-probe guide](LIVE.md) gives credential setup and probe commands.
@@ -262,6 +301,8 @@ These commands contact Boat or Cloud KMS and can incur charges.
 ### Key Code
 
 - [src/api.rs](src/api.rs) defines `Overflow` and its caller contracts.
+- [src/provider.rs](src/provider.rs) defines the provider factory and seams.
+- [src/registry.rs](src/registry.rs) holds deployed factories and images.
 - [src/service](src/service) owns durable execution and cleanup.
 - [src/service/authority.rs](src/service/authority.rs) obtains current
   startup authority for each saved delivery.
@@ -275,9 +316,9 @@ These commands contact Boat or Cloud KMS and can incur charges.
 - [src/service/accounts.rs](src/service/accounts.rs) completes only live
   pending connection grants.
 - [src/maintenance.rs](src/maintenance.rs) restricts retained-key capabilities.
-- [src/view.rs](src/view.rs) supplies safe scaler and cost facts, also from
-  durable facts alone. Its `OverflowView::resource_catalog` accessor supplies
-  physical fit without accounting or temporary start refusals.
+- [src/view.rs](src/view.rs) supplies safe scaler and cost facts for each
+  provider. `ProviderView::resource_catalog` supplies physical fit without
+  accounting or temporary start refusals.
 - [src/boat](src/boat) composes the pinned adapter and fixed image launcher.
 - [src/kms](src/kms) implements real Cloud KMS encryption and runtime OAuth.
 - [tests/boat](tests/boat) tests the production HTTPS boundaries.

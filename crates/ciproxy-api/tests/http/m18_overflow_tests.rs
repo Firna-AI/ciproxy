@@ -6,11 +6,13 @@ use axum::http::StatusCode;
 use ciproxy_api::pages::PageServices;
 use ciproxy_overflow::api::OverflowConfig;
 use ciproxy_overflow::clock::ClockMock;
+use ciproxy_overflow::registry::{ImageSource, ProviderRegistry};
 use ciproxy_overflow::service::{OverflowDependencies, OverflowService};
 use ciproxy_protocol::secret::Secret;
-use ciproxy_store_interface::boat::BoatAccount;
 use ciproxy_store_interface::dashboard::records::Role;
-use ciproxy_store_interface::secrets::EncryptedBoatKey;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
+use ciproxy_store_interface::overflow_provider_accounts::OverflowProviderAccount;
+use ciproxy_store_interface::secrets::EncryptedOverflowKey;
 use unimock::{MockFn, Unimock, matching};
 use uuid::Uuid;
 
@@ -22,7 +24,8 @@ use super::m18_support::{Pages, at};
 async fn m18_live_exposes_saved_provider_refusals_without_keys_or_starting_sandboxes() {
     let mut pages = Pages::new(Stripe::new().provider());
     let admin = pages.fixture.login(7, Some(Role::Admin)).await;
-    let account = BoatAccount {
+    let account = OverflowProviderAccount {
+        provider: OverflowProvider::Boat,
         id: Uuid::new_v4(),
         account_name: "test-account".into(),
         connected_at: at("2026-11-01T12:00:00Z"),
@@ -33,10 +36,10 @@ async fn m18_live_exposes_saved_provider_refusals_without_keys_or_starting_sandb
         .fixture
         .database
         .store
-        .connect_boat(
+        .connect_overflow_provider(
             pages.fixture.workspace,
             &account,
-            &EncryptedBoatKey::new(vec![17, 18, 19]),
+            &EncryptedOverflowKey::new(vec![17, 18, 19]),
             1_000_000,
         )
         .unwrap();
@@ -59,14 +62,19 @@ async fn m18_live_exposes_saved_provider_refusals_without_keys_or_starting_sandb
     let overflow = OverflowService::new(
         OverflowConfig {
             deployment: "http-test".into(),
-            shared_snapshot: "test-image".into(),
-            root_sizing: Default::default(),
             exit_report_url: Secret::new("https://app.ciproxy.example/overflow/end"),
         },
         OverflowDependencies {
             store: pages.fixture.database.store.clone(),
             cipher: Arc::new(Unimock::new(())),
-            factory: Arc::new(Unimock::new(())),
+            providers: Arc::new(ProviderRegistry::default().with_provider(
+                OverflowProvider::Boat,
+                Arc::new(Unimock::new(())),
+                Some(ImageSource {
+                    reference: "test-image".into(),
+                    root_sizing: Default::default(),
+                }),
+            )),
             runners: Arc::new(Unimock::new(())),
             tokens: Arc::new(Unimock::new(())),
             clock: Arc::new(Unimock::new(
@@ -77,7 +85,7 @@ async fn m18_live_exposes_saved_provider_refusals_without_keys_or_starting_sandb
         },
     );
     pages.services = Arc::new(PageServices {
-        boat_root_sizing: None,
+        provider_roots: Default::default(),
         billing: pages.services.billing.clone(),
         metering: pages.services.metering.clone(),
         price_lists: pages.services.price_lists.clone(),
@@ -87,15 +95,17 @@ async fn m18_live_exposes_saved_provider_refusals_without_keys_or_starting_sandb
     let response = pages.request(Some(&admin), "GET", "/jobs/live", None).await;
     assert_eq!(response.status(), StatusCode::OK);
     let live = json(response).await;
-    assert_eq!(live["overflow"]["key_rejected"], true);
-    assert_eq!(live["overflow"]["billing_required"], true);
-    assert_eq!(live["overflow"]["retry_at"], "2026-11-06T13:00:00Z");
-    assert_eq!(live["overflow"]["limit_cents"], "100");
-    assert_eq!(live["overflow"]["counted_cents"], "0");
-    assert_eq!(live["overflow"]["limit_reached"], false);
-    assert_eq!(live["overflow"]["next_month"], "2026-12-01T00:00:00Z");
-    assert_eq!(live["overflow"]["refused_sizes"][0], "unavailable-size");
-    assert_eq!(live["overflow"].get("key"), None);
+    assert_eq!(live["overflow"][0]["provider"], "boat");
+    assert_eq!(live["running_by_provider"][0]["running"], "0");
+    assert_eq!(live["overflow"][0]["key_rejected"], true);
+    assert_eq!(live["overflow"][0]["billing_required"], true);
+    assert_eq!(live["overflow"][0]["retry_at"], "2026-11-06T13:00:00Z");
+    assert_eq!(live["overflow"][0]["limit_cents"], "100");
+    assert_eq!(live["overflow"][0]["counted_cents"], "0");
+    assert_eq!(live["overflow"][0]["limit_reached"], false);
+    assert_eq!(live["overflow"][0]["next_month"], "2026-12-01T00:00:00Z");
+    assert_eq!(live["overflow"][0]["refused_sizes"][0], "unavailable-size");
+    assert_eq!(live["overflow"][0].get("key"), None);
     assert_eq!(
         pages
             .fixture

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::metering::totals::{AccountedJob, StartTotal};
+use crate::overflow::provider::OverflowProvider;
 
 /// Explicit metadata source; a UUID alone never aliases two source namespaces.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, Ord, PartialEq, PartialOrd)]
@@ -29,13 +30,16 @@ pub enum Completion {
     TerminalUnknown,
 }
 /// The execution location kept with a metered job.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, Ord, PartialEq, PartialOrd)]
 #[serde(rename_all = "snake_case")]
 pub enum JobPlace {
     /// A VM on a customer's own machine.
     Machine,
-    /// A sandbox that ciproxy created in Boat.
-    Boat,
+    /// A sandbox that ciproxy created on an overflow provider.
+    Overflow {
+        /// The provider where the job ran.
+        provider: OverflowProvider,
+    },
 }
 
 /// One runner-taken job, including running and failed jobs.

@@ -9,22 +9,22 @@ use ciproxy_protocol::identifiers::{
 };
 use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{GIGABYTE, Resources, VmSize};
-use ciproxy_scaler::boat::{BoatAccount, MonthlySpend};
+use ciproxy_scaler::provider::ProviderId;
 use ciproxy_scaler::registration::RegistrationTarget;
 use ciproxy_scaler::snapshot::{
-    Destinations, Label, Machine, NothingFits, Runner, RunnerState, Snapshot, WaitingJob,
-    warm_label,
+    Label, Machine, NothingFits, Place, Runner, RunnerState, Snapshot, WaitingJob, warm_label,
 };
 use ciproxy_store_interface::gateway::{MachineSnapshot, MachineState};
 use ciproxy_store_interface::github::DemandPhase;
-use ciproxy_store_interface::labels::WhenNothingFits;
+use ciproxy_store_interface::labels::{LabelPlace, WhenNothingFits};
 use ciproxy_store_interface::organizations::AppState;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::own_runners::RoutingSnapshot;
 use ciproxy_store_interface::runners::{self, RunnerPlace};
 use ciproxy_store_interface::settings::OverflowWait;
 use uuid::Uuid;
 
-use crate::boat_snapshot;
+use crate::overflow_snapshot;
 use crate::warm::allocate;
 
 pub(crate) fn build(
@@ -90,13 +90,10 @@ pub(crate) fn build(
                 name: LabelName(label.name.clone()),
                 platform: label.platform,
                 size: size(label.size),
-                destinations: Destinations {
-                    own_machines: label.allow_machines,
-                    boat: label.allow_boat,
-                },
+                order: label_order(&label.order).collect(),
                 nothing_fits: match label.when_nothing_fits {
                     WhenNothingFits::Wait => NothingFits::Wait,
-                    WhenNothingFits::LargestBoat => NothingFits::LargestBoatSize,
+                    WhenNothingFits::LargestOverflow => NothingFits::LargestProviderSize,
                 },
             })
             .collect(),
@@ -128,15 +125,9 @@ pub(crate) fn build(
             .iter()
             .map(|machine| machine_input(machine, input, now, &history(machine.machine.platform)))
             .collect(),
-        boat: BoatAccount {
-            enabled: input.settings.overflow_enabled,
-            connected: false,
-            spend: MonthlySpend { spent: 0, limit: 0 },
-            sizes: Vec::new(),
-            largest_size: None,
-            refusals: Vec::new(),
-        },
-        sandboxes: boat_snapshot::project(input, &input.overflow.starts),
+        overflow_enabled: input.settings.overflow_enabled,
+        providers: Vec::new(),
+        sandboxes: overflow_snapshot::project(input, now),
         overflow_wait: Duration::from_secs(match input.settings.overflow_wait {
             OverflowWait::AtOnce => 0,
             OverflowWait::Seconds15 => 15,
@@ -145,6 +136,21 @@ pub(crate) fn build(
             OverflowWait::Seconds120 => 120,
         }),
     }
+}
+
+pub(crate) fn label_order(order: &[LabelPlace]) -> impl Iterator<Item = Place> + '_ {
+    order.iter().map(|place| match *place {
+        LabelPlace::Machine => Place::OwnMachines,
+        LabelPlace::Provider(provider) => Place::Provider(provider_id(provider)),
+    })
+}
+
+pub(crate) const fn provider_id(provider: OverflowProvider) -> ProviderId {
+    ProviderId::new(provider.as_str())
+}
+
+pub(crate) fn overflow_provider(id: ProviderId) -> Option<OverflowProvider> {
+    OverflowProvider::all().find(|provider| provider_id(*provider) == id)
 }
 
 fn machine_input(

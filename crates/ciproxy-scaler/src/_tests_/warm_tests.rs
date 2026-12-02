@@ -110,7 +110,9 @@ fn stops_only_the_warm_capacity_a_waiting_job_needs_then_waits_for_release() {
         decide(&state),
         vec![Action::StopRunner {
             runner_id: RunnerId("first".into()),
-            reason: StopReason::WarmPreemption,
+            reason: StopReason::WarmPreemption {
+                label_id: "large".into()
+            },
         }]
     );
     state.machines[0].runners.remove(0);
@@ -125,7 +127,7 @@ fn leaves_free_capacity_for_a_waiting_job_that_needs_more_than_is_free() {
     state.machines[0].warm_count = 1;
     state.machines[0].warm_allocation = vec![OrganizationId("a".into())];
     state.queue = vec![queued("a", "large", 100)];
-    state.boat.enabled = false;
+    state.overflow_enabled = false;
     assert_eq!(decide(&state), vec![]);
 }
 
@@ -241,19 +243,27 @@ fn reserves_distinct_future_capacity_for_each_waiting_job() {
         vec![
             Action::StopRunner {
                 runner_id: RunnerId("one".into()),
-                reason: StopReason::WarmPreemption
+                reason: StopReason::WarmPreemption {
+                    label_id: "large".into()
+                }
             },
             Action::StopRunner {
                 runner_id: RunnerId("two".into()),
-                reason: StopReason::WarmPreemption
+                reason: StopReason::WarmPreemption {
+                    label_id: "large".into()
+                }
             },
             Action::StopRunner {
                 runner_id: RunnerId("three".into()),
-                reason: StopReason::WarmPreemption
+                reason: StopReason::WarmPreemption {
+                    label_id: "large".into()
+                }
             },
             Action::StopRunner {
                 runner_id: RunnerId("four".into()),
-                reason: StopReason::WarmPreemption
+                reason: StopReason::WarmPreemption {
+                    label_id: "large".into()
+                }
             },
         ]
     );

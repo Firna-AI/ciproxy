@@ -1,18 +1,19 @@
 //! Atomic account replacement, observation updates, and key retirement.
 
 use chrono::{DateTime, Utc};
-use ciproxy_schema::boat::boat_accounts;
 use ciproxy_schema::overflow::{overflow_accounts, overflow_connection_grants};
-use ciproxy_schema::settings::settings;
-use ciproxy_schema::workspaces::workspaces;
+use ciproxy_schema::overflow_provider_accounts::overflow_provider_accounts;
 use ciproxy_store_interface::error::{Result, ResultExt};
 use ciproxy_store_interface::overflow::connection::ConnectionGrant;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::store::AccountRecord;
 use diesel::prelude::*;
 use uuid::Uuid;
 
 use crate::error::{QueryResultExt, require_record};
 use crate::gateway_transaction::transaction;
+use crate::overflow_provider_accounts::{replace_key, retire_keys};
+use crate::workspaces::lock_workspace;
 
 pub(super) fn connect(
     connection: &mut PgConnection,
@@ -23,11 +24,7 @@ pub(super) fn connect(
 ) -> Result<bool> {
     let json = serde_json::to_string(&account.state).internal()?;
     transaction(connection, |connection| {
-        let workspace = workspaces::table
-            .find(workspace_id)
-            .select(workspaces::id)
-            .for_update()
-            .first::<Uuid>(connection)
+        let workspace = lock_workspace(connection, workspace_id)
             .optional()
             .store()?;
         if workspace.is_none() {
@@ -44,21 +41,14 @@ pub(super) fn connect(
         if consumed != 1 {
             return Ok(false);
         }
-        crate::boat::retire_keys(connection, workspace_id, account.account.connected_at).store()?;
-        diesel::update(settings::table.find(workspace_id))
-            .set(settings::boat_spend_limit_usd_micros.eq(limit))
-            .execute(connection)
-            .store()?;
-        diesel::insert_into(boat_accounts::table)
-            .values((
-                boat_accounts::id.eq(account.account.id),
-                boat_accounts::workspace_id.eq(workspace_id),
-                boat_accounts::account_name.eq(&account.account.account_name),
-                boat_accounts::key_ciphertext.eq(account.key.as_bytes()),
-                boat_accounts::connected_at.eq(account.account.connected_at),
-            ))
-            .execute(connection)
-            .store()?;
+        replace_key(
+            connection,
+            workspace_id,
+            &account.account,
+            &account.key,
+            limit,
+        )
+        .store()?;
         diesel::insert_into(overflow_accounts::table)
             .values((
                 overflow_accounts::key_id.eq(account.account.id),
@@ -78,11 +68,11 @@ pub(super) fn save(
     let json = serde_json::to_string(&account.state).internal()?;
     transaction(connection, |connection| {
         let count = diesel::update(
-            boat_accounts::table
-                .filter(boat_accounts::workspace_id.eq(workspace_id))
+            overflow_provider_accounts::table
+                .filter(overflow_provider_accounts::workspace_id.eq(workspace_id))
                 .find(account.account.id),
         )
-        .set(boat_accounts::rejected_at.eq(account.account.rejected_at))
+        .set(overflow_provider_accounts::rejected_at.eq(account.account.rejected_at))
         .execute(connection)
         .store()?;
         require_record(count)?;
@@ -103,15 +93,11 @@ pub(super) fn save(
 pub(super) fn retire(
     connection: &mut PgConnection,
     workspace_id: Uuid,
+    provider: OverflowProvider,
     at: DateTime<Utc>,
 ) -> Result<()> {
     transaction(connection, |connection| {
-        workspaces::table
-            .find(workspace_id)
-            .select(workspaces::id)
-            .for_update()
-            .first::<Uuid>(connection)
-            .store()?;
-        crate::boat::retire_keys(connection, workspace_id, at).store()
+        lock_workspace(connection, workspace_id).store()?;
+        retire_keys(connection, workspace_id, Some(provider), at).store()
     })
 }

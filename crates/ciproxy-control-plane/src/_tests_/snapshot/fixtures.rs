@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use ciproxy_protocol::platform::{Platform, Virtualization};
 use ciproxy_store_interface::gateway::{MachineSnapshot, ReceivedReport};
 use ciproxy_store_interface::github::{DemandPhase, GithubJob, RepositoryIdentity, RunFacts};
-use ciproxy_store_interface::labels::{Label, WhenNothingFits};
+use ciproxy_store_interface::labels::{Label, LabelPlace, WhenNothingFits};
 use ciproxy_store_interface::machines::Machine;
 use ciproxy_store_interface::organizations::{AppState, Organization, RepositoryAccess};
 use ciproxy_store_interface::own_runners::RoutingSnapshot;
@@ -26,13 +26,13 @@ pub(crate) fn input() -> RoutingSnapshot {
  })).unwrap();
     RoutingSnapshot {
         scale_sets: vec![binding(2), binding(6)],
-        boat_intents: Vec::new(),
-        boat_runners: Vec::new(),
+        overflow_intents: Vec::new(),
+        overflow_runners: Vec::new(),
         overflow: ciproxy_store_interface::overflow::store::OverflowSnapshot {
             accounts: Vec::new(),
             starts: Vec::new(),
             enabled: false,
-            spend_limit_usd_micros: None,
+            provider_settings: Default::default(),
         },
         workspace_id: Uuid::from_u128(1),
         organizations: vec![organization(2)],
@@ -45,8 +45,7 @@ pub(crate) fn input() -> RoutingSnapshot {
                 memory_gb: 8,
                 disk_gb: 80,
             },
-            allow_machines: true,
-            allow_boat: false,
+            order: vec![LabelPlace::Machine],
             when_nothing_fits: WhenNothingFits::Wait,
         }],
         machines: vec![MachineSnapshot {
@@ -76,7 +75,6 @@ pub(crate) fn input() -> RoutingSnapshot {
         settings: Settings {
             overflow_enabled: false,
             overflow_wait: OverflowWait::Seconds30,
-            boat_spend_limit_usd_micros: None,
         },
     }
 }

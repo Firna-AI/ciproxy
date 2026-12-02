@@ -1,50 +1,24 @@
 //! Retryable unsent preparation and one durable dispatch boundary.
 
-use ciproxy_store_interface::overflow::admission::{
-    PreparedDispatch, ReservationBudget, ReservationOutcome,
-};
+use ciproxy_store_interface::overflow::admission::{PreparedDispatch, ReservationOutcome};
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::{ProviderParameters, StartPhase, StartRecord};
 use ciproxy_store_interface::overflow::store::AccountRecord;
 use sandbox_interface::BackendSandbox;
 use uuid::Uuid;
 
+use crate::admission::required_budget;
 use crate::api::{Retirement, StartOutcome, WaitReason};
-use crate::budget;
 use crate::error::Result;
 use crate::session::Session;
 use crate::spend;
 
 use super::OverflowService;
-use super::execution::create_request;
-use super::provider_preparation::selected_size;
+use super::provider_preparation::Preparation;
 
 pub(super) enum DispatchOutcome {
     Submitted(sandbox_interface::Result<Option<BackendSandbox>>),
     Stopped(Box<StartOutcome>),
-}
-
-/// Count the selected dispatch once alongside every accepted provider bound.
-pub(super) fn required_budget(
-    starts: &[StartRecord],
-    record: &StartRecord,
-) -> Result<ReservationBudget> {
-    let mut starts: Vec<_> = starts
-        .iter()
-        .filter(|start| start.delivery_id != record.delivery_id)
-        .cloned()
-        .collect();
-    let mut dispatched = record.clone();
-    dispatched.phase = StartPhase::Creating;
-    starts.push(dispatched);
-    let next_month = spend::next_month(record.starts_at)?;
-    Ok(ReservationBudget {
-        current_month_usd: spend::current(&starts, record.starts_at)?.counted_usd()?,
-        next_month_usd: if next_month < budget::expires_at(record)? {
-            Some(spend::current(&starts, next_month)?.counted_usd()?)
-        } else {
-            None
-        },
-    })
 }
 
 impl OverflowService {
@@ -55,32 +29,33 @@ impl OverflowService {
         record: &mut StartRecord,
         account: &mut AccountRecord,
     ) -> Result<DispatchOutcome> {
-        let Some(authority) = self
-            .launch_authority(session, workspace_id, record.delivery_id)
-            .await?
-        else {
+        let Some(authority) = self.launch_authority(session, workspace_id, record).await? else {
             return Ok(DispatchOutcome::Stopped(Box::new(
                 self.cancel_unsent(session, record).await?,
             )));
         };
-        if let Some(wait) = self
-            .resume_preparation(session, account, authority.backend())
+        self.dependencies.providers.start_image(record.provider)?;
+        let lifetime_seconds = match self
+            .resume_preparation(session, account, authority.capabilities())
             .await?
         {
-            let delivery = record.delivery_id;
-            if session
-                .call(move |session| session.startup_account(delivery))
-                .await?
-                .is_none()
-            {
-                return Ok(DispatchOutcome::Stopped(Box::new(
-                    self.cancel_unsent(session, record).await?,
-                )));
+            Preparation::Ready { lifetime_seconds } => lifetime_seconds,
+            Preparation::Waiting(wait) => {
+                let delivery = record.delivery_id;
+                if session
+                    .call(move |session| session.startup_account(delivery))
+                    .await?
+                    .is_none()
+                {
+                    return Ok(DispatchOutcome::Stopped(Box::new(
+                        self.cancel_unsent(session, record).await?,
+                    )));
+                }
+                return Ok(DispatchOutcome::Stopped(Box::new(StartOutcome::Waiting(
+                    wait,
+                ))));
             }
-            return Ok(DispatchOutcome::Stopped(Box::new(StartOutcome::Waiting(
-                wait,
-            ))));
-        }
+        };
         let delivery = record.delivery_id;
         let Some(facts) = session
             .call(move |session| session.dispatch_facts(delivery))
@@ -90,26 +65,27 @@ impl OverflowService {
                 self.cancel_unsent(session, record).await?,
             )));
         };
-        let Some(size) = selected_size(&account.state, record, &facts)? else {
+        let snapshot = session.call(|session| session.snapshot()).await?;
+        let now = self.dependencies.clock.now();
+        let Some(size) = self.selected_size(&snapshot, account, record, &facts, now)? else {
             return Ok(DispatchOutcome::Stopped(Box::new(StartOutcome::Waiting(
                 WaitReason::SizeUnavailable,
             ))));
         };
         let parameters = ProviderParameters {
             size,
-            lifetime_seconds: if account.state.trial { 7200 } else { 21600 },
+            lifetime_seconds,
         };
         let mut candidate = record.clone();
         candidate.dispatch = Some(parameters.clone());
-        candidate.starts_at = self.dependencies.clock.now();
+        candidate.starts_at = now;
         candidate.phase = StartPhase::Creating;
-        let snapshot = session.call(|session| session.snapshot()).await?;
         let dispatch = PreparedDispatch {
             parameters,
             starts_at: candidate.starts_at,
             budget: required_budget(&snapshot.starts, &candidate)?,
         };
-        let request = create_request(workspace_id, &candidate)?;
+        let request = self.create_request(workspace_id, &candidate)?;
         let pending = record.clone();
         let saved = dispatch.clone();
         match session
@@ -146,7 +122,10 @@ impl OverflowService {
             result,
             Err(sandbox_interface::Error::SandboxCreateNotSent { .. })
         ) {
-            tracing::warn!("Boat create was rejected before dispatch");
+            tracing::warn!(
+                provider = record.provider.as_str(),
+                "Create was rejected before dispatch"
+            );
             record.phase = StartPhase::Refused;
             record.ends_at = Some(self.dependencies.clock.now());
             record.runtime_complete = true;
@@ -178,12 +157,16 @@ impl OverflowService {
         Ok(StartOutcome::Ended(record.clone()))
     }
 
-    pub(super) async fn cancel_withdrawn_unsent(&self, session: &Session) -> Result<()> {
+    pub(super) async fn cancel_withdrawn_unsent(
+        &self,
+        session: &Session,
+        provider: OverflowProvider,
+    ) -> Result<()> {
         let snapshot = session.call(|session| session.snapshot()).await?;
         for mut record in snapshot
             .starts
             .into_iter()
-            .filter(|start| start.phase == StartPhase::Unsent)
+            .filter(|start| start.provider == provider && start.phase == StartPhase::Unsent)
         {
             let delivery = record.delivery_id;
             if session

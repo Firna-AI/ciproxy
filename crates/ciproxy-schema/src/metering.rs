@@ -20,33 +20,34 @@ diesel::table! {
     }
 }
 diesel::table! {
-    metering_boat_costs (runner_id) {
+    metering_overflow_costs (runner_id) {
         runner_id -> Uuid,
         workspace_id -> Uuid,
         starts_at -> Timestamptz,
         ends_at -> Nullable<Timestamptz>,
         start_usd -> Numeric,
         minute_usd -> Numeric,
+        provider -> Text,
     }
 }
 diesel::table! {
-    metering_daily_sizes (workspace_id, day, vcpus, memory_bytes, disk_bytes) {
+    metering_daily_sizes (workspace_id, day, vcpus, memory_bytes, disk_bytes, place) {
         workspace_id -> Uuid,
         day -> Date,
         vcpus -> Int4,
         memory_bytes -> Int8,
         disk_bytes -> Int8,
-        machine_starts -> Int8,
-        machine_minutes -> Numeric,
-        boat_starts -> Int8,
-        boat_minutes -> Numeric,
+        place -> Text,
+        starts -> Int8,
+        minutes -> Numeric,
     }
 }
 diesel::table! {
-    metering_daily_boat_costs (workspace_id, day) {
+    metering_daily_overflow_costs (workspace_id, day, provider) {
         workspace_id -> Uuid,
         day -> Date,
         usd -> Numeric,
+        provider -> Text,
     }
 }
 diesel::table! {
@@ -67,7 +68,7 @@ diesel::table! {
     }
 }
 diesel::table! {
-    metering_boat_cursors (runner_id) {
+    metering_overflow_cursors (runner_id) {
         runner_id -> Uuid,
         workspace_id -> Uuid,
         starts_at -> Timestamptz,
@@ -75,5 +76,6 @@ diesel::table! {
         start_usd -> Numeric,
         minute_usd -> Numeric,
         observed_at -> Timestamptz,
+        provider -> Text,
     }
 }

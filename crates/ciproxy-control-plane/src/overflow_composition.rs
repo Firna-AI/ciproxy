@@ -1,4 +1,4 @@
-//! Construct the shared Boat executor with KMS and the deployed image release.
+//! Construct the overflow service with KMS and the deployed provider images.
 
 use std::sync::Arc;
 
@@ -10,67 +10,77 @@ use ciproxy_overflow::boat::BoatFactory;
 use ciproxy_overflow::clock::SystemClock;
 use ciproxy_overflow::kms::cipher::CloudKmsCipher;
 use ciproxy_overflow::kms::transport::{CloudKmsRest, MetadataAccessTokens};
+use ciproxy_overflow::registry::{ImageSource, ProviderRegistry};
 use ciproxy_overflow::secrets::RandomTokens;
 use ciproxy_overflow::service::{OverflowDependencies, OverflowService};
 use ciproxy_protocol::secret::Secret;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::store::Store;
 
-use crate::boat_authority::{BoatRegistrationRetirement, BoatRunnerAuthority};
 use crate::config::Config;
 use crate::error::{ErrorResultExt, Result};
+use crate::overflow_authority::{OverflowRegistrationRetirement, OverflowRunnerAuthority};
+use crate::overflow_callback::EXIT_PATH;
 
 pub(crate) struct OverflowRuntime {
     pub(crate) service: Arc<dyn Overflow>,
-    pub(crate) retirement: Arc<dyn BoatRegistrationRetirement>,
-    pub(crate) root_sizing: RootSizing,
+    pub(crate) retirement: Arc<dyn OverflowRegistrationRetirement>,
+    pub(crate) providers: Arc<ProviderRegistry>,
 }
 
 pub(crate) fn compose(
     config: &Config,
     store: Arc<dyn Store>,
     registrations: Arc<dyn RunnerRegistrations>,
-) -> Result<Option<OverflowRuntime>> {
-    let Some(snapshot) = &config.boat_shared_snapshot else {
-        return Ok(None);
-    };
+) -> Result<OverflowRuntime> {
     let root_sizing = RootSizing {
         image_root_bytes: config.image_disk_bytes,
     };
+    let providers = Arc::new(
+        ProviderRegistry::default().with_provider(
+            OverflowProvider::Boat,
+            Arc::new(BoatFactory::new()),
+            config
+                .boat_shared_snapshot
+                .as_ref()
+                .map(|snapshot| ImageSource {
+                    reference: snapshot.clone(),
+                    root_sizing,
+                }),
+        ),
+    );
     let transport = Arc::new(
         CloudKmsRest::new(
-            config.boat_kms_key.clone(),
+            config.overflow_kms_key.clone(),
             Arc::new(MetadataAccessTokens::new().internal()?),
         )
         .internal()?,
     );
-    let retirement = Arc::new(BoatRunnerAuthority {
+    let retirement = Arc::new(OverflowRunnerAuthority {
         store: store.clone(),
         registrations,
         root_sizing,
+        providers: providers.clone(),
         clock: Arc::new(SystemRuntime),
     });
+    let deployment = config.public_url.trim_end_matches('/').to_owned();
     let service = Arc::new(OverflowService::new(
         OverflowConfig {
-            deployment: config.public_url.trim_end_matches('/').to_owned(),
-            shared_snapshot: snapshot.clone(),
-            root_sizing,
-            exit_report_url: Secret::new(format!(
-                "{}/hooks/boat/runner-exit",
-                config.public_url.trim_end_matches('/')
-            )),
+            exit_report_url: Secret::new(format!("{deployment}{EXIT_PATH}")),
+            deployment,
         },
         OverflowDependencies {
-            store: store.clone(),
+            store,
             cipher: Arc::new(CloudKmsCipher::new(transport)),
-            factory: Arc::new(BoatFactory::new()),
+            providers: providers.clone(),
             runners: retirement.clone(),
             clock: Arc::new(SystemClock),
             tokens: Arc::new(RandomTokens),
         },
     ));
-    Ok(Some(OverflowRuntime {
+    Ok(OverflowRuntime {
         service,
         retirement,
-        root_sizing,
-    }))
+        providers,
+    })
 }

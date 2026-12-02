@@ -19,8 +19,8 @@
   --sc-color: var(--c-chart-own);
 }
 
-.sc-boat {
-  --sc-color: var(--c-chart-boat);
+.sc-overflow {
+  --sc-color: var(--c-chart-overflow);
 }
 
 .sc-y {

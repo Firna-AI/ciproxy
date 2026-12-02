@@ -1,8 +1,8 @@
 ---
 // The picture of the docs page How ciproxy works, after the figure of the
 // docs mockup: the parts of ciproxy and the path of one job, from the queue
-// in GitHub to the end of its VM, with the other way of a job to a sandbox
-// in the Boat account. Its text comes from src/data/job-path.ts. The boxes
+// in GitHub to the end of its VM, with the path to a sandbox on an
+// overflow provider. Its text comes from src/data/job-path.ts. The boxes
 // are in a CSS grid, with an arrow between neighbours. The text is in
 // reading order: the path first, then the other way. The figure carries
 // data-pagefind-ignore, so that search finds the text of the page and not
@@ -14,7 +14,7 @@ import JobPathArrow from "./JobPathArrow.astro";
 import JobPathBox from "./JobPathBox.astro";
 import "./job-path-figure.css";
 
-const { steps, boat, boatWhen, caption } = jobPath;
+const { steps, provider, providerWhen, caption } = jobPath;
 ---
 
 <figure class="job-path not-content" data-pagefind-ignore>
@@ -26,10 +26,10 @@ const { steps, boat, boatWhen, caption } = jobPath;
       </>
     ))}
     <div class="job-path-when">
-      <p class="job-path-when-text">{boatWhen}</p>
-      <JobPathArrow to={boat.part} />
+      <p class="job-path-when-text">{providerWhen}</p>
+      <JobPathArrow to={provider.part} />
     </div>
-    <JobPathBox box={boat} />
+    <JobPathBox box={provider} />
   </div>
   <figcaption class="job-path-caption">{caption}</figcaption>
 </figure>

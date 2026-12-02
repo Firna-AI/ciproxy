@@ -2,10 +2,12 @@
 
 use async_trait::async_trait;
 use ciproxy_protocol::secret::Secret;
-use ciproxy_store_interface::boat::BoatAccount;
 use ciproxy_store_interface::overflow::account::AccountState;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
+use ciproxy_store_interface::overflow::record::StartPhase;
 use ciproxy_store_interface::overflow::store::AccountRecord;
-use ciproxy_store_interface::secrets::EncryptedBoatKey;
+use ciproxy_store_interface::overflow_provider_accounts::OverflowProviderAccount;
+use ciproxy_store_interface::secrets::EncryptedOverflowKey;
 use uuid::Uuid;
 
 use crate::api::{Overflow, StartOutcome, StartRequest};
@@ -13,7 +15,7 @@ use crate::catalog;
 use crate::crypto::{KeyContext, SecretPurpose};
 use crate::error::{Error, Result, ResultExt};
 use crate::maintenance::MaintenanceCapabilities;
-use crate::provider::{Capabilities, KeyWallets};
+use crate::provider::{Capabilities, KeyAccounts};
 use crate::secrets::SecretBytes;
 use crate::session::Session;
 use crate::view::OverflowView;
@@ -22,35 +24,44 @@ use super::OverflowService;
 
 #[async_trait]
 impl Overflow for OverflowService {
-    async fn wallets(&self, key: Secret) -> Result<KeyWallets> {
+    async fn check_key(&self, provider: OverflowProvider, key: Secret) -> Result<KeyAccounts> {
+        self.dependencies.providers.start_image(provider)?;
         self.dependencies
+            .providers
+            .get(provider)?
             .factory
-            .backend(&key, "personal")?
-            .account
-            .wallets()
+            .for_key_check(&key)?
+            .check_key()
             .await
     }
 
     async fn connect(
         &self,
         workspace_id: Uuid,
+        provider: OverflowProvider,
         key_id: Uuid,
         key: Secret,
-        wallet: String,
+        billing_account: String,
         limit: i64,
-    ) -> Result<BoatAccount> {
+    ) -> Result<OverflowProviderAccount> {
         if limit <= 0 {
             return Err(Error::InvalidSpendLimit);
         }
+        self.dependencies.providers.start_image(provider)?;
         let session =
             Session::acquire(self.dependencies.store.clone(), workspace_id, false).await?;
         let grant = session
             .call(move |session| session.begin_connection(key_id))
             .await?
             .ok_or(Error::ConnectionNotPermitted)?;
-        let backend = self.dependencies.factory.backend(&key, &wallet)?;
-        let facts = backend.account.account().await?;
-        let sizes = catalog::offers(backend.capacity.account_capacity().await.internal()?)?;
+        let capabilities = self
+            .dependencies
+            .providers
+            .get(provider)?
+            .factory
+            .capabilities(&key, &billing_account)?;
+        let facts = capabilities.account.account().await?;
+        let sizes = catalog::offers(capabilities.capacity.account_capacity().await.internal()?)?;
         let now = self.dependencies.clock.now();
         let bytes = self
             .dependencies
@@ -59,13 +70,14 @@ impl Overflow for OverflowService {
                 KeyContext {
                     workspace_id,
                     id: key_id,
-                    purpose: SecretPurpose::BoatKey,
+                    purpose: SecretPurpose::provider_key(provider),
                 },
                 SecretBytes::new(key.expose_secret().as_bytes().to_vec()),
             )
             .await?;
-        let metadata = BoatAccount {
+        let metadata = OverflowProviderAccount {
             id: key_id,
+            provider,
             account_name: facts.name,
             connected_at: now,
             retired_at: None,
@@ -73,12 +85,14 @@ impl Overflow for OverflowService {
         };
         let account = AccountRecord {
             account: metadata.clone(),
-            key: EncryptedBoatKey::new(bytes),
+            key: EncryptedOverflowKey::new(bytes),
             state: AccountState {
-                wallet: facts.wallet,
+                provider: metadata.provider,
+                wallet: facts.billing_account,
                 checked_at: Some(now),
                 sizes,
                 trial: facts.trial,
+                start_fee_bound_usd: facts.start_fee_bound_usd,
                 billing_required: false,
                 retry_at: None,
                 refused_sizes: Vec::new(),
@@ -90,17 +104,19 @@ impl Overflow for OverflowService {
         if !connected {
             return Err(Error::ConnectionNotPermitted);
         }
-        self.cancel_withdrawn_unsent(&session).await?;
+        self.cancel_withdrawn_unsent(&session, provider).await?;
         self.collect(&session).await?;
         Ok(metadata)
     }
 
-    async fn disconnect(&self, workspace_id: Uuid) -> Result<()> {
+    async fn disconnect(&self, workspace_id: Uuid, provider: OverflowProvider) -> Result<()> {
         let session =
             Session::acquire(self.dependencies.store.clone(), workspace_id, false).await?;
         let now = self.dependencies.clock.now();
-        session.call(move |session| session.disconnect(now)).await?;
-        self.cancel_withdrawn_unsent(&session).await?;
+        session
+            .call(move |session| session.disconnect(provider, now))
+            .await?;
+        self.cancel_withdrawn_unsent(&session, provider).await?;
         self.collect(&session).await
     }
 
@@ -124,6 +140,23 @@ impl Overflow for OverflowService {
         self.execute(&session, workspace_id, record).await
     }
 
+    async fn withdraw_unsent(&self, workspace_id: Uuid, delivery_id: Uuid) -> Result<bool> {
+        let session =
+            Session::acquire(self.dependencies.store.clone(), workspace_id, false).await?;
+        let snapshot = session.call(|session| session.snapshot()).await?;
+        if let Some(mut record) = snapshot
+            .starts
+            .into_iter()
+            .find(|record| record.delivery_id == delivery_id && record.ends_at.is_none())
+        {
+            if record.phase != StartPhase::Unsent {
+                return Ok(false);
+            }
+            self.cancel_unsent(&session, &mut record).await?;
+        }
+        Ok(true)
+    }
+
     async fn report_end(&self, token: Secret, runner_id: Uuid) -> Result<()> {
         self.end_report(token, runner_id).await
     }
@@ -134,29 +167,29 @@ impl Overflow for OverflowService {
 }
 
 impl OverflowService {
-    pub(super) async fn backend(
+    pub(super) async fn capabilities(
         &self,
         workspace_id: Uuid,
+        provider: OverflowProvider,
         account: &AccountRecord,
     ) -> Result<Capabilities> {
         if account.account.retired_at.is_some() || account.account.rejected_at.is_some() {
             return Err(Error::RejectedKey);
         }
+        let factory = &self.dependencies.providers.get(provider)?.factory;
         let key = self.account_key(workspace_id, account).await?;
-        self.dependencies
-            .factory
-            .backend(&key, &account.state.wallet)
+        factory.capabilities(&key, &account.state.wallet)
     }
 
-    pub(super) async fn maintenance_backend(
+    pub(super) async fn maintenance(
         &self,
         workspace_id: Uuid,
+        provider: OverflowProvider,
         account: &AccountRecord,
     ) -> Result<MaintenanceCapabilities> {
+        let factory = &self.dependencies.providers.get(provider)?.factory;
         let key = self.account_key(workspace_id, account).await?;
-        self.dependencies
-            .factory
-            .maintenance(&key, &account.state.wallet)
+        factory.maintenance(&key, &account.state.wallet)
     }
 
     async fn account_key(&self, workspace_id: Uuid, account: &AccountRecord) -> Result<Secret> {
@@ -167,7 +200,7 @@ impl OverflowService {
                 KeyContext {
                     workspace_id,
                     id: account.account.id,
-                    purpose: SecretPurpose::BoatKey,
+                    purpose: SecretPurpose::provider_key(account.account.provider),
                 },
                 account.key.as_bytes().to_vec(),
             )

@@ -5,15 +5,16 @@ use ciproxy_agent::root_sizing::RootSizing;
 use ciproxy_overflow::api::{Overflow, StartOutcome};
 use ciproxy_overflow::crypto::SecretPurpose;
 use ciproxy_overflow::error::Error;
-use ciproxy_overflow::provider::BoatAccountApiMock;
+use ciproxy_overflow::provider::ProviderAccountApiMock;
 use ciproxy_protocol::identifiers::{LabelName, OrganizationId, WorkspaceId};
 use ciproxy_protocol::resources::VmSize;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_scaler::actions::{Action, Destination};
-use ciproxy_scaler::boat::BoatSizeId;
 use ciproxy_scaler::decision::decide;
+use ciproxy_scaler::provider::{ProviderAccount, ProviderCheck, ProviderId, ProviderSizeId};
 use ciproxy_scaler::registration::RegistrationTarget;
-use ciproxy_scaler::snapshot::{Destinations, Label, NothingFits, Snapshot, WaitingJob};
+use ciproxy_scaler::snapshot::{Label, NothingFits, Place, Snapshot, WaitingJob};
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use sandbox_interface::SandboxAccountCapacityMock;
 use unimock::{MockFn, Unimock, matching};
 
@@ -25,7 +26,7 @@ use ciproxy_protocol::platform::Platform;
 #[tokio::test]
 async fn rejected_key_is_never_encrypted_or_saved() {
     let backend = capabilities(Unimock::new(
-        BoatAccountApiMock::account
+        ProviderAccountApiMock::account
             .some_call(matching!())
             .returns(Err(Error::RejectedKey)),
     ));
@@ -35,6 +36,7 @@ async fn rejected_key_is_never_encrypted_or_saved() {
             .service
             .connect(
                 id(1),
+                OverflowProvider::Boat,
                 id(8),
                 Secret::new("invalid-key"),
                 "personal".to_owned(),
@@ -51,7 +53,7 @@ async fn rejected_key_is_never_encrypted_or_saved() {
 #[tokio::test]
 async fn accepted_key_is_workspace_bound_ciphertext_and_requires_a_positive_limit() {
     let backend = capabilities(Unimock::new((
-        BoatAccountApiMock::account
+        ProviderAccountApiMock::account
             .some_call(matching!())
             .answers(&|_| Ok(facts())),
         SandboxAccountCapacityMock::account_capacity
@@ -64,6 +66,7 @@ async fn accepted_key_is_workspace_bound_ciphertext_and_requires_a_positive_limi
             .service
             .connect(
                 id(1),
+                OverflowProvider::Boat,
                 id(8),
                 Secret::new("new-key"),
                 "personal".to_owned(),
@@ -76,6 +79,7 @@ async fn accepted_key_is_workspace_bound_ciphertext_and_requires_a_positive_limi
         .service
         .connect(
             id(1),
+            OverflowProvider::Boat,
             id(8),
             Secret::new("new-key"),
             "personal".to_owned(),
@@ -88,14 +92,17 @@ async fn accepted_key_is_workspace_bound_ciphertext_and_requires_a_positive_limi
     assert_eq!(state.contexts[0].workspace_id, id(1));
     assert_eq!(state.contexts[0].id, id(8));
     assert_eq!(state.contexts[0].purpose, SecretPurpose::BoatKey);
-    assert_eq!(harness.snapshot().spend_limit_usd_micros, Some(20_000_000));
+    assert_eq!(
+        harness.snapshot().provider_settings[&OverflowProvider::Boat].spend_limit_usd_micros,
+        Some(20_000_000)
+    );
     assert_ne!(harness.snapshot().accounts[0].key.as_bytes(), b"new-key");
 }
 
 #[tokio::test]
 async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choices() {
     let backend = capabilities(Unimock::new((
-        BoatAccountApiMock::account
+        ProviderAccountApiMock::account
             .some_call(matching!())
             .answers(&|_| Ok(facts()))
             .once(),
@@ -108,13 +115,11 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
     )));
     let harness = Harness::new(backend, (), Runtime::Read);
     *harness.now.lock().unwrap() = at() + Duration::seconds(299);
-    assert_eq!(
-        harness.service.view(id(1)).await.unwrap().state.sizes.len(),
-        1
-    );
+    assert_eq!(harness.boat_view().await.state.sizes.len(), 1);
     *harness.now.lock().unwrap() = at() + Duration::seconds(300);
     let view = harness.service.view(id(1)).await.unwrap();
-    assert_eq!(view.state.sizes.len(), 4);
+    let boat = view.provider(OverflowProvider::Boat).unwrap();
+    assert_eq!(boat.state.sizes.len(), 4);
     let label_name = LabelName("ciproxy".to_owned());
     let target = RegistrationTarget {
         organization_id: OrganizationId("github-org-42".to_owned()),
@@ -122,11 +127,13 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
         scale_set_id: id(5).to_string(),
         github_id: 53,
     };
+    let provider = ProviderId::new(OverflowProvider::Boat.as_str());
+    let root_sizing = RootSizing {
+        image_root_bytes: 47_000_000_000,
+    };
     let mut snapshot = Snapshot {
         workspace_id: WorkspaceId(id(1).to_string()),
-        root_sizing: RootSizing {
-            image_root_bytes: 47_000_000_000,
-        },
+        root_sizing,
         now: std::time::Duration::from_secs(300),
         control_plane_available: true,
         organizations: vec![OrganizationId("github-org-42".to_owned())],
@@ -139,10 +146,7 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
                 memory_bytes: 8_000_000_000,
                 disk_bytes: 60_000_000_000,
             },
-            destinations: Destinations {
-                own_machines: true,
-                boat: true,
-            },
+            order: vec![Place::OwnMachines, Place::Provider(provider)],
             nothing_fits: NothingFits::Wait,
         }],
         queue: vec![WaitingJob {
@@ -150,7 +154,13 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
             queued_at: std::time::Duration::ZERO,
         }],
         machines: Vec::new(),
-        boat: view.scaler_account(at()).unwrap(),
+        overflow_enabled: view.enabled,
+        providers: vec![ProviderAccount {
+            id: provider,
+            check: ProviderCheck::Current,
+            start_geometry: Some(root_sizing),
+            facts: boat.scaler_account(at()).unwrap(),
+        }],
         sandboxes: Vec::new(),
         overflow_wait: std::time::Duration::from_secs(30),
     };
@@ -161,18 +171,24 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
     };
     assert_eq!(
         start.destination,
-        Destination::Boat(BoatSizeId("large".to_owned()))
+        Destination::Provider {
+            provider,
+            size_id: ProviderSizeId("large".to_owned())
+        }
     );
     snapshot.labels[0].size.vcpu = 100;
     assert_eq!(decide(&snapshot), []);
-    snapshot.labels[0].nothing_fits = NothingFits::LargestBoatSize;
+    snapshot.labels[0].nothing_fits = NothingFits::LargestProviderSize;
     let actions = decide(&snapshot);
     let Action::StartRunner(start) = &actions[0] else {
         panic!("largest start required");
     };
     assert_eq!(
         start.destination,
-        Destination::Boat(BoatSizeId("xlarge".to_owned()))
+        Destination::Provider {
+            provider,
+            size_id: ProviderSizeId("xlarge".to_owned())
+        }
     );
     assert_eq!(start.size.disk_bytes, 251_000_000_000);
 }
@@ -180,24 +196,24 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
 #[tokio::test]
 async fn newly_rejected_saved_key_stops_starts_and_keeps_its_rejection_time() {
     let backend = capabilities(Unimock::new((
-        BoatAccountApiMock::account
+        ProviderAccountApiMock::account
             .some_call(matching!())
             .returns(Err(Error::RejectedKey)),
-        BoatAccountApiMock::usage
+        ProviderAccountApiMock::usage
             .some_call(matching!(_, _, _))
             .answers(&|_, _, _, _| Err(Error::RejectedKey)),
     )));
     let harness = Harness::new(backend, (), Runtime::Read);
     harness.seed(super::coverage_tests::running_observation());
     *harness.now.lock().unwrap() = at() + Duration::minutes(5);
-    let view = harness.service.view(id(1)).await.unwrap();
+    let view = harness.boat_view().await;
     assert_eq!(
         view.account.unwrap().rejected_at,
         Some(at() + Duration::minutes(5))
     );
     assert_eq!(view.spend.unmeasured_runtime, [id(11)]);
     assert!(!harness.snapshot().starts[0].runtime_complete);
-    let again = harness.service.view(id(1)).await.unwrap();
+    let again = harness.boat_view().await;
     assert_eq!(
         again.account.unwrap().rejected_at,
         Some(at() + Duration::minutes(5))

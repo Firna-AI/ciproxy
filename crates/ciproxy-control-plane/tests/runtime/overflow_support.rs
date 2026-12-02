@@ -18,12 +18,14 @@ use ciproxy_protocol::resources::Slots;
 use ciproxy_protocol::runners::RunnerState;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_store_interface::github::{DemandPhase, GithubJob, RepositoryIdentity, RunFacts};
+use ciproxy_store_interface::labels::LabelPlace;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::runners;
 use unimock::{MockFn, Unimock, matching};
 use uuid::Uuid;
 
 use super::overflow_ports::Ports;
-use super::overflow_service::{authority, service};
+use super::overflow_service::attach;
 use super::support::{Fixture, at};
 
 pub(super) struct Harness {
@@ -51,7 +53,9 @@ impl Harness {
             .unwrap();
         let mut label = fixture.store.labels(fixture.workspace).unwrap().remove(0);
         label.size.disk_gb = 20;
-        label.allow_boat = true;
+        label
+            .order
+            .push(LabelPlace::Provider(OverflowProvider::Boat));
         fixture
             .store
             .update_label(fixture.workspace, &label)
@@ -120,17 +124,6 @@ impl Harness {
             ))
             .no_verify_in_drop(),
         );
-        let service = service(&fixture, &ports, registrations.clone());
-        service
-            .connect(
-                fixture.workspace,
-                Uuid::new_v4(),
-                Secret::new("fake-boat-key"),
-                "personal".to_owned(),
-                200_000_000,
-            )
-            .await
-            .unwrap();
         let own_starts = Arc::new(AtomicUsize::new(0));
         let starts = own_starts.clone();
         let gateway = Arc::new(
@@ -149,14 +142,24 @@ impl Harness {
         let mut runtime = MachineRuntime::new(
             fixture.store.clone(),
             gateway,
-            registrations.clone(),
+            registrations,
             Arc::new(Unimock::new(())),
             ports.clone(),
             None,
             Arc::new(Unimock::new(())),
         );
-        runtime.overflow = Some(service.clone());
-        runtime.boat_retirement = Some(authority(&fixture, &ports, registrations));
+        let service = attach(&mut runtime, &fixture, &ports, Some(Default::default()));
+        service
+            .connect(
+                fixture.workspace,
+                OverflowProvider::Boat,
+                Uuid::new_v4(),
+                Secret::new("fake-boat-key"),
+                "personal".to_owned(),
+                200_000_000,
+            )
+            .await
+            .unwrap();
         Self {
             fixture,
             ports,
@@ -169,11 +172,13 @@ impl Harness {
     }
 
     pub(super) fn use_registrations(&mut self, registrations: Arc<dyn RunnerRegistrations>) {
-        self.service = service(&self.fixture, &self.ports, registrations.clone());
-        self.runtime.overflow = Some(self.service.clone());
-        self.runtime.boat_retirement =
-            Some(authority(&self.fixture, &self.ports, registrations.clone()));
         self.runtime.registrations = registrations;
+        self.service = attach(
+            &mut self.runtime,
+            &self.fixture,
+            &self.ports,
+            Some(Default::default()),
+        );
     }
 
     pub(super) fn queued(&self) -> GithubJob {

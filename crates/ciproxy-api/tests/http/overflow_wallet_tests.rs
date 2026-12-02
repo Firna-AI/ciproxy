@@ -2,6 +2,7 @@
 
 use axum::http::StatusCode;
 use ciproxy_store_interface::dashboard::records::Role;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use serde_json::{Value, json};
 
 use crate::boat_facts::{identity, limits};
@@ -62,12 +63,13 @@ async fn connects_wallet(orgs: Value, expected_wallets: Value, selected_wallet: 
         .request(
             Some(&admin),
             "POST",
-            &fixture.path("/overflow/wallets"),
+            &fixture.path("/overflow/providers/boat/key-check"),
             Some(key),
         )
         .await;
     assert_eq!(checked.status(), StatusCode::OK);
     let checked = json(checked).await;
+    assert_eq!(checked["provider"], "boat");
     assert_eq!(checked["wallets"], expected_wallets);
     assert_eq!(checked["selected_wallet"], selected_wallet);
     assert!(!checked.to_string().contains("fixture-key"));
@@ -75,7 +77,7 @@ async fn connects_wallet(orgs: Value, expected_wallets: Value, selected_wallet: 
         fixture
             .database
             .store
-            .boat_accounts(fixture.workspace)
+            .overflow_provider_accounts(fixture.workspace)
             .unwrap(),
         Vec::new()
     );
@@ -84,7 +86,7 @@ async fn connects_wallet(orgs: Value, expected_wallets: Value, selected_wallet: 
             .request(
                 Some(&admin),
                 "POST",
-                &fixture.path("/overflow/connection"),
+                &fixture.path("/overflow/providers/boat/connection"),
                 Some(json!({
                     "api_key":"fixture-key",
                     "wallet":ORGANIZATION,
@@ -98,7 +100,7 @@ async fn connects_wallet(orgs: Value, expected_wallets: Value, selected_wallet: 
     let saved = fixture
         .database
         .store
-        .boat_runtime_snapshot(fixture.workspace)
+        .overflow_runtime_snapshot(fixture.workspace)
         .unwrap();
     assert_eq!(saved.accounts.len(), 1);
     assert_eq!(saved.accounts[0].state.wallet, ORGANIZATION);
@@ -106,14 +108,20 @@ async fn connects_wallet(orgs: Value, expected_wallets: Value, selected_wallet: 
         saved.accounts[0].account.account_name,
         "Customer Organization"
     );
-    assert_eq!(saved.spend_limit_usd_micros, Some(200_000_000));
+    assert_eq!(
+        saved.provider_settings[&OverflowProvider::Boat].spend_limit_usd_micros,
+        Some(200_000_000)
+    );
     let displayed = json(
         fixture
             .request(Some(&admin), "GET", &fixture.path("/overflow"), None)
             .await,
     )
     .await;
-    assert_eq!(displayed["account"]["name"], "Customer Organization");
+    assert_eq!(
+        displayed["providers"][0]["account"]["name"],
+        "Customer Organization"
+    );
     peer.assert_consumed();
     let captured = peer.captured();
     assert_eq!(captured.len(), 6);

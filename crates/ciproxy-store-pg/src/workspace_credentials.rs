@@ -6,8 +6,8 @@ use ciproxy_schema::tokens::tokens;
 use diesel::prelude::*;
 use uuid::Uuid;
 
-use crate::boat::{erase_unused_keys, retire_keys};
 use crate::machine_removal::mark_removed;
+use crate::overflow_provider_accounts::{erase_unused_keys, retire_keys};
 
 pub(crate) fn revoke_workspace_access(
     connection: &mut PgConnection,
@@ -28,7 +28,7 @@ pub(crate) fn revoke_workspace_access(
     .set(tokens::revoked_at.eq(at))
     .execute(connection)?;
     mark_removed(connection, workspace_id, None, at)?;
-    retire_keys(connection, workspace_id, at)?;
+    retire_keys(connection, workspace_id, None, at)?;
     erase_unused_keys(connection, workspace_id)?;
     Ok(())
 }

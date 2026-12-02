@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use ciproxy_store_interface::gateway::Contact;
-use ciproxy_store_interface::labels::{Label, WhenNothingFits};
+use ciproxy_store_interface::labels::{Label, LabelPlace, WhenNothingFits};
 use ciproxy_store_interface::machines::Machine;
 use ciproxy_store_interface::organizations::{AppState, Organization, RepositoryAccess};
 use ciproxy_store_interface::own_runners::OwnRunner;
@@ -81,8 +81,7 @@ impl Fixture {
                 memory_gb: 8,
                 disk_gb: 80,
             },
-            allow_machines: true,
-            allow_boat: false,
+            order: vec![LabelPlace::Machine],
             when_nothing_fits: WhenNothingFits::Wait,
         };
         store.create_label(workspace, &label).unwrap();
@@ -227,7 +226,7 @@ impl Fixture {
         .bind::<sql_types::Uuid, _>(runner)
         .execute(&mut self.connection)
         .unwrap();
-        diesel::sql_query("UPDATE boat_runner_intents SET body=body-'registration_scale_set_id' WHERE workspace_id=$1 AND runner_id=$2")
+        diesel::sql_query("UPDATE overflow_runner_intents SET body=body-'registration_scale_set_id' WHERE workspace_id=$1 AND runner_id=$2")
             .bind::<sql_types::Uuid,_>(self.workspace).bind::<sql_types::Uuid,_>(runner)
             .execute(&mut self.connection).unwrap();
     }
@@ -259,7 +258,7 @@ impl Fixture {
     /// Remove source proof to model conservative legacy registration recovery.
     pub(super) fn clear_boat_installation_authority(&mut self, runner: Uuid) {
         let count = diesel::sql_query(
-            "UPDATE boat_runner_intents SET installation_id=NULL
+            "UPDATE overflow_runner_intents SET installation_id=NULL
              WHERE workspace_id=$1 AND runner_id=$2",
         )
         .bind::<sql_types::Uuid, _>(self.workspace)

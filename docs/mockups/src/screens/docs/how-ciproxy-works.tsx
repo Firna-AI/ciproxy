@@ -1,6 +1,6 @@
 // The docs page How ciproxy works, ciproxy.dev/docs/how-ciproxy-works: the
 // parts of ciproxy, the path of a job on your machines, warm runners, slots
-// and disk, overflow to Boat, the cache, and the job image. The picture under
+// and disk, overflow providers, the cache, and the job image. The picture under
 // the intro shows the parts and the path of one job, and its numbers are the
 // steps of "A job on your machines". The text follows the page of the site
 // sentence by sentence. On a Linux machine, warm runners serve the label
@@ -29,7 +29,11 @@ const toc: readonly TocItem[] = [
   { id: "a-job-on-your-machines", label: "A job on your machines" },
   { id: "warm-runners", label: "Warm runners" },
   { id: "slots-and-disk", label: "Slots and disk" },
-  { id: "overflow-to-boat", label: "Overflow to Boat" },
+  { id: "where-a-job-runs", label: "Where a job runs" },
+  {
+    id: "a-job-on-an-overflow-provider",
+    label: "A job on an overflow provider",
+  },
   { id: "the-cache", label: "The cache" },
   { id: "the-job-image", label: "The job image" },
 ];
@@ -57,10 +61,10 @@ function Parts() {
         source under Apache-2.0.
       </li>
       <li>
-        <strong>Your Boat account</strong> runs a job when your machines cannot
-        take it in time and Boat can take it. Boat bills you for these jobs.{" "}
-        <TextLink to={paths.howCiproxyWorks} fragment="overflow-to-boat">
-          Overflow to Boat
+        <strong>Your overflow provider accounts</strong> run Linux jobs in
+        sandboxes. Each provider bills you for its sandboxes.{" "}
+        <TextLink to={paths.howCiproxyWorks} fragment="where-a-job-runs">
+          Where a job runs
         </TextLink>{" "}
         gives the rules.
       </li>
@@ -76,14 +80,15 @@ function JobSteps() {
         names a ciproxy label, and tells ciproxy about it.
       </li>
       <li>
-        A ready warm runner takes a job of the label{" "}
-        <span className="inline-code">ciproxy</span> or{" "}
-        <span className="inline-code">{macosLabel.name}</span> at once. For a
-        job of another label, ciproxy starts a runner in free slots of one of
-        your machines.
+        When the label order sends the job to your machines, a ready warm runner
+        of that label takes it at once. If no warm runner is ready, ciproxy
+        starts a runner on a machine that has room.
       </li>
       <li>The runner runs the job in a fresh VM that no other job used.</li>
-      <li>When the job ends, the agent ends the VM.</li>
+      <li>
+        When the job ends, the agent ends the VM. If a warm runner took the job,
+        ciproxy starts a new one when the machine has room for it.
+      </li>
     </ol>
   );
 }
@@ -102,8 +107,9 @@ function WarmRunners() {
       <li>
         On a Linux machine, warm runners serve the label{" "}
         <span className="inline-code">ciproxy</span>. On a Mac, they serve the
-        label <span className="inline-code">{macosLabel.name}</span>. A job of
-        another label gets a new runner in a fresh VM.
+        label <span className="inline-code">{macosLabel.name}</span>. ciproxy
+        keeps warm runners only when your machines come first in that
+        label&apos;s order.
       </li>
       <li>
         A warm runner never keeps a waiting job from your machines. ciproxy
@@ -131,8 +137,8 @@ export function HowCiproxyWorksScreen({ viewport }: { viewport: Viewport }) {
         <p>
           ciproxy is the runner provider of its labels on GitHub. A job uses
           ciproxy when its <span className="inline-code">runs-on</span> line
-          names a ciproxy label. ciproxy then starts a runner for the job on one
-          of your machines, or in your Boat account.
+          names a ciproxy label. The label has an order of places where jobs can
+          run. Each place is your own machines or one overflow provider.
         </p>
         <JobPathFigure />
         <DocsH2 id="the-parts">The parts</DocsH2>

@@ -5,13 +5,14 @@ use std::sync::atomic::Ordering;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use chrono::Duration;
-use ciproxy_control_plane::boat_callback;
+use ciproxy_control_plane::overflow_callback;
 use ciproxy_control_plane::runtime::ImageOffer;
 use ciproxy_protocol::identifiers::ImageId;
 use ciproxy_protocol::images::ImageDownload;
 use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_store_interface::github::DemandPhase;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::StartPhase;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -58,7 +59,7 @@ async fn wait_deadline_starts_boat_once_and_provider_failure_preserves_pending_s
             harness
                 .fixture
                 .store
-                .boat_runner_intents(harness.fixture.workspace)
+                .overflow_runner_intents(harness.fixture.workspace)
                 .unwrap()
                 .len(),
             1
@@ -81,7 +82,7 @@ async fn no_eligible_machine_starts_boat_immediately_and_retains_its_original_ro
     let stored = harness
         .fixture
         .store
-        .boat_runtime_snapshot(harness.fixture.workspace)
+        .overflow_runtime_snapshot(harness.fixture.workspace)
         .unwrap();
     assert_eq!(stored.starts[0].required_root_disk_bytes, 80_899_612_672);
     harness.runtime.images = [ImageOffer::unsigned(ImageDownload {
@@ -155,7 +156,7 @@ async fn idle_cleanup_preserves_a_github_busy_race_then_deletes_after_completion
             harness
                 .fixture
                 .store
-                .boat_runtime_snapshot(harness.fixture.workspace)
+                .overflow_runtime_snapshot(harness.fixture.workspace)
                 .unwrap()
                 .starts[0]
                 .phase,
@@ -172,7 +173,7 @@ async fn callback_checks_runner_scope_and_consumes_its_token_before_deletion() {
     let input = harness.ports.inputs.lock().unwrap()[0].clone();
     let token = input["exit_report_token"].as_str().unwrap();
     let runner = input["configure"]["runner_id"].as_str().unwrap();
-    let router = boat_callback::router(harness.service.clone());
+    let router = overflow_callback::router(harness.service.clone());
     let request = |runner: &str, kind: &str| {
         Request::builder()
             .method("POST")
@@ -233,7 +234,7 @@ async fn callback_checks_runner_scope_and_consumes_its_token_before_deletion() {
         harness
             .fixture
             .store
-            .boat_runtime_snapshot(harness.fixture.workspace)
+            .overflow_runtime_snapshot(harness.fixture.workspace)
             .unwrap()
             .accounts
             .len(),
@@ -246,24 +247,35 @@ async fn full_lifetime_pending_bound_blocks_the_next_dispatch_until_limit_is_rai
     let harness = Harness::new(false, false).await;
     harness.queued();
     harness.queued();
-    let mut settings = harness
-        .fixture
-        .store
-        .settings(harness.fixture.workspace)
-        .unwrap();
-    settings.boat_spend_limit_usd_micros = Some(600_000);
     harness
         .fixture
         .store
-        .save_settings(harness.fixture.workspace, &settings)
+        .save_overflow_provider_spend_limit(
+            harness.fixture.workspace,
+            OverflowProvider::Boat,
+            Some(600_000),
+        )
         .unwrap();
     harness.runtime.settled_tick().await.unwrap();
     assert_eq!(harness.ports.creates.lock().unwrap().len(), 1);
-    settings.boat_spend_limit_usd_micros = Some(1_100_000);
+    assert_eq!(
+        harness
+            .fixture
+            .store
+            .overflow_runner_intents(harness.fixture.workspace)
+            .unwrap()
+            .len(),
+        1,
+        "the scaler reserves only the starts that fit before registration"
+    );
     harness
         .fixture
         .store
-        .save_settings(harness.fixture.workspace, &settings)
+        .save_overflow_provider_spend_limit(
+            harness.fixture.workspace,
+            OverflowProvider::Boat,
+            Some(1_100_000),
+        )
         .unwrap();
     harness.runtime.settled_tick().await.unwrap();
     assert_eq!(harness.ports.creates.lock().unwrap().len(), 2);

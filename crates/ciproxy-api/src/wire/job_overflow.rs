@@ -5,15 +5,27 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::money::Cents;
+use super::overflow::OverflowProvider;
 
-/// Existing overflow service observations, absent when that source is unavailable.
+/// Running jobs counted from their saved placement.
+#[derive(Serialize, ToSchema)]
+pub struct ProviderRunningCount {
+    /// Provider that runs the jobs.
+    pub provider: OverflowProvider,
+    /// Running job count as a decimal string.
+    pub running: String,
+}
+
+/// Current overflow observations for one provider.
 #[derive(Serialize, ToSchema)]
 pub struct JobOverflow {
-    /// An active Boat account is connected.
+    /// Provider whose account, refusals, and spend were observed.
+    pub provider: OverflowProvider,
+    /// An active account is connected.
     pub connected: bool,
-    /// Boat rejected the active key.
+    /// The provider rejected the active key.
     pub key_rejected: bool,
-    /// Boat requires account billing before it starts more sandboxes.
+    /// The provider requires account billing before it starts more sandboxes.
     pub billing_required: bool,
     /// Provider-supplied next retry date.
     pub retry_at: Option<DateTime<Utc>>,
@@ -21,7 +33,7 @@ pub struct JobOverflow {
     pub limit_cents: Option<Cents>,
     /// Conservatively counted spend, absent when safe bounds are unavailable.
     pub counted_cents: Option<Cents>,
-    /// Current spend has reached the monthly limit, absent with incomplete bounds.
+    /// The limit cannot cover the cheapest eligible start, absent with incomplete bounds.
     pub limit_reached: Option<bool>,
     /// True when all provider start and runtime measurements are complete.
     pub measured_complete: bool,

@@ -1,16 +1,15 @@
 // The text of the picture on the docs page How ciproxy works, as the docs
 // mockup gives it: the parts of ciproxy and the path of one job, from the
-// queue in GitHub to the end of its VM, and the other way of a job to the
-// Boat account. The numbers are the steps of "A job on your machines" on the
-// same page, so that the list explains the picture. The picture shows no
-// setting values, such as the overflow wait. The text of the page keeps them.
+// queue in GitHub to the end of its VM, and the path to an overflow provider.
+// The numbers are the steps of "A job on your machines" on the same page.
 
 /** The part that a box shows. It also names the place of the box. */
-export type JobPathPart = "github" | "ciproxy" | "runner" | "machine" | "boat";
+export type JobPathPart =
+  "github" | "ciproxy" | "runner" | "machine" | "provider";
 
 export type JobPathBox = {
   part: JobPathPart;
-  /** The number of the step in "A job on your machines". Boat has none. */
+  /** The step number in "A job on your machines", for boxes on that path. */
   step?: number;
   title: string;
   text: string;
@@ -19,13 +18,9 @@ export type JobPathBox = {
 export type JobPath = {
   /** The path of a job on your machines, in the order of its steps. */
   steps: readonly JobPathBox[];
-  /** The other way of a job: from ciproxy to your Boat account. */
-  boat: JobPathBox;
-  /**
-   * When a job takes the other way. It covers a label that allows only Boat,
-   * and it stays true for a macOS job, which never goes to Boat.
-   */
-  boatWhen: string;
+  /** The path from ciproxy to an overflow provider account. */
+  provider: JobPathBox;
+  providerWhen: string;
   caption: string;
 };
 
@@ -56,11 +51,11 @@ export const jobPath: JobPath = {
       text: "The agent ends the VM when the job ends.",
     },
   ],
-  boat: {
-    part: "boat",
-    title: "Your Boat account",
+  provider: {
+    part: "provider",
+    title: "Your overflow provider",
     text: "Runs the job in its own sandbox.",
   },
-  boatWhen: "Or, when your machines cannot take the job in time and Boat can",
+  providerWhen: "When the label order sends a Linux job to a provider",
   caption: "A job on ciproxy, from the queue in GitHub to the end of its VM.",
 };

@@ -3,19 +3,31 @@
 // requires. The name goes to the API as typed, because GitHub decides which
 // names work in runs-on, and the dialog shows the refusal of GitHub. A label
 // keeps its platform, as it keeps its name. A macOS label runs on the Macs
-// only, so it always goes to the API with Boat off and "Wait". The free disk
-// of a label can have a most value, such as the free space of the macOS
-// image, when the API gives one.
+// only, so it always goes to the API with an order of own machines and
+// "Wait". A new label starts with the order that the API gives a new label:
+// own machines, then each offered provider. Until the person changes that
+// order, Add label leaves it to the API. The free disk of a label can have a
+// most value, such as the free space of the macOS image, when the API gives
+// one.
 
 import type { ApiFailure } from "../api/client.ts";
 import type {
+  LabelCreate,
   LabelInput,
+  LabelPlace,
+  LabelUpdate,
   LabelView,
   NothingFits,
+  OverflowProvider,
   Platform,
 } from "../api/schema.ts";
 import type { FailureCopy } from "./claim.ts";
 import { labelPlatform } from "./platform.ts";
+import {
+  defaultOrder,
+  machinePlace,
+  samePlace,
+} from "./settings-label-places.ts";
 import { protectedLabelName } from "./settings-labels.ts";
 
 export type LabelDraft = {
@@ -24,8 +36,10 @@ export type LabelDraft = {
   vcpus: string;
   memory: string;
   disk: string;
-  allowMachines: boolean;
-  allowBoat: boolean;
+  /** The places of a Linux label, in order. */
+  order: LabelPlace[];
+  /** A new label keeps the order that the API gives a new label. */
+  defaultOrder: boolean;
   whenNothingFits: NothingFits;
 };
 
@@ -62,14 +76,20 @@ export function editDraft(label: LabelInput): LabelDraft {
     vcpus: String(label.vcpus),
     memory: String(label.memory_gb),
     disk: String(label.disk_gb),
-    allowMachines: label.allow_machines,
-    allowBoat: label.allow_boat,
+    order: label.order,
+    defaultOrder: false,
     whenNothingFits: label.when_nothing_fits,
   };
 }
 
-/** A new label starts with the size of `ciproxy`, when the workspace has it. */
-export function newDraft(labels: readonly LabelView[]): LabelDraft {
+/**
+ * A new label starts with the size of `ciproxy`, when the workspace has it,
+ * and with own machines, then each offered provider.
+ */
+export function newDraft(
+  labels: readonly LabelView[],
+  offered: readonly OverflowProvider[],
+): LabelDraft {
   const base = labels.find((view) => view.label.name === protectedLabelName);
   return {
     name: "",
@@ -77,10 +97,15 @@ export function newDraft(labels: readonly LabelView[]): LabelDraft {
     vcpus: base ? String(base.label.vcpus) : "",
     memory: base ? String(base.label.memory_gb) : "",
     disk: base ? String(base.label.disk_gb) : "",
-    allowMachines: true,
-    allowBoat: true,
+    order: defaultOrder(offered),
+    defaultOrder: true,
     whenNothingFits: "wait",
   };
+}
+
+/** The draft with a new order, which the person chose. */
+export function withOrder(draft: LabelDraft, order: LabelPlace[]): LabelDraft {
+  return { ...draft, order, defaultOrder: false };
 }
 
 /** The free disk, or its error: below 1 GB, or above the most free disk. */
@@ -94,6 +119,39 @@ function diskOf(
     return { error: diskLimitError(limits.maxDiskGb) };
   }
   return { gb };
+}
+
+function draftOrder(draft: LabelDraft): LabelPlace[] {
+  return draft.platform === "macos_arm64" ? [machinePlace] : draft.order;
+}
+
+/**
+ * The request of Add label. A Linux label whose order the person did not
+ * change leaves the order to the API, which gives own machines, then each
+ * offered provider.
+ */
+export function createRequest(
+  input: LabelInput,
+  draft: Pick<LabelDraft, "defaultOrder" | "platform">,
+): LabelCreate {
+  if (draft.defaultOrder && draft.platform !== "macos_arm64") {
+    return { ...input, order: undefined };
+  }
+  return input;
+}
+
+/** The request of Edit label, with the order only if it changed. */
+export function updateRequest(
+  input: LabelInput,
+  openedOrder: readonly LabelPlace[],
+): LabelUpdate {
+  const unchanged =
+    input.order.length === openedOrder.length &&
+    openedOrder.every((place, index) => {
+      const edited = input.order[index];
+      return edited !== undefined && samePlace(place, edited);
+    });
+  return unchanged ? { ...input, order: undefined } : input;
 }
 
 /** The label of the draft, or the size fields that need a fix. */
@@ -120,8 +178,7 @@ export function checkDraft(
       vcpus,
       memory_gb: memory,
       disk_gb: disk.gb,
-      allow_machines: mac ? true : draft.allowMachines,
-      allow_boat: mac ? false : draft.allowBoat,
+      order: draftOrder(draft),
       when_nothing_fits: mac ? "wait" : draft.whenNothingFits,
     },
   };

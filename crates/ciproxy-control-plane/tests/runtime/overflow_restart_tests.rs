@@ -4,12 +4,13 @@ use std::slice;
 use std::sync::atomic::Ordering;
 
 use ciproxy_control_plane::runtime::MachineRuntime;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::StartPhase;
 use ciproxy_store_interface::runners::RunnerPlace;
 use rust_decimal::Decimal;
 use sandbox_interface::{BackendSandbox, ProviderRef, SandboxState};
 
-use super::overflow_service::{authority, service};
+use super::overflow_service::attach;
 use super::overflow_support::Harness;
 use super::settled::Settled;
 
@@ -21,7 +22,7 @@ async fn runtime_restart_recovers_post_create_delivery_with_same_identities_and_
     harness.runtime.settled_tick().await.unwrap();
     let workspace = harness.fixture.workspace;
     let store = harness.fixture.store.clone();
-    let pending = store.boat_runtime_snapshot(workspace).unwrap();
+    let pending = store.overflow_runtime_snapshot(workspace).unwrap();
     assert_eq!(pending.starts.len(), 1);
     let original = &pending.starts[0];
     assert_eq!(original.phase, StartPhase::Creating);
@@ -31,13 +32,14 @@ async fn runtime_restart_recovers_post_create_delivery_with_same_identities_and_
     let request = harness.ports.creates.lock().unwrap()[0].clone();
     assert_eq!(request.operation_id.as_uuid(), original.delivery_id);
     assert_eq!(request.sandbox_id.as_uuid(), original.runner_id);
-    let intents = store.boat_runner_intents(workspace).unwrap();
+    let intents = store.overflow_runner_intents(workspace).unwrap();
     assert_eq!(intents.len(), 1);
     assert_eq!(intents[0].delivery_id, original.delivery_id);
     assert_eq!(intents[0].runner_id, original.runner_id);
     assert_eq!(intents[0].github_id, Some(100));
     let expected_bound = Decimal::new(502, 3);
-    let before = harness.service.view(workspace).await.unwrap().spend;
+    let view = harness.service.view(workspace).await.unwrap();
+    let before = &view.provider(OverflowProvider::Boat).unwrap().spend;
     assert_eq!(before.confirmed_usd, Decimal::ZERO);
     assert_eq!(before.pending_usd, expected_bound);
     assert_eq!(before.settled_bound_usd, Decimal::ZERO);
@@ -49,24 +51,27 @@ async fn runtime_restart_recovers_post_create_delivery_with_same_identities_and_
         state: SandboxState::Ready,
     });
     let registrations = harness.runtime.registrations.clone();
-    harness.service = service(&harness.fixture, &harness.ports, registrations.clone());
     let mut restarted = MachineRuntime::new(
         store.clone(),
         harness.runtime.gateway.clone(),
-        registrations.clone(),
+        registrations,
         harness.runtime.assignments.clone(),
         harness.ports.clone(),
         None,
         harness.runtime.installations.clone(),
     );
     restarted.images = harness.runtime.images.clone();
-    restarted.overflow = Some(harness.service.clone());
-    restarted.boat_retirement = Some(authority(&harness.fixture, &harness.ports, registrations));
+    harness.service = attach(
+        &mut restarted,
+        &harness.fixture,
+        &harness.ports,
+        Some(Default::default()),
+    );
     harness.runtime = restarted;
 
     for _ in 0..2 {
         harness.runtime.settled_tick().await.unwrap();
-        let recovered = store.boat_runtime_snapshot(workspace).unwrap();
+        let recovered = store.overflow_runtime_snapshot(workspace).unwrap();
         assert_eq!(
             harness.ports.launches.load(Ordering::SeqCst),
             1,
@@ -89,19 +94,20 @@ async fn runtime_restart_recovers_post_create_delivery_with_same_identities_and_
         assert_eq!(record.dispatch, original.dispatch);
         assert_eq!(record.starts_at, original.starts_at);
         assert_eq!(record.sandbox.as_ref().unwrap().id(), provider.as_str());
-        assert_eq!(store.boat_runner_intents(workspace).unwrap(), intents);
+        assert_eq!(store.overflow_runner_intents(workspace).unwrap(), intents);
         let runners: Vec<_> = store
             .runners(workspace, harness.fixture.organization)
             .unwrap()
             .into_iter()
-            .filter(|runner| matches!(runner.place, RunnerPlace::Boat { .. }))
+            .filter(|runner| matches!(runner.place, RunnerPlace::Overflow { .. }))
             .collect();
         assert_eq!(runners.len(), 1);
         assert_eq!(runners[0].id, original.runner_id);
         assert_eq!(runners[0].github_id, intents[0].github_id);
         assert_eq!(
             runners[0].place,
-            RunnerPlace::Boat {
+            RunnerPlace::Overflow {
+                provider: OverflowProvider::Boat,
                 key_id: Some(original.key_id),
                 sandbox_id: provider.as_str().to_owned(),
                 size_name: "large".to_owned(),
@@ -120,7 +126,8 @@ async fn runtime_restart_recovers_post_create_delivery_with_same_identities_and_
         );
         assert_eq!(harness.ports.deletes.load(Ordering::SeqCst), 0);
         assert_eq!(harness.own_starts.load(Ordering::SeqCst), 0);
-        let after = harness.service.view(workspace).await.unwrap().spend;
+        let view = harness.service.view(workspace).await.unwrap();
+        let after = &view.provider(OverflowProvider::Boat).unwrap().spend;
         assert_eq!(after.confirmed_usd, Decimal::ZERO);
         assert_eq!(after.pending_usd, expected_bound);
         assert_eq!(after.settled_bound_usd, Decimal::ZERO);

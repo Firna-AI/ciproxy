@@ -4,8 +4,9 @@ use chrono::Duration;
 use ciproxy_overflow::api::{Overflow, StartOutcome, WaitReason};
 use ciproxy_overflow::error::Error;
 use ciproxy_scaler::actions::Destination;
-use ciproxy_scaler::boat::BoatSizeId;
+use ciproxy_scaler::provider::{ProviderId, ProviderSizeId};
 use ciproxy_store_interface::labels::WhenNothingFits;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::StartPhase;
 use rust_decimal::Decimal;
 use sandbox_interface::{SandboxLifetime, SandboxSizeSelection};
@@ -22,7 +23,7 @@ async fn resumed_fallback_selects_fitting_size_and_reserves_its_current_price() 
     label.size.vcpus = 16;
     label.size.memory_gb = 32;
     label.size.disk_gb = 180;
-    label.when_nothing_fits = WhenNothingFits::LargestBoat;
+    label.when_nothing_fits = WhenNothingFits::LargestOverflow;
     harness.database.store.update_label(id(1), &label).unwrap();
     let mut action = request();
     action.action.requested_size.vcpu = 16;
@@ -39,14 +40,7 @@ async fn resumed_fallback_selects_fitting_size_and_reserves_its_current_price() 
     assert_eq!(pending.start_usd, None);
     assert_eq!(pending.billing, None);
     assert_eq!(
-        harness
-            .service
-            .view(id(1))
-            .await
-            .unwrap()
-            .spend
-            .counted_usd()
-            .unwrap(),
+        harness.boat_view().await.spend.counted_usd().unwrap(),
         Decimal::ZERO
     );
     let input = harness.database.session().encrypted_launch(id(11)).unwrap();
@@ -104,7 +98,10 @@ async fn resumed_fallback_selects_fitting_size_and_reserves_its_current_price() 
         provider.creates.lock().unwrap()[0].size,
         Some(SandboxSizeSelection::ProviderSize("xlarge".to_owned()))
     );
-    action.action.destination = Destination::Boat(BoatSizeId("xlarge".to_owned()));
+    action.action.destination = Destination::Provider {
+        provider: ProviderId::new(OverflowProvider::Boat.as_str()),
+        size_id: ProviderSizeId("xlarge".to_owned()),
+    };
     action.action.size.vcpu = 16;
     action.action.size.memory_bytes = 32_000_000_000;
     action.action.size.disk_bytes = 251_000_000_000;
@@ -167,8 +164,12 @@ async fn paid_dispatch_replaces_trial_lifetime_and_keeps_fixed_recovery_paramete
         Err(Error::KmsHttp { status: 503 })
     ));
     let pending = harness.start(id(11));
-    provider.facts.lock().unwrap().trial = false;
-    provider.facts.lock().unwrap().start_fee_bound_usd = Some(Decimal::new(7, 2));
+    {
+        let mut facts = provider.facts.lock().unwrap();
+        facts.trial = false;
+        facts.lifetime_seconds = 21600;
+        facts.start_fee_bound_usd = Some(Decimal::new(7, 2));
+    }
     *harness.now.lock().unwrap() = at() + Duration::minutes(5);
     harness.set_limit(300_000);
     assert_eq!(
@@ -204,7 +205,11 @@ async fn paid_dispatch_replaces_trial_lifetime_and_keeps_fixed_recovery_paramete
         max_lifetime: std::time::Duration::from_secs(21600),
     };
     assert_eq!(provider.creates.lock().unwrap()[0].lifetime, lifetime);
-    provider.facts.lock().unwrap().trial = true;
+    {
+        let mut facts = provider.facts.lock().unwrap();
+        facts.trial = true;
+        facts.lifetime_seconds = 7200;
+    }
     assert!(matches!(
         harness.service.resume(id(1), id(11)).await.unwrap(),
         StartOutcome::Pending(_)
@@ -234,7 +239,11 @@ async fn paid_retry_inside_catalog_window_uses_fresh_trial_facts() {
         Err(Error::KmsHttp { status: 503 })
     ));
     let pending = harness.start(id(11));
-    provider.facts.lock().unwrap().trial = false;
+    {
+        let mut facts = provider.facts.lock().unwrap();
+        facts.trial = false;
+        facts.lifetime_seconds = 21600;
+    }
     *harness.now.lock().unwrap() = at() + Duration::seconds(60);
     harness.set_limit(300_000);
     assert_eq!(

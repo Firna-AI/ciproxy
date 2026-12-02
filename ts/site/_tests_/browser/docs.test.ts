@@ -113,12 +113,12 @@ async function jobPathTable(width: number): Promise<Cell[][]> {
   }
 }
 
-test("How ciproxy works shows the path in a row, with Boat under ciproxy and the machine under the runner, in a wide article", async () => {
+test("How ciproxy works shows the path in a row, with the provider under ciproxy and the machine under the runner, in a wide article", async () => {
   // Under 800 px the docs sidebar is behind the menu button, so the picture
   // is 672 px wide in a window of 720 px.
   deepStrictEqual<Cell[][]>(await jobPathTable(720), [
     ["github", "ciproxy", "runner"],
-    ["empty", "boat", "machine"],
+    ["empty", "provider", "machine"],
   ]);
 });
 
@@ -130,6 +130,6 @@ test("How ciproxy works stacks the five boxes in one column beside the docs side
     ["ciproxy"],
     ["runner"],
     ["machine"],
-    ["boat"],
+    ["provider"],
   ]);
 });

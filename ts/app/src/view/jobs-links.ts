@@ -3,9 +3,11 @@
 // date choice counts UTC days back from today, as the API counts them, and a
 // value that the page does not know falls back to its default.
 
-import type { HistoryPlace, HistoryQuery } from "../api/jobs-types.ts";
+import type { HistoryQuery } from "../api/jobs-types.ts";
+import type { OverflowProvider } from "../api/schema.ts";
 import { workspaceHref } from "../routing/pages.ts";
 import { addUtcDays, utcDayOf } from "./exact-format.ts";
+import { allProviders, providerName, providerOf } from "./providers.ts";
 
 export type JobsTab = "live" | "history";
 
@@ -16,9 +18,25 @@ export type HistoryWindow = (typeof historyWindows)[number];
 
 export type HistoryFilters = {
   search: string;
-  place: HistoryPlace | null;
+  place: "machine" | OverflowProvider | null;
   days: HistoryWindow;
 };
+
+/** A choice of the place filter: every place, own machines, or a provider. */
+export type PlaceChoice = {
+  label: string;
+  value: "all" | "machine" | OverflowProvider;
+};
+
+/** The place filter: All, Own machines, and one choice for each provider. */
+export const placeChoices: readonly PlaceChoice[] = [
+  { label: "All", value: "all" },
+  { label: "Own machines", value: "machine" },
+  ...allProviders.map((provider) => ({
+    label: providerName(provider),
+    value: provider,
+  })),
+];
 
 export const defaultFilters: HistoryFilters = {
   search: "",
@@ -81,7 +99,7 @@ export function filtersOf(params: JobsParams): HistoryFilters {
   const days = Number(single(params.days));
   return {
     search: single(params.search) ?? "",
-    place: place === "machine" || place === "boat" ? place : null,
+    place: place === "machine" ? place : providerOf(place),
     days: historyWindows.find((window) => window === days) ?? 1,
   };
 }
@@ -99,7 +117,15 @@ export function historyQuery(
   return {
     from: addUtcDays(utcDayOf(now), 1 - filters.days),
     search: search === "" ? undefined : search,
-    place: filters.place ?? undefined,
+    place:
+      filters.place === null
+        ? undefined
+        : filters.place === "machine"
+          ? "machine"
+          : "overflow",
+    ...(filters.place === null || filters.place === "machine"
+      ? {}
+      : { provider: filters.place }),
   };
 }
 

@@ -1,7 +1,7 @@
 ---
 // A box of the picture of How ciproxy works (JobPathFigure.astro): a part of
 // ciproxy and what it does. A box of the path shows the number of its step
-// in "A job on your machines", and the Boat box has none. The icon is
+// in "A job on your machines". The icon is
 // decoration, so screen readers read the number, the name, and the text.
 
 import type { JobPathBox, JobPathPart } from "../../data/job-path.ts";
@@ -21,7 +21,7 @@ const icons: Readonly<Record<Exclude<JobPathPart, "ciproxy">, IconName>> = {
   github: "github",
   runner: "box",
   machine: "server",
-  boat: "cloud",
+  provider: "cloud",
 };
 
 const { box } = Astro.props;

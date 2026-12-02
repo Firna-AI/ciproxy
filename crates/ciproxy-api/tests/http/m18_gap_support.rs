@@ -1,6 +1,7 @@
-//! A retained complete runtime with the defined unknown start-fee accounting gap.
+//! A retained finished sandbox with measured runtime and a configurable fee bound.
 
 use ciproxy_store_interface::overflow::known::KnownSandbox;
+use ciproxy_store_interface::overflow::provider::OverflowProvider;
 use ciproxy_store_interface::overflow::record::{
     EncryptedLaunch, ProviderParameters, RuntimeCharge, RuntimeTotal, StartPhase, StartRecord,
 };
@@ -10,7 +11,7 @@ use uuid::Uuid;
 
 use super::m18_support::{Pages, at};
 
-pub(super) fn seed(pages: &Pages) -> Uuid {
+pub(super) fn seed(pages: &Pages, start_fee_bound_usd: Option<Decimal>) -> Uuid {
     let store = &pages.fixture.database.store;
     let workspace = pages.fixture.workspace;
     let mut settings = store.settings(workspace).unwrap();
@@ -28,10 +29,11 @@ pub(super) fn seed(pages: &Pages) -> Uuid {
         .unwrap();
     let mut session = store.try_lock_overflow(workspace).unwrap().unwrap();
     let account = session.snapshot().unwrap().accounts.remove(0);
-    let sizing = pages.services.boat_root_sizing.unwrap();
+    let sizing = pages.services.provider_roots[&OverflowProvider::Boat];
     let starts = at("2026-11-06T10:00:00Z");
     let ends = at("2026-11-06T11:00:00Z");
     let mut record = StartRecord {
+        provider: OverflowProvider::Boat,
         delivery_id: Uuid::new_v4(),
         runner_id: Uuid::new_v4(),
         organization_id: pages.fixture.organization.id,
@@ -53,7 +55,7 @@ pub(super) fn seed(pages: &Pages) -> Uuid {
         launched_at: None,
         ends_at: None,
         billing: None,
-        start_fee_bound_usd: None,
+        start_fee_bound_usd,
         start_usd: None,
         reported_at: None,
         runtime: Vec::new(),

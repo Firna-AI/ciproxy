@@ -24,8 +24,8 @@ async fn a_label_above_the_image_limit_fits_no_job_and_shows_no_disk_size() {
                 &fixture.path("/labels"),
                 Some(json!({
                     "name": "large-disk", "platform": "linux_x64", "vcpus": 2,
-                    "memory_gb": 8, "disk_gb": 40, "allow_machines": true,
-                    "allow_boat": false, "when_nothing_fits": "wait"
+                    "memory_gb": 8, "disk_gb": 40, "order": [{"kind": "machine"}],
+                    "when_nothing_fits": "wait"
                 })),
             )
             .await,

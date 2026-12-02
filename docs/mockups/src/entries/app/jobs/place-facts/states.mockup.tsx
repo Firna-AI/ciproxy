@@ -29,8 +29,8 @@ export const spendUncounted = defineScreen({
   description:
     "Every own slot runs a job and six jobs wait. The API gives no safe count of the Boat costs, so Boat starts no new sandbox, and the notice promises no Boat start.",
   rationale:
-    "overflow.md: when a start has no safe bound, new starts wait until that cost resolves. The API then leaves out whether the spend reached the limit.",
-  relatedDocs: related("overflow", "jobRouting"),
+    "overflow-spend.md: when a start has no safe bound, the limit holds new starts on that provider until that cost resolves. The API then leaves out whether the spend reached the limit.",
+  relatedDocs: related("overflowSpend", "overflow", "jobRouting"),
   address,
   render: (_props, context) => (
     <JobsLiveScreen viewport={context.viewport} state="spend-uncounted" />
@@ -43,7 +43,7 @@ export const limitBoatOnly = defineScreen({
   description:
     "Boat reached its spend limit. Six jobs of ciproxy wait for a free own slot. No own machine runs ciproxy-16vcpu, so its two jobs cannot take a free slot, and the notice says that only the jobs whose label fits your machines wait there. Raise the limit opens the overflow settings.",
   rationale,
-  relatedDocs: related("overflow", "labels", "jobRouting"),
+  relatedDocs: related("overflow", "overflowSpend", "labels", "jobRouting"),
   address,
   render: (_props, context) => (
     <JobsLiveScreen viewport={context.viewport} state="limit-boat-only" />
@@ -61,5 +61,19 @@ export const sizeRefused = defineScreen({
   address,
   render: (_props, context) => (
     <JobsLiveScreen viewport={context.viewport} state="size-refused" />
+  ),
+});
+
+export const providersOnlyOff = defineScreen({
+  slug: "providers-only-off",
+  title: "A label that only providers run, while overflow is off",
+  description:
+    "Use overflow providers is off. An Admin removed the own machines from the order of ciproxy-16vcpu, which no own machine fits, so Boat is its one place. No place of its order can take its two jobs now, so the notice gives the reason of the first place of the order that fits their size: overflow providers are off. Turn on overflow opens the overflow settings for an Admin. The label list says Waits: overflow providers are off for the label. The other labels run on the own machines, which have free slots.",
+  rationale:
+    "The design call of 23 November 2026: when no place of a label's order can take a job, the Jobs notice gives the reason of the first place of the order that fits the size. The notice and the label list take the reason from the same placement of the label.",
+  relatedDocs: related("jobRouting", "labels", "overflow"),
+  address,
+  render: (_props, context) => (
+    <JobsLiveScreen viewport={context.viewport} state="providers-only-off" />
   ),
 });

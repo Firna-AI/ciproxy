@@ -19,6 +19,7 @@ async fn upgrade_during_key_preparation_uses_paid_dispatch_budget_and_lifetime()
         Box::new(move || {
             let mut facts = facts.lock().unwrap();
             facts.trial = false;
+            facts.lifetime_seconds = 21600;
             facts.start_fee_bound_usd = Some(Decimal::new(7, 2));
         }),
     ));
@@ -48,14 +49,7 @@ async fn upgrade_during_key_preparation_uses_paid_dispatch_budget_and_lifetime()
         Decimal::new(462, 3)
     );
     assert_eq!(
-        harness
-            .service
-            .view(id(1))
-            .await
-            .unwrap()
-            .spend
-            .counted_usd()
-            .unwrap(),
+        harness.boat_view().await.spend.counted_usd().unwrap(),
         Decimal::ZERO
     );
     harness.set_limit(462_000);
