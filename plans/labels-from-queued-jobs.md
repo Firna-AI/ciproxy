@@ -363,6 +363,11 @@ Depends on: 2
       query of the automatic labels whose last job is more than 30 days
       old, as Decision 7F says.
 - [ ] Add a store test with two names that differ only in case.
+- [ ] Require the checked label type of Milestone 5 at every store write
+      of a label: `LabelStore::create_label`, `LabelStore::update_label`,
+      and the default labels of a new registration. Then no writer that
+      skips the App can save a label that breaks the size and platform
+      rules.
 
 ## Milestone 5: One create path
 
@@ -390,10 +395,12 @@ Depends on: 4, 5
       with its reason, and with the refusal of GitHub for a refused name.
       Record a job that names a `ciproxy` label beside other labels as a
       missing label, also when the workspace has that label.
-- [ ] Retry the scale set reconcile of a label that `create_label` saved
-      but could not reconcile, the `Unreconciled` error. Today
-      `Maintenance::reconcile` in `crates/ciproxy-api/src/maintenance.rs`
-      retries only workspaces with retired labels.
+- [ ] Retry the scale set reconcile of each saved label that has no
+      binding. This covers the `Unreconciled` error of `create_label`, and
+      a restart or a dropped request between the store write and the
+      reconcile, which returns no error. Today `Maintenance::reconcile` in
+      `crates/ciproxy-api/src/maintenance.rs` retries only workspaces with
+      retired labels.
 - [ ] Skip a `workflow_job` delivery older than 24 hours in the recovery
       pass. Count the extra history pages that the event adds, and check
       that the pass stays inside the GitHub rate limit.

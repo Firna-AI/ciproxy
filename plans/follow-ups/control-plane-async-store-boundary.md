@@ -45,6 +45,12 @@
     installation ID with each discovered listener target. The change that
     added this item applies that fix and removes the read. No other direct
     call was known in the control plane.
+  - Added on 2026-12-02, from review finding 4 of the branch
+    `calummoore/labels-from-jobs-m5-create-path-c9d4`, pull request #150:
+    the label create needed the store error, so the branch first wrote a
+    second dispatch beside the `ciproxy-github` `query` helper. The fix
+    round folded it back into one helper in that crate. The API crate
+    still has its own `query` dispatch in `crates/ciproxy-api/src/state.rs`.
 - **Problem:** Nothing in the control plane stops a new synchronous store
   call on a Tokio worker. The listener read showed that the convention can
   fail, and only a code review found it.
@@ -60,6 +66,16 @@
     worker then does not compile in the crate. Public constructors keep
     `Arc<dyn Store>` and wrap it, so the test support stays. It reaches
     about 20 call sites in 11 files. Effort: Medium.
+  - **H.** Make one public dispatch that runs a store closure on a
+    blocking worker and returns the store error unchanged. Put it next to
+    `LeaseStore` in `ciproxy_github::persistence`, or in a small hosted
+    store crate. The `ciproxy-github` `query` helper, the label insert of
+    `InstallationStore::create_label`, the `query` of
+    `crates/ciproxy-api/src/state.rs`, and option F then wrap it. This
+    gives the hosted crates one dispatch, also for a caller that needs the
+    store error, such as a taken label name that must give 409. It does
+    not make a direct call fail to compile, so F still holds that part.
+    Effort: Medium.
   - **G.** Replace the store client with an async client and pool, for
     example `diesel-async`, and make the store traits async. This removes the
     class in every crate and the one shared connection. It changes every
