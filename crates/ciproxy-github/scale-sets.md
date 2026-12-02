@@ -103,8 +103,9 @@ records cleanup. It retains the binding and its job history. A missing old
 remote resource counts as released. Authentication and provider failures
 stay errors.
 
-New label validation uses this same reconciler before the API saves the
-label. Later reconciliation saves the prepared binding with activation.
+`GitHubApp::create_label` checks a new label name with this same reconciler.
+After the check, the App service saves the label. Later reconciliation saves
+the prepared binding with activation.
 Scheduler snapshots read those saved bindings. They use no unsaved remote
 preparation result.
 

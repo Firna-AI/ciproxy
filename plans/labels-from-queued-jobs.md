@@ -156,9 +156,25 @@ My calls, 23 November 2026:
   mockup milestone sets the place and the words.
 - **One create path.** The dashboard and the webhook create a label
   through one function: the GitHub name check, the store write, and the
-  scale set reconcile. Today this flow lives in the API handler
-  `crates/ciproxy-api/src/handlers/labels.rs`, `create`. Reason: both
-  paths then keep the same checks.
+  scale set reconcile. Before Milestone 5, this flow lived in the API
+  handler `crates/ciproxy-api/src/handlers/labels.rs`, `create`. Reason:
+  both paths then keep the same checks. Calls of the Milestone 5
+  workspace, 2 December 2026, add these details:
+  - **One trait method.** `GitHubApp::create_label` on `AppService` runs
+    the three steps and stops at the first failure. Reason: the webhook
+    lives in `ciproxy-github`, and the API already holds
+    `Arc<dyn GitHubApp>`.
+  - **A typed error for each step.** `CreateLabelError` has `Refused`,
+    `Unchecked`, `NotSaved`, and `Unreconciled`. Reason: the API maps each
+    step to its own status code, and the webhook needs the same split. One
+    new variant on the shared `Error` type loses the step. Then a
+    workspace with no active organization gets 409 instead of 503.
+  - **The store error stays unchanged.** `InstallationStore::create_label`
+    returns the store error. Reason: a taken name still gives 409, and the
+    webhook can tell a taken name from other failures.
+  - **`prepare_label` leaves the trait.** Reason: after the move no product
+    code calls it, and a public check-only entry invites a second create
+    path.
 - **Origin.** A label row records where it came from: the dashboard, or a
   job with its repository and workflow name. Reason: the notice and the
   label list show it.
