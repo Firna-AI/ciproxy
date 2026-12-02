@@ -1,11 +1,14 @@
 // The two panels of the job page. "Where it ran" names the place and why,
 // with the times that GitHub gave on a timeline rail. "Details" lists the
-// label, the VM size, the wait, the duration, the cache, and the start.
+// label, the VM size, the wait, the duration, the cache, and the start. A job
+// that the fork rule refused also gets "Run fork pull requests on GitHub",
+// with the runs-on line that sends fork jobs to a GitHub-hosted runner.
 
 import { StyleSheet, Text, View } from "react-native";
 
 import { colors, radii } from "@ciproxy/tokens";
 
+import { CodeBlock } from "../../components/code-block.tsx";
 import {
   DetailList,
   DetailRow,
@@ -18,7 +21,11 @@ import {
 } from "../../components/icons.tsx";
 import { Panel } from "../../components/panel.tsx";
 import { text } from "../../components/text.ts";
-import type { DetailRowModel, JobDetailModel } from "../../view/jobs-detail.ts";
+import {
+  forkRunsOn,
+  type DetailRowModel,
+  type JobDetailModel,
+} from "../../view/jobs-detail.ts";
 
 function PlaceIcon({ model }: { model: JobDetailModel }) {
   const Icon =
@@ -101,7 +108,27 @@ export function DetailsPanel({ model }: { model: JobDetailModel }) {
   );
 }
 
+/** How to send the jobs of fork pull requests to a GitHub-hosted runner. */
+export function ForkPanel() {
+  return (
+    <Panel title="Run fork pull requests on GitHub">
+      <View style={styles.fork}>
+        <Text style={[text.small, styles.ink]}>
+          ciproxy never runs code from a fork. To run the jobs of fork pull
+          requests on a GitHub-hosted runner, use this line in the workflow.
+        </Text>
+        <CodeBlock
+          label=".github/workflows/ci.yml"
+          lines={[forkRunsOn]}
+          copy={{ text: forkRunsOn, subject: "the runs-on line" }}
+        />
+      </View>
+    </Panel>
+  );
+}
+
 const styles = StyleSheet.create({
+  fork: { gap: 10 },
   place: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   placeText: { flexShrink: 1, gap: 2 },
   tile: {

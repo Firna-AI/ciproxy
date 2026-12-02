@@ -276,7 +276,8 @@ KVM and GitHub smoke checks, and release packaging commands.
 - [src/cache_authority.rs](src/cache_authority.rs) keeps the original cache
   rights and URL origins of each job.
 - [src/job_decisions.rs](src/job_decisions.rs) saves each GitHub-only
-  decision before it releases a waiting Worker.
+  decision and each refusal before the Worker gets it. It keeps a
+  public-pool job waiting until the hosted side decides.
 - [src/job_preparation.rs](src/job_preparation.rs) prepares checked local
   cache and Docker resources once the host has the trusted job facts.
 - [src/cache_unit.rs](src/cache_unit.rs) writes the cache service unit and

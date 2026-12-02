@@ -76,7 +76,7 @@ export function finishedRow(
     name: job.name,
     href: jobHref(workspaceId, job.id),
     context: contextText(job),
-    place: placeOf(job.location, job.counts_as_start),
+    place: placeOf(job),
     waited: durationText(job.waited_seconds),
     duration: durationText(job.runtime_seconds),
     finished: done === null ? unknownText : formatTime(done, timeZone),

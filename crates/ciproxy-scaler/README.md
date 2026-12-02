@@ -26,7 +26,19 @@ contains the organization, label, binding row, and remote scale-set ID.
 An equal label name does not establish compatibility.
 It tries free own capacity first. It starts eligible overflow
 after the configured wait. Without an eligible own machine, it can start
-Boat at once. It selects the cheapest fitting catalog size or uses the
+Boat at once.
+
+Each target holds its runner pool. A private-pool target follows the rules
+above. A public-pool target follows them only when its organization is in
+`Snapshot.public_on_machines`, the public placement "Your machines and
+Boat". Each other public-pool target uses "Boat only". Its job gets no own
+machine, and it starts on Boat at once with `StartReason::PublicBoatOnly`.
+When the label does not allow Boat, or Boat is unavailable, the job gets no
+runner and stays queued. Such a job keeps no own capacity from warm
+runners. An idle public-pool runner on an own machine retires with
+`DestinationDisabled` under "Boat only".
+
+It selects the cheapest fitting catalog size or uses the
 label's explicit largest-size choice. Even that fallback must hold the image.
 
 New Boat starts use the current image requirement. Retained idle runners
@@ -55,8 +67,11 @@ One warm count caps each machine's shared allocation across organizations.
 Existing warm runners follow current targets on connected machines before
 new replenishment checks capacity. A larger image cannot suppress count or
 organization changes. Claimed runners keep queue priority.
-All compatible idle `ciproxy` runners count, including those started for
-queue demand. Waiting jobs have priority over warm starts. The scaler
+All compatible idle `ciproxy` runners of the private pool count, including
+those started for queue demand. Warm runners serve the private runner group
+only. So new warm starts use private-pool targets, and an idle public-pool
+runner never fills a warm vacancy.
+Waiting jobs have priority over warm starts. The scaler
 retires idle runners after label edits or organization removal. Running
 jobs retain their VM. Cleanup deletes only marked sandboxes with no job.
 
@@ -83,6 +98,12 @@ jobs retain their VM. Cleanup deletes only marked sandboxes with no job.
 - Include every accepted start before the next decision call.
 - Retain starting, retiring, and exited VMs until capacity is released.
 - Supply only organizations that can receive new runners.
+- Supply each target's `pool` from its saved binding.
+- Supply `public_on_machines` with each organization whose public switch is
+  on and whose public placement is "Your machines and Boat". A missing
+  organization gets "Boat only".
+- Leave out each public-pool binding while the public switch of its
+  organization is off.
 - Use one clock origin for `now`, queue timestamps, and retry timestamps.
 - Preserve `RunnerReport.requested_size` as `Runner.requested_size`.
   Preserve `RunnerReport.size` as the actual allocation in `Runner.size`.

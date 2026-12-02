@@ -2,6 +2,7 @@
 
 use ciproxy_protocol::resources::VmSize;
 use ciproxy_schema::runners::runners;
+use ciproxy_schema::scale_sets::scale_sets;
 use ciproxy_store_interface::error::{Error, Result, ResultExt};
 use ciproxy_store_interface::runners::{Runner, RunnerPlace, RunnerState, RunnerStore};
 use ciproxy_store_interface::scale_sets::RegistrationTarget;
@@ -10,6 +11,7 @@ use uuid::Uuid;
 
 use crate::connection::PgStore;
 use crate::error::{InternalCause, QueryResultExt, require_record};
+use crate::runner_pool::PoolColumn;
 
 #[derive(Queryable, Selectable, Insertable)]
 #[diesel(table_name = runners)]
@@ -144,6 +146,7 @@ impl RunnerStore for PgStore {
         organization_id: Uuid,
         runner_id: Uuid,
     ) -> Result<Option<RegistrationTarget>> {
+        let mut connection = self.connection()?;
         let row = runners::table
             .find(runner_id)
             .filter(runners::workspace_id.eq(workspace_id))
@@ -153,13 +156,23 @@ impl RunnerStore for PgStore {
                 runners::scale_set_id,
                 runners::registration_scale_set_id,
             ))
-            .first::<(Uuid, Uuid, Option<i64>)>(&mut *self.connection()?)
+            .first::<(Uuid, Uuid, Option<i64>)>(&mut *connection)
             .store()?;
-        Ok(row.2.map(|github_id| RegistrationTarget {
+        let Some(github_id) = row.2 else {
+            return Ok(None);
+        };
+        let pool = scale_sets::table
+            .find(row.1)
+            .filter(scale_sets::workspace_id.eq(workspace_id))
+            .select(scale_sets::pool)
+            .first::<PoolColumn>(&mut *connection)
+            .store()?;
+        Ok(Some(RegistrationTarget {
             organization_id,
             label_id: row.0,
             scale_set_id: row.1,
             github_id,
+            pool: pool.0,
         }))
     }
 

@@ -5,13 +5,13 @@ use ciproxy_github::persistence::lease::LeaseStore;
 use ciproxy_github::registrations::RegistrationRequest;
 use ciproxy_protocol::agent::ControlMessage;
 use ciproxy_protocol::identifiers::{CommandId, OrganizationId, RunnerId};
-use ciproxy_protocol::runners::RunnerSpec;
+use ciproxy_protocol::runners::{RunnerPool, RunnerSpec};
 use ciproxy_protocol::secret::Secret;
 use ciproxy_scaler::actions::{Destination, StartRunner};
 use ciproxy_store_interface::own_runners::{OwnRunner, RoutingSnapshot};
 use ciproxy_store_interface::runners::{Runner, RunnerPlace, RunnerState};
 use ciproxy_store_interface::runtime_results::{OwnRunnerGuard, OwnRunnerResult};
-use ciproxy_store_interface::scale_sets::RegistrationTarget;
+use ciproxy_store_interface::scale_sets::{self, RegistrationTarget};
 use secrecy::ExposeSecret;
 use uuid::Uuid;
 
@@ -169,6 +169,7 @@ impl MachineRuntime {
                 label: start.label,
                 size: start.requested_size,
                 registration: Secret::new(registration.configuration.expose_secret()),
+                pool: wire_pool(target.pool),
             },
         };
         let _operation = self.operation.lock().await;
@@ -199,5 +200,14 @@ impl MachineRuntime {
             tracing::info!(%id, "runner delivery interrupted; reconciliation will retire its registration");
         }
         Ok(())
+    }
+}
+
+/// The agent holds a public-pool job before its first step until it gets a
+/// decision, so the pool comes from the scale set that registered the runner.
+pub(crate) fn wire_pool(pool: scale_sets::RunnerPool) -> RunnerPool {
+    match pool {
+        scale_sets::RunnerPool::Private => RunnerPool::Private,
+        scale_sets::RunnerPool::Public => RunnerPool::Public,
     }
 }

@@ -42,6 +42,7 @@ async fn failed_retirement_does_not_block_an_active_organizations_start() {
                 label_id: fixture.intent.runner.label_id,
                 github_id: 92,
                 runner_group_id: 93,
+                pool: Default::default(),
             },
         )
         .unwrap();

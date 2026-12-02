@@ -107,6 +107,10 @@ export default defineConfig({
               slug: "docs/guides/move-your-workflows",
             },
             {
+              label: "Public repositories",
+              slug: "docs/guides/public-repositories",
+            },
+            {
               label: "Set a spend limit",
               slug: "docs/guides/set-a-spend-limit",
             },

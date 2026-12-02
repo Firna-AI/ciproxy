@@ -28,9 +28,9 @@ does.
 A first handoff after a reconnect, a configuration retry, or an agent
 restart gets `GitHubOnly`. That job uses only GitHub's cache, so it misses
 the entries that only the machine cache keeps.
-When a received job cannot get its facts after a control-plane loss, a
-drain, a removal, or a stop request, the agent releases it with
-`GitHubOnly`. A stop request does not stop that received job.
+When a received private-pool job cannot get its facts after a
+control-plane loss, a drain, a removal, or a stop request, the agent
+releases it with `GitHubOnly`. A stop request does not stop that received job.
 The hosted side also sends `GitHubOnly` when its App snapshot lacks the
 job's repository. The agent applies it only to the matching running job
 that has no facts and whose preparation still waits. It saves `GitHubOnly`
@@ -38,6 +38,23 @@ before it releases the Worker, and that decision is final. A repeated
 delivery sends the same decision again.
 For a job that already has facts, or whose preparation started or ended,
 that message changes nothing. Later facts cannot restore the machine cache.
+The hosted side sends `Refused` for a job that the fork rule refuses. The
+agent saves the refusal on the VM record, then sends
+`JobDecision::Refused` to the guest of the matching running job. A saved
+refusal is final. The agent replays it after a guest reconnect and after
+an agent restart, and sends it in place of each later decision. The guest
+also keeps the refusal over every later decision.
+
+The start command of each runner names its runner group, `private` or
+`public`. The agent saves this pool on the VM record. A start command
+without a pool is private. A job of the public pool waits before its first
+step until the hosted side sends its trusted facts or a refusal. A
+control-plane loss, a drain, a removal, a stop request, a first handoff
+without the machine cache, or a hosted `GitHubOnly` does not release it.
+The agent logs a warning and keeps the job waiting. Reason: `GitHubOnly`
+would run the steps of a fork job. After the trusted facts arrive, the job
+can use `GitHubOnly` as a private job does. GitHub's job cancellation and
+time limit stay the backstop for a job that waits.
 
 The seal keeps the rights and the URL origins of the first handoff, with a
 host-decision marker. An origin is the scheme, host, and port of a URL.

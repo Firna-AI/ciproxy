@@ -15,14 +15,17 @@ pub(crate) fn place_boat(
     if !label.destinations.boat || !available(&snapshot.boat, snapshot) {
         return false;
     }
-    let sizes = SizePolicy::for_label(snapshot, label);
+    let own_allowed = snapshot.allows_own_machines(&job.target);
+    let sizes = SizePolicy::for_label(snapshot, label, own_allowed);
     let waited = snapshot.now.saturating_sub(job.queued_at);
     if sizes.own_fits && waited < snapshot.overflow_wait {
         return false;
     }
     let (size, reason) = match sizes.boat {
         Some(BoatChoice::Fitting(size)) => {
-            let reason = if sizes.own_fits {
+            let reason = if !own_allowed {
+                StartReason::PublicBoatOnly
+            } else if sizes.own_fits {
                 StartReason::OverflowWaitElapsed { waited }
             } else {
                 StartReason::NoEligibleMachine

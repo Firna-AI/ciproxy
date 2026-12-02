@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::cache::DockerBudget;
 use crate::identifiers::{CommandId, JobId, MachineId, OrganizationId, RunnerId, WorkspaceId};
 use crate::images::ImageDownload;
-use crate::jobs::JobFacts;
+use crate::jobs::{JobFacts, RefusalReason};
 use crate::reports::MachineReport;
 use crate::runners::{RunnerExit, RunnerSpec};
 use crate::secret::Secret;
@@ -166,6 +166,13 @@ pub enum JobPreparationOutcome {
         /// GitHub organization from the trusted assignment snapshot.
         organization_id: OrganizationId,
     },
+    /// The job must fail before its first step and must never run its steps.
+    Refused {
+        /// GitHub organization from the trusted assignment snapshot.
+        organization_id: OrganizationId,
+        /// The rule that refused the job.
+        reason: RefusalReason,
+    },
 }
 
 impl JobPreparationOutcome {
@@ -173,7 +180,10 @@ impl JobPreparationOutcome {
     pub fn organization_id(&self) -> &OrganizationId {
         match self {
             Self::TrustedFacts { facts } => &facts.organization_id,
-            Self::GitHubOnly { organization_id } => organization_id,
+            Self::GitHubOnly { organization_id }
+            | Self::Refused {
+                organization_id, ..
+            } => organization_id,
         }
     }
 }

@@ -6,6 +6,7 @@ use std::pin::Pin;
 use async_trait::async_trait;
 use ciproxy_protocol::guest::HANDOFF_PROTOCOL_VERSION;
 use ciproxy_protocol::identifiers::JobId;
+use ciproxy_protocol::jobs::RefusalReason;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
@@ -35,6 +36,8 @@ pub(crate) trait AssignmentSource: Send {
 pub(crate) trait WorkerReply: Send {
     async fn begin(&mut self) -> Result<bool>;
     async fn ready(&mut self, proxy_url: Option<&str>) -> Result<()>;
+    /// Tell the hook to fail the job before its first step.
+    async fn refuse(&mut self, reason: RefusalReason) -> Result<()>;
 }
 
 pub(crate) trait Assignments: Send {
@@ -117,6 +120,8 @@ struct Ready<'a> {
     decision: ReadyDecision,
     #[serde(skip_serializing_if = "Option::is_none")]
     proxy_url: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<RefusalReason>,
 }
 
 #[derive(Serialize)]
@@ -124,6 +129,8 @@ struct Ready<'a> {
 enum ReadyDecision {
     GithubOnly,
     CacheReady,
+    /// The hook must fail the job before its first step.
+    Refused,
 }
 
 #[derive(Serialize)]
@@ -168,15 +175,32 @@ impl WorkerReply for SocketReply {
         )
     }
     async fn ready(&mut self, proxy_url: Option<&str>) -> Result<()> {
+        let decision = if proxy_url.is_some() {
+            ReadyDecision::CacheReady
+        } else {
+            ReadyDecision::GithubOnly
+        };
+        self.send(decision, proxy_url, None).await
+    }
+
+    async fn refuse(&mut self, reason: RefusalReason) -> Result<()> {
+        self.send(ReadyDecision::Refused, None, Some(reason)).await
+    }
+}
+
+impl SocketReply {
+    async fn send(
+        &mut self,
+        decision: ReadyDecision,
+        proxy_url: Option<&str>,
+        reason: Option<RefusalReason>,
+    ) -> Result<()> {
         let mut bytes = serde_json::to_vec(&Ready {
             handoff_protocol_version: HANDOFF_PROTOCOL_VERSION,
             job_id: &self.job_id,
-            decision: if proxy_url.is_some() {
-                ReadyDecision::CacheReady
-            } else {
-                ReadyDecision::GithubOnly
-            },
+            decision,
             proxy_url,
+            reason,
         })
         .context("encode job readiness")?;
         bytes.push(b'\n');

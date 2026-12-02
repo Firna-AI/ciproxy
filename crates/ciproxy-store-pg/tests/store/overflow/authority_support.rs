@@ -1,6 +1,5 @@
 //! Liveness withdrawals exercise the existing startup and atomic-dispatch boundary.
 
-use chrono::{DateTime, Utc};
 use ciproxy_schema::labels::labels;
 use ciproxy_schema::scale_sets::scale_sets;
 use ciproxy_store_interface::overflow::admission::{
@@ -30,40 +29,44 @@ pub(super) fn assert_label_and_binding_liveness(
             next_month_usd: None,
         },
     };
-    for retired_label in [true, false] {
-        if retired_label {
-            diesel::update(labels::table.find(record.label_id))
-                .set(labels::deleted_at.eq(Some(at())))
-                .execute(&mut database.connection)
-                .unwrap();
-        } else {
-            diesel::update(scale_sets::table.find(record.scale_set_id))
-                .set(scale_sets::remote_removed_at.eq(Some(at())))
-                .execute(&mut database.connection)
-                .unwrap();
-        }
+    for case in [
+        "retired label",
+        "removed binding",
+        "draining public binding",
+    ] {
+        set_retired(database, record, case, true);
         assert_eq!(
             session.startup_account(record.delivery_id).unwrap(),
             None,
-            "retired label: {retired_label}"
+            "{case}"
         );
         assert_eq!(
             session.begin_dispatch(&pending, &dispatch).unwrap(),
             ReservationOutcome::NotPermitted,
-            "retired label: {retired_label}"
+            "{case}"
         );
         assert_eq!(session.snapshot().unwrap().starts, [pending.clone()]);
-        if retired_label {
-            diesel::update(labels::table.find(record.label_id))
-                .set(labels::deleted_at.eq(None::<DateTime<Utc>>))
-                .execute(&mut database.connection)
-                .unwrap();
-        } else {
-            diesel::update(scale_sets::table.find(record.scale_set_id))
-                .set(scale_sets::remote_removed_at.eq(None::<DateTime<Utc>>))
-                .execute(&mut database.connection)
-                .unwrap();
-        }
+        set_retired(database, record, case, false);
     }
     session.save_start(record).unwrap();
+}
+
+/// Retire or restore one authority of the delivery.
+///
+/// A public-pool binding drains while the public switch of its organization
+/// is off, which is the default.
+fn set_retired(database: &mut Database, record: &StartRecord, case: &str, retired: bool) {
+    let connection = &mut database.connection;
+    match case {
+        "retired label" => diesel::update(labels::table.find(record.label_id))
+            .set(labels::deleted_at.eq(retired.then(at)))
+            .execute(connection),
+        "removed binding" => diesel::update(scale_sets::table.find(record.scale_set_id))
+            .set(scale_sets::remote_removed_at.eq(retired.then(at)))
+            .execute(connection),
+        _ => diesel::update(scale_sets::table.find(record.scale_set_id))
+            .set(scale_sets::pool.eq(if retired { "public" } else { "private" }))
+            .execute(connection),
+    }
+    .unwrap();
 }

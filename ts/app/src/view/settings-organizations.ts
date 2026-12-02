@@ -119,21 +119,30 @@ function repositoriesWord(count: string): string {
 /**
  * The repository access of an organization, with the counts of its latest
  * complete repository snapshot: "All 14 private repositories" or "3 of 5
- * private repositories". Without a snapshot it names the policy only.
+ * private repositories". While the public switch is on, the counts include
+ * the public repositories: "All 16 repositories". Without a snapshot it
+ * names the policy only.
  */
 export function accessText(organization: OrganizationView): string {
   if (organization.state === "removed") return "No repository access";
   const all = organization.access.mode === "all_private";
+  const withPublic = organization.public_repositories.allowed;
+  const kind = withPublic ? "" : "private ";
   const counts = organization.repositories ?? null;
   if (counts === null) {
-    return all ? "All private repositories" : "Selected private repositories";
+    return all ? `All ${kind}repositories` : `Selected ${kind}repositories`;
   }
-  const total = counts.private;
-  if (total === "0") return "No private repositories";
+  const total = withPublic
+    ? String(BigInt(counts.private) + BigInt(counts.public))
+    : counts.private;
+  const allowed = withPublic
+    ? String(BigInt(counts.allowed_private) + BigInt(counts.allowed_public))
+    : counts.allowed_private;
+  if (BigInt(total) === 0n) return `No ${kind}repositories`;
   const word = repositoriesWord(total);
   return all
-    ? `All ${total} private ${word}`
-    : `${counts.allowed_private} of ${total} private ${word}`;
+    ? `All ${total} ${kind}${word}`
+    : `${allowed} of ${total} ${kind}${word}`;
 }
 
 function status(

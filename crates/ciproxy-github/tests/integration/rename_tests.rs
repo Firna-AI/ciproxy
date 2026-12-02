@@ -157,6 +157,7 @@ async fn verified_rename_persists_active_and_suspended_state_for_new_runtime_con
         target: GithubLifecycleTarget::Suspended,
         repositories: None,
         notify: false,
+        public_repositories: Default::default(),
     };
     let mut stale = snapshot.clone();
     stale.installation_id = 7;

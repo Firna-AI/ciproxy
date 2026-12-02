@@ -1,11 +1,12 @@
-// The form of the repository access of one organization: all private
-// repositories, which includes the new ones, or the selected ones, with a
-// check box for each private repository. Save stays off until the access
-// changes. A public repository never gets a ciproxy runner, so the form
-// names the count of them and offers no check box.
+// The form of the repository policy of one organization: all repositories,
+// which includes the new ones, or the selected ones, with a check box for
+// each repository, and then the public switch and the public placement.
+// While the switch is off, the list shows only the private repositories.
+// While it is on, it shows the public ones after them, each with a Public
+// tag. One Save sends both, and it stays off until the policy changes.
 
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { RadioCard, RadioCardGroup } from "@firna/ui/radio";
 
 import { colors, radii } from "@ciproxy/tokens";
@@ -14,7 +15,6 @@ import type { OrganizationView } from "../../api/schema.ts";
 import type { RepositoryView } from "../../api/settings-schema.ts";
 import { ActionButton } from "../../components/actions.tsx";
 import { Notice } from "../../components/notice.tsx";
-import { text } from "../../components/text.ts";
 import type { SettingsStore } from "../../state/settings-store.ts";
 import type { FailureCopy } from "../../view/claim.ts";
 import { organizationFailure } from "../../view/settings-organizations.ts";
@@ -22,9 +22,11 @@ import {
   accessDraft,
   accessTexts,
   changed,
-  selectionOf,
+  policyOf,
+  shownRepositories,
   toggled,
 } from "../../view/settings-repositories.ts";
+import { PublicChoice } from "./public-choice.tsx";
 import { RepositoryCheck } from "./repository-check.tsx";
 
 export function AccessForm({
@@ -48,7 +50,7 @@ export function AccessForm({
     setFailure(null);
     const result = await store.saveRepositories(
       organization.id,
-      selectionOf(draft, repositories),
+      policyOf(organization, draft, repositories),
     );
     setBusy(false);
     if (!result.ok)
@@ -63,7 +65,7 @@ export function AccessForm({
       ) : null}
       <RadioCardGroup label="Repository access">
         <RadioCard
-          title="All private repositories"
+          title={texts.allTitle}
           body={texts.allBody}
           checked={draft.mode === "all_private"}
           disabled={busy}
@@ -79,23 +81,27 @@ export function AccessForm({
       </RadioCardGroup>
       {draft.mode === "selected" ? (
         <View style={styles.list}>
-          {repositories
-            .filter((repo) => repo.private)
-            .map((repo, index) => (
-              <RepositoryCheck
-                key={repo.id}
-                first={index === 0}
-                name={repo.full_name}
-                checked={draft.picked.has(repo.id)}
-                disabled={busy}
-                onToggle={() => setDraft(toggled(draft, repo.id))}
-              />
-            ))}
+          {shownRepositories(draft, repositories).map((repo, index) => (
+            <RepositoryCheck
+              key={repo.id}
+              first={index === 0}
+              name={repo.full_name}
+              isPublic={!repo.private}
+              checked={draft.picked.has(repo.id)}
+              disabled={busy}
+              onToggle={() => setDraft(toggled(draft, repo.id))}
+            />
+          ))}
         </View>
       ) : null}
-      {texts.publicNote ? (
-        <Text style={text.caption}>{texts.publicNote}</Text>
-      ) : null}
+      <PublicChoice
+        allowed={draft.publicAllowed}
+        placement={draft.placement}
+        note={texts.publicNote}
+        disabled={busy}
+        onAllowed={(value) => setDraft({ ...draft, publicAllowed: value })}
+        onPlacement={(value) => setDraft({ ...draft, placement: value })}
+      />
       <View style={styles.row}>
         <ActionButton
           label="Save"

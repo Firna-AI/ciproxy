@@ -76,6 +76,7 @@ pub(super) fn report(
         until: report.range.until,
         machines: runtime(report.machines),
         boat: runtime(report.boat),
+        public_jobs_left_out: report.public_jobs_left_out.to_string(),
         days,
         known_machine_cents: cents(report.costs.known_machines_usd),
         boat_cents: cents(report.costs.boat_usd),

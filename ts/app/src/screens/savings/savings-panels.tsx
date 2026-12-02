@@ -1,5 +1,6 @@
-// The panels of the savings report: the savings figure with the cost bars
-// and the price-list note, and the cost table. The ciproxy bar takes the
+// The panels of the savings report: the savings figure with the cost bars,
+// the price-list note, the note about the jobs of public repositories that
+// the report leaves out, and the cost table. The ciproxy bar takes the
 // accent of the chart tokens, the alternatives their context grey, and each
 // bar names its cost in words beside it.
 
@@ -16,12 +17,14 @@ import { costRows, type CostRow } from "../../view/savings-costs.ts";
 import {
   costBars,
   priceListNote,
+  publicJobsNote,
   savingsHero,
 } from "../../view/savings-report.ts";
 
 export function ReportPanel({ page }: { page: SavingsPage }) {
   const mobile = useViewport() === "mobile";
   const hero = savingsHero(page);
+  const publicNote = publicJobsNote(page);
   return (
     <Panel>
       {hero ? (
@@ -66,6 +69,9 @@ export function ReportPanel({ page }: { page: SavingsPage }) {
         ))}
       </View>
       <Text style={[text.caption, styles.note]}>{priceListNote(page)}</Text>
+      {publicNote === null ? null : (
+        <Text style={[text.caption, styles.publicNote]}>{publicNote}</Text>
+      )}
     </Panel>
   );
 }
@@ -132,6 +138,7 @@ const styles = StyleSheet.create({
   },
   barValue: { color: colors.ink, fontWeight: "500" },
   note: { marginTop: 14 },
+  publicNote: { marginTop: 6 },
   cell: { color: colors.ink, fontVariant: ["tabular-nums"] },
   total: { fontWeight: "600" },
 });

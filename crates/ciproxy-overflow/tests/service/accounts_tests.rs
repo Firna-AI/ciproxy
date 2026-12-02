@@ -120,6 +120,7 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
         label_id: id(4).to_string(),
         scale_set_id: id(5).to_string(),
         github_id: 53,
+        pool: ciproxy_protocol::runners::RunnerPool::Private,
     };
     let mut snapshot = Snapshot {
         workspace_id: WorkspaceId(id(1).to_string()),
@@ -129,6 +130,7 @@ async fn catalog_refreshes_at_five_minutes_and_drives_cheapest_or_largest_choice
         now: std::time::Duration::from_secs(300),
         control_plane_available: true,
         organizations: vec![OrganizationId("github-org-42".to_owned())],
+        public_on_machines: Vec::new(),
         labels: vec![Label {
             targets: vec![target.clone()],
             name: label_name.clone(),

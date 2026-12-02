@@ -10,6 +10,7 @@ use ciproxy_github::rest::GitHubRest;
 use ciproxy_github::rest::http::RestClient;
 use ciproxy_github::scale_sets::ScaleSetFactory;
 use ciproxy_store_interface::organizations::{AppState, Organization, RepositoryAccess};
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use reqwest::redirect::Policy;
 use reqwest::{Client, Method, Url};
 use std::sync::atomic::AtomicI64;
@@ -28,6 +29,7 @@ fn organization() -> Organization {
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     }
 }
 
@@ -49,7 +51,14 @@ async fn owned_group_survives_rename_and_sdk_recovers_204_absence_with_typed_mis
     ));
     let rest = RestClient::new(http, api, tokens);
     let group = rest
-        .restrict_runner_group(19, "customer", "ciproxy-17", &[23], Some(47))
+        .restrict_runner_group(
+            19,
+            "customer",
+            "ciproxy-17",
+            RunnerPool::Private,
+            &[23],
+            Some(47),
+        )
         .await;
     assert!(matches!(group, Ok(47)));
     assert_eq!(
@@ -72,9 +81,16 @@ async fn owned_group_survives_rename_and_sdk_recovers_204_absence_with_typed_mis
         "ciproxy-17"
     );
     assert_eq!(
-        rest.restrict_runner_group(19, "customer", "ciproxy-17", &[23], None)
-            .await
-            .unwrap(),
+        rest.restrict_runner_group(
+            19,
+            "customer",
+            "ciproxy-17",
+            RunnerPool::Private,
+            &[23],
+            None
+        )
+        .await
+        .unwrap(),
         47
     );
     assert_eq!(

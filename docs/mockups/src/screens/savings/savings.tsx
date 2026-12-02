@@ -3,7 +3,8 @@
 // an Admin enters what a machine costs, so a Viewer or a Billing person reads
 // Ask an Admin in place of Add costs. The range control stays above the
 // report, also when a range has no jobs. The savings figure shows only when
-// every cost is known, and it says "more" when ciproxy costs more.
+// every cost is known, and it says "more" when ciproxy costs more. It leaves
+// out the jobs of public repositories, and says how many.
 
 import { PiggyBank } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
@@ -191,6 +192,13 @@ function SavingsBody({
           Blacksmith and GitHub-hosted costs use their list prices per minute
           for the same VM sizes, from the price lists of {priceListDays}.
         </p>
+        {figures.publicJobs ? (
+          <p className="caption cost-note">
+            The report leaves out the {formatCount(figures.publicJobs)} jobs of
+            public repositories, because GitHub runs them for free on its
+            standard runners.
+          </p>
+        ) : null}
       </Panel>
       <div className="grid-2">
         <Panel title="Your cost with ciproxy" flush>

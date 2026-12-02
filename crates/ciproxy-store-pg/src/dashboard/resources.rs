@@ -66,18 +66,24 @@ pub(super) fn sets(store: &PgStore, workspace: Uuid, organization: Uuid) -> Resu
         .collect())
 }
 
+/// The workspaces with a live remote scale set of a deleted label, or of a
+/// public pool whose organization has the public switch off.
 pub(super) fn retired_workspaces(store: &PgStore) -> Result<Vec<Uuid>> {
-    labels::table
-        .filter(labels::deleted_at.is_not_null())
-        .filter(
-            labels::id.eq_any(
-                scale_sets::table
-                    .filter(scale_sets::remote_removed_at.is_null())
-                    .select(scale_sets::label_id),
-            ),
-        )
-        .select(labels::workspace_id)
-        .distinct()
-        .load(&mut *store.connection()?)
-        .store()
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        workspace_id: Uuid,
+    }
+    Ok(diesel::sql_query(
+        "SELECT DISTINCT s.workspace_id FROM scale_sets s \
+         JOIN labels l ON l.id = s.label_id AND l.workspace_id = s.workspace_id \
+         JOIN organizations o ON o.id = s.organization_id AND o.workspace_id = s.workspace_id \
+         WHERE s.remote_removed_at IS NULL AND (l.deleted_at IS NOT NULL \
+         OR (s.pool = 'public' AND NOT o.public_repositories))",
+    )
+    .load::<Row>(&mut *store.connection()?)
+    .store()?
+    .into_iter()
+    .map(|row| row.workspace_id)
+    .collect())
 }

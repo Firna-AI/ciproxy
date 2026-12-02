@@ -3,10 +3,13 @@
 // needs: a cost that is not set or known in part, an alternative without a
 // complete price, a quiet day on which ciproxy costs more than Blacksmith, a
 // report that still refreshes, and empty ranges. The current-API report
-// names no tier and no machine count, because the API gives neither.
+// names no tier and no machine count, because the API gives neither. In a
+// what-if, mokly-ai allows its public repositories, and the report leaves
+// out their jobs.
 
 import { dateRange, formatDay } from "./format.ts";
 import { ax42 } from "./hardware.ts";
+import { publicJobsLeftOut } from "./public-repositories.ts";
 import { dailyStarts, savings, savingsPeriod } from "./savings.ts";
 import { ownMachines, tiers } from "./tiers.ts";
 
@@ -40,6 +43,8 @@ export type ReportFigures = {
   };
   /** The report still refreshes, so the page reads it again. */
   updating?: true;
+  /** The jobs of public repositories that the report leaves out. */
+  publicJobs?: number;
 };
 
 /** The complete cost with ciproxy, or null while a cost is missing. */
@@ -118,6 +123,7 @@ export const savingsFigures = {
     planPartial: true,
   },
   updating: { ...known, updating: true },
+  "public-jobs": { ...known, publicJobs: publicJobsLeftOut },
   empty: emptyFigures,
   "empty-range": {
     ...emptyFigures,

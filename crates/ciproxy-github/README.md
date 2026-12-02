@@ -8,8 +8,10 @@ This crate has no open licence.
 ## Responsibilities
 
 Keep App keys and installation tokens in the control plane.
-Maintain one private runner group for each organization.
-Maintain one scale set for each organization and workspace label.
+Maintain a private runner group for each organization, and a public runner
+group while its public switch is on.
+Maintain one scale set for each organization, workspace label, and pool.
+Refuse each job of the public pool that the fork rule does not trust.
 Hold a database session lock while each GitHub message session runs.
 Save job updates before acknowledging their messages.
 
@@ -139,8 +141,8 @@ pending choices and activation without a new constructor or startup dependency.
 ### Repository access and scale sets
 
 The [scale-set guide](scale-sets.md) gives repository refresh, the
-managed runner groups, scale-set creation and reconcile, label
-replacement, and the
+managed runner groups of both pools, scale-set creation and reconcile,
+label replacement, [the fork rule](scale-sets.md#the-fork-rule), and the
 [workspace ownership](scale-sets.md#workspace-ownership) of scale sets.
 
 ### Durable demand and registrations

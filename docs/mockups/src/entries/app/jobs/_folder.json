@@ -6,6 +6,7 @@
     "job",
     "unknown-request",
     "job-states",
+    "refused",
     "wait-facts",
     "queue-facts",
     "place-facts",

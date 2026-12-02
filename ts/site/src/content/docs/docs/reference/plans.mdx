@@ -51,8 +51,14 @@ Boat, whatever its result.
 - A job that no runner takes is not a start, for example a job that someone
   cancels while it waits.
 - The starts of a workspace count the jobs of all its organizations.
+- A trusted job of a public repository is a start, as a job of a private
+  repository is.
+- A job that ciproxy refuses because its code comes from a fork is not a
+  start. [Public repositories](/docs/guides/public-repositories/) gives the
+  fork rule.
 
-The page of each job that a runner takes says "Counts as 1 start".
+The page of each job that a runner takes says "Counts as 1 start". The page
+of a refused job says "Counts as no start".
 
 ## Periods
 

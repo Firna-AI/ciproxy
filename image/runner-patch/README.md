@@ -2,8 +2,10 @@
 
 This Apache-2.0 patch sends the cache calls of an own-machine job through
 the [cache sidecar](../../crates/ciproxy-cache-sidecar/README.md). The image
-installs a Worker built from the pinned runner source. Boat runs the
-original runner and does not use the source hook.
+installs a Worker built from the pinned runner source. A Boat sandbox of the
+private pool runs the original runner and does not use the source hook. A
+Boat sandbox of the public pool uses the source hook only for the job
+decision.
 
 ## Build the trusted assignment hook
 
@@ -14,14 +16,17 @@ checksum, applies `prepare-source.py`, and publishes the Worker.
 The source requires the .NET SDK version in its `global.json`.
 The assembly keeps the official identity and dependency references.
 The image retains separate stock and own-machine Worker assemblies.
-The trusted entry mode selects the own-machine assembly for vsock mode.
-Boat mode restores the byte-identical official stock assembly before launch.
+The trusted entry mode selects the own-machine assembly when the guest gives
+an assignment socket: in vsock mode, and in Boat mode for the public pool.
+It then runs the format probe. For the private pool, Boat mode gives no
+socket, and the entry restores the byte-identical official stock assembly
+before launch.
 Each fresh VM or sandbox has one listener, so this selection has no race.
 The image runs the original listener and other official assemblies.
 `prepare-source.py` also adds the format probe
-`Runner.Worker ciproxy-handoff-protocol-2`. The entry script runs it before
+`Runner.Worker ciproxy-handoff-protocol-3`. The entry script runs it before
 the listener starts, so the listener never starts with an older Worker.
-The agent accepts only guests of handoff format 2, so own machines need an
+The agent accepts only guests of handoff format 3, so own machines need an
 image built from this source.
 
 `CiproxyAssignment.cs` reads `SystemVssConnection` from the original GitHub
@@ -32,7 +37,7 @@ The four modes are `read`, `write`, `write-only`, and `none`.
 Missing rights grant neither local read nor local write.
 
 The hook connects to the supervisor's private Unix socket.
-Each message on it carries handoff format 2 and the job ID.
+Each message on it carries handoff format 3 and the job ID.
 The guest passes the original values over vsock to its own agent.
 The original runtime token never enters the hosted control plane.
 The machine cache checks the signed token against hosted assignment facts.
@@ -47,12 +52,38 @@ acknowledgement.
 The decision `github_only` keeps the original GitHub endpoints for the
 whole job. The decision `cache_ready` replaces the assignment's cache and
 results URLs with that same container-reachable proxy address.
+Format 3 adds the decision `refused`, with a `reason` such as `fork`.
+A `refused` reply without a reason is still a refusal. The hook returns
+the reason to `JobRunner.RunAsync` and starts nothing.
+
 GitHub's job cancellation still ends the wait. The Worker then returns
 `Canceled` before any step starts.
 The original runtime token remains unchanged.
 Proxy configuration goes through stdin and stays in memory.
 
-The source hook stays inactive in Boat mode.
+`prepare-source.py` adds a second patch point in `JobRunner.RunAsync`,
+just after the job execution context starts and before the directory
+checks, the job extension, and the steps. For a refused job, it writes the
+refusal into the job log as an error, completes the job as `Failed`
+through the normal completion path, and returns. GitHub then records the
+failed result and the log. No step and no job setup run. For the reason
+`fork`, the log text is:
+
+```text
+ciproxy refused this job because its code comes from a fork. A refused job fails before its first step. To run fork jobs on a GitHub-hosted runner, use this runs-on line: runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ciproxy' }}
+```
+
+The log also has the `runs-on` line alone, so that it is easy to copy.
+The text follows [Refused jobs](../../docs/protocol/job-routing.md#refused-jobs).
+The ephemeral runner then exits, so the job VM ends with the job.
+Each patch point needs exactly one match of its anchor in the pinned
+source. A changed anchor stops the build. A reused source tree drops the
+earlier hook forms before the current one goes in.
+
+The source hook stays inactive in Boat mode for the private pool. For the
+public pool it is active: the guest asks the control plane for the
+decision, and returns `github_only` or `refused` to the hook. Boat has no
+machine cache, so it never returns `cache_ready`.
 Boat uses the original GitHub cache endpoints.
 No workflow hook or workflow edit is needed for ordinary cache use.
 
@@ -71,9 +102,14 @@ python3 image/runner-patch/tests/host-decision.py \
   --dotnet dotnet
 ```
 
-The cases are `early_eof`, `connect_error`, and `github_cancellation`.
-`--case NAME` runs one case. The cancellation case also runs the actual
-`JobRunner` and checks its `Canceled` result with no started step.
+The cases are `early_eof`, `connect_error`, `github_cancellation`, and
+`refused`. `--case NAME` runs one case. The cancellation case also runs the
+actual `JobRunner` and checks its `Canceled` result with no started step.
+The `refused` case runs the actual `JobRunner` with local fake services
+from `RefusedJobProof.cs`, and answers its hook with `refused`. It checks
+the `Failed` result, the failed job-completed event, the refusal text and
+the `runs-on` line in the job log and the job record, and that no job setup
+or step ran.
 The check writes its project, build output, and sockets under `.context/`.
 It has no retry or repeat option.
 

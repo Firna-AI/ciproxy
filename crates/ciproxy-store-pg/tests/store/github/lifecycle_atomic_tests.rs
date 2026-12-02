@@ -32,6 +32,7 @@ fn lifecycle_state_and_outbox_failures_roll_back_the_complete_transition() {
         installation_id: organization.installation_id,
         login: "verified-rename".to_owned(),
         repositories: None,
+        public_repositories: None,
         target: GithubLifecycleTarget::Suspended,
         notify: false,
     };

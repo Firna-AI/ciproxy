@@ -53,6 +53,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
         label_id: label.id,
         github_id: 92,
         runner_group_id: 93,
+        pool: Default::default(),
     };
     store.create_scale_set(other, &set).unwrap();
     harness
@@ -82,6 +83,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
                         label_id: label.id.to_string(),
                         scale_set_id: set.id.to_string(),
                         github_id: set.github_id,
+                        pool: ciproxy_protocol::runners::RunnerPool::Private,
                     },
                     organization_id: OrganizationId("90".to_owned()),
                     label: LabelName(label.name),
@@ -99,6 +101,7 @@ async fn callback_tokens_cannot_end_a_runner_in_another_workspace() {
                     reason: StartReason::NoEligibleMachine,
                 },
                 registration: Secret::new("other-fake-jit"),
+                pool: Default::default(),
             },
         )
         .await

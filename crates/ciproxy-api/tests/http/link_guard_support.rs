@@ -29,6 +29,7 @@ pub(super) async fn refuses_runners(fixture: &Fixture, organization: Uuid) {
         label_id: label.id,
         github_id: 60001,
         runner_group_id: 47,
+        pool: Default::default(),
     };
     fixture
         .database

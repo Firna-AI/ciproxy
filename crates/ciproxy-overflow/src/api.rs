@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use ciproxy_agent::root_sizing::RootSizing;
+use ciproxy_protocol::runners::RunnerPool;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_scaler::actions::StartRunner;
 use ciproxy_store_interface::boat::BoatAccount;
@@ -26,6 +27,9 @@ pub struct OverflowConfig {
     pub root_sizing: RootSizing,
     /// HTTPS control-plane route that accepts the guest's sandbox-only token.
     pub exit_report_url: Secret,
+    /// HTTPS control-plane route where a public-pool sandbox asks for the
+    /// decision on its job, with the same sandbox-only token.
+    pub job_start_url: Secret,
 }
 
 /// One authorized Boat start chosen by the scaler.
@@ -45,6 +49,22 @@ pub struct StartRequest {
     pub action: StartRunner,
     /// One-use GitHub registration. The store receives only its ciphertext.
     pub registration: Secret,
+    /// Runner group of the scale set. Only a public-pool sandbox gets the
+    /// job-start URL, so only its runner waits for a job decision.
+    pub pool: RunnerPool,
+}
+
+/// The live runner that a sandbox token identifies.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TokenRunner {
+    /// Workspace that owns the sandbox.
+    pub workspace_id: Uuid,
+    /// Stable runner identity allocated before GitHub registration.
+    pub runner_id: Uuid,
+    /// Store organization identity that owns the scale set.
+    pub organization_id: Uuid,
+    /// Store scale-set identity.
+    pub scale_set_id: Uuid,
 }
 
 /// A reason why accepted queue demand still waits for a runner.
@@ -129,6 +149,9 @@ pub trait Overflow: Send + Sync {
     async fn resume(&self, workspace_id: Uuid, delivery_id: Uuid) -> Result<StartOutcome>;
     /// Accept one report per token and immediately attempt sandbox deletion.
     async fn report_end(&self, token: Secret, runner_id: Uuid) -> Result<()>;
+    /// Read the live runner of a sandbox token without consuming the token.
+    /// Return InvalidToken for an unknown token, another runner, or an ended start.
+    async fn token_runner(&self, token: Secret, runner_id: Uuid) -> Result<TokenRunner>;
     /// Recover pending deletes and remove marked sandboxes whose runners are unneeded.
     async fn cleanup(&self, workspace_id: Uuid) -> Result<()>;
 }

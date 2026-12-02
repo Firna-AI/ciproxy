@@ -132,6 +132,24 @@ Workspace execution leases have their own negative advisory-key range.
 The `202611180222_own_worker_job_binding` migration adds a nullable opaque
 Worker job ID to each command record. Existing records keep that ID unknown.
 
+The `202611230900_public_repositories` migration adds the public choice
+of each organization: `public_repositories`, false by default, and
+`public_placement`, `boat` by default or `machines`. Existing
+organizations keep public repositories off. It also adds the `pool` of
+each scale set, `private` by default or `public`. The unique key
+`(organization_id, label_id)` becomes `(organization_id, label_id, pool)`,
+so one label can have a scale set in each runner group. Its rollback
+refuses to run while a public-pool scale set exists.
+Repository visibility needs no new column. `github_repositories.private`
+already holds it from each repository refresh.
+
+The `202611231200_public_savings` migration adds `public_starts`, zero by
+default, to each daily size total. It counts the trusted jobs of the public
+pool that runners took on that UTC date. The savings report leaves these
+jobs out of its starts, minutes, and alternative costs, and gives only
+their count. Existing rows keep zero, because no public pool existed
+before. Its rollback drops the column and so loses only that count.
+
 The exact-resource migration keeps actual VM allocations in integer bytes.
 Its rollback works only when every value fits exactly in signed integer GB.
 It refuses an unsupported rollback before it changes tables or values.

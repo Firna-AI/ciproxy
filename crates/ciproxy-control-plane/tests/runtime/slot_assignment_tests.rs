@@ -128,6 +128,7 @@ async fn two_slot_job_reserves_free_indices_zero_and_two_between_busy_jobs() {
         label_id: label.id,
         github_id: 56,
         runner_group_id: 45,
+        pool: Default::default(),
     };
     fixture
         .store

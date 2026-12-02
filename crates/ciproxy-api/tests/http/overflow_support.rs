@@ -41,6 +41,7 @@ fn attach(fixture: &mut Fixture, ports: Arc<Ports>, factory: Arc<dyn BackendFact
                 image_root_bytes: fixture.state.config.image_disk_bytes,
             },
             exit_report_url: Secret::new("https://app.ciproxy.example/hooks/boat/runner-exit"),
+            job_start_url: Secret::new("https://app.ciproxy.example/hooks/boat/job-start"),
         },
         OverflowDependencies {
             store: fixture.database.store.clone(),
@@ -82,6 +83,7 @@ pub(super) async fn start(fixture: &Fixture) {
                         label_id: label.id.to_string(),
                         scale_set_id: set.id.to_string(),
                         github_id: set.github_id,
+                        pool: ciproxy_protocol::runners::RunnerPool::Private,
                     },
                     organization_id: OrganizationId(fixture.organization.id.to_string()),
                     label: LabelName(label.name),
@@ -99,6 +101,7 @@ pub(super) async fn start(fixture: &Fixture) {
                     reason: StartReason::NoEligibleMachine,
                 },
                 registration: Secret::new("fake-registration"),
+                pool: Default::default(),
             },
         )
         .await

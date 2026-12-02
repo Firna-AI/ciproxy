@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ciproxy_protocol::cache::DockerBudget;
 use ciproxy_protocol::guest::JobPreparation;
 use ciproxy_protocol::identifiers::{MachineId, WorkspaceId};
-use ciproxy_protocol::jobs::JobFacts;
-use ciproxy_protocol::runners::RunnerReport;
+use ciproxy_protocol::jobs::{JobFacts, RefusalReason};
+use ciproxy_protocol::runners::{RunnerPool, RunnerReport};
 use ciproxy_protocol::secret::Secret;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -58,6 +58,21 @@ pub struct VmRecord {
     pub(crate) local_id: String,
     pub(crate) network_index: u16,
     pub(crate) report: RunnerReport,
+    /// Runner group from the start command. A public-pool job waits for the
+    /// decision of the control plane and is never released to GitHub alone.
+    #[serde(default)]
+    pub(crate) pool: RunnerPool,
+    /// A final refusal, replayed to each reconnected guest.
+    #[serde(default)]
+    pub(crate) refusal: Option<RefusalReason>,
+}
+
+impl VmRecord {
+    /// A public-pool job without trusted facts or with a refusal never gets
+    /// a GitHub-only decision, because that decision runs its steps.
+    pub(crate) fn holds_github_release(&self) -> bool {
+        self.refusal.is_some() || (self.pool == RunnerPool::Public && self.job_facts.is_none())
+    }
 }
 
 fn saved_job_facts<'de, D>(deserializer: D) -> Result<Option<JobFacts>, D::Error>

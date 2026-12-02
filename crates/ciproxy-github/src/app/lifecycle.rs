@@ -1,7 +1,9 @@
 //! Atomic lifecycle state writes and replay even when current state already matches.
 
 use ciproxy_store_interface::github_lifecycle::{GithubLifecycleTarget, GithubLifecycleUpdate};
-use ciproxy_store_interface::organizations::{AppState, Organization, RepositoryAccess};
+use ciproxy_store_interface::organizations::{
+    AppState, Organization, PublicRepositories, RepositoryAccess,
+};
 
 use crate::error::{Error, Result};
 use crate::installation_state::InstalledApp;
@@ -58,15 +60,20 @@ impl AppService {
         Ok(InstallationOutcome::Organization(organization))
     }
 
+    /// Prepare the GitHub resources, then save the lifecycle state.
+    ///
+    /// An Admin edit carries the access and the public choice. The prepare
+    /// step uses the new values, and the store saves them only after the
+    /// prepare step succeeds. So a refusal of GitHub keeps the saved values.
     pub(super) async fn synchronize(
         &self,
         organization: Organization,
         current: InstalledApp,
-        access: Option<RepositoryAccess>,
+        edit: Option<(RepositoryAccess, PublicRepositories)>,
         notify: bool,
         lease: &dyn Lease,
     ) -> Result<Organization> {
-        let editing = access.is_some();
+        let editing = edit.is_some();
         let mut desired = organization.clone();
         desired.login = current.account.login;
         desired.app_state = if current.suspended {
@@ -74,9 +81,11 @@ impl AppService {
         } else {
             AppState::Active
         };
-        if let Some(access) = &access {
+        if let Some((access, public)) = &edit {
             desired.repositories = access.clone();
+            desired.public_repositories = *public;
         }
+        let edit = edit.filter(|_| !current.suspended);
         let local = self.store.activation(&organization).await?;
         let target = if current.suspended {
             GithubLifecycleTarget::Suspended
@@ -84,12 +93,8 @@ impl AppService {
             GithubLifecycleTarget::Inactive
         } else {
             GithubLifecycleTarget::Active(
-                self.prepare(
-                    &desired,
-                    self.store.labels(desired.workspace_id).await?,
-                    lease,
-                )
-                .await?,
+                self.prepare_edit(&organization, &desired, editing, lease)
+                    .await?,
             )
         };
         lease.check().await?;
@@ -101,7 +106,8 @@ impl AppService {
                     github_id: current.account.id,
                     installation_id: current.id,
                     login: desired.login,
-                    repositories: if current.suspended { None } else { access },
+                    repositories: edit.as_ref().map(|(access, _)| access.clone()),
+                    public_repositories: edit.map(|(_, public)| public),
                     target,
                     notify,
                 },

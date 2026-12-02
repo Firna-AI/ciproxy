@@ -79,6 +79,14 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   with the free disk of its label, as `vm-disk.ts` gives it. In
   `job-details.ts`, ciproxy has no saved request for two jobs of the history, so
   their pages show an unknown request and the VM that ran each job.
+- The public repositories of mokly-ai are a what-if in
+  `public-repositories.ts`. An Admin turns on "Also allow public
+  repositories" for mokly-ai, whose two public repositories then follow its
+  choice of all or selected repositories. A pull request from the fork
+  octo-dev/mokly-examples asks for the label ciproxy. With "Boat only", Boat
+  takes the job, and ciproxy ends it before its first step: the job page and
+  History show it as "Refused: fork", and it counts as no start. The Savings
+  report of the same what-if leaves out the jobs of public repositories.
 - A machine that gets its first job image takes no job until the image is
   ready. Every page that shows such a machine says so: the machine list and
   the machine page show it as Preparing, and Setup and Add a machine show it

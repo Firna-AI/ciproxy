@@ -38,6 +38,7 @@ pub(super) fn apply_usage(
                 metering_daily_sizes::machine_minutes.eq(delta.machine_minutes),
                 metering_daily_sizes::boat_starts.eq(delta.boat_starts),
                 metering_daily_sizes::boat_minutes.eq(delta.boat_minutes),
+                metering_daily_sizes::public_starts.eq(delta.public_starts),
             ))
             .on_conflict((
                 metering_daily_sizes::workspace_id,
@@ -56,6 +57,8 @@ pub(super) fn apply_usage(
                     .eq(metering_daily_sizes::boat_starts + delta.boat_starts),
                 metering_daily_sizes::boat_minutes
                     .eq(metering_daily_sizes::boat_minutes + delta.boat_minutes),
+                metering_daily_sizes::public_starts
+                    .eq(metering_daily_sizes::public_starts + delta.public_starts),
             ))
             .execute(connection)?;
     }
@@ -92,6 +95,7 @@ struct DailyRow {
     machine_minutes: Decimal,
     boat_starts: i64,
     boat_minutes: Decimal,
+    public_starts: i64,
 }
 
 pub(super) fn load(
@@ -133,6 +137,7 @@ pub(super) fn load(
                 starts: row.boat_starts as u64,
                 minutes: row.boat_minutes,
             },
+            public_starts: row.public_starts.max(0) as u64,
         });
     }
     let costs = metering_daily_boat_costs::table

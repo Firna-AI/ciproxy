@@ -86,6 +86,7 @@ pub(super) fn request() -> StartRequest {
                 label_id: id(4).to_string(),
                 scale_set_id: id(5).to_string(),
                 github_id: 53,
+                pool: ciproxy_protocol::runners::RunnerPool::Private,
             },
             organization_id: OrganizationId("github-org-42".to_owned()),
             label: LabelName("ciproxy".to_owned()),
@@ -103,6 +104,7 @@ pub(super) fn request() -> StartRequest {
             reason: StartReason::NoEligibleMachine,
         },
         registration: Secret::new("one-use-jit-registration"),
+        pool: Default::default(),
     }
 }
 

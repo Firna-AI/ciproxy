@@ -8,7 +8,7 @@ use ciproxy_store_interface::overflow::store::AccountRecord;
 use ciproxy_store_interface::secrets::EncryptedBoatKey;
 use uuid::Uuid;
 
-use crate::api::{Overflow, StartOutcome, StartRequest};
+use crate::api::{Overflow, StartOutcome, StartRequest, TokenRunner};
 use crate::catalog;
 use crate::crypto::{KeyContext, SecretPurpose};
 use crate::error::{Error, Result, ResultExt};
@@ -126,6 +126,10 @@ impl Overflow for OverflowService {
 
     async fn report_end(&self, token: Secret, runner_id: Uuid) -> Result<()> {
         self.end_report(token, runner_id).await
+    }
+
+    async fn token_runner(&self, token: Secret, runner_id: Uuid) -> Result<TokenRunner> {
+        self.live_token_runner(token, runner_id).await
     }
 
     async fn cleanup(&self, workspace_id: Uuid) -> Result<()> {

@@ -134,5 +134,8 @@ pub trait DashboardStore: Send + Sync {
         at: DateTime<Utc>,
     ) -> Result<()>;
     /// Discover workspaces with retired labels whose remote cleanup is idempotent.
+    ///
+    /// This also includes a workspace with a live scale set of the public
+    /// pool while the public switch of its organization is off.
     fn retired_label_workspaces(&self) -> Result<Vec<Uuid>>;
 }

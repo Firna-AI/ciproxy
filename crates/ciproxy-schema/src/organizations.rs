@@ -14,5 +14,7 @@ diesel::table! {
         delete_after -> Nullable<Timestamptz>,
         joined_at -> Nullable<Timestamptz>,
         repositories_observed_at -> Nullable<Timestamptz>,
+        public_repositories -> Bool,
+        public_placement -> Text,
     }
 }

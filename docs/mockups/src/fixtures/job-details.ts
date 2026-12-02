@@ -11,6 +11,7 @@
 // The VM that ran each of them stays known.
 
 import { factDetails } from "./job-details-facts.ts";
+import { refusedDetail } from "./public-repositories.ts";
 import {
   onBoat,
   own,
@@ -68,6 +69,8 @@ export type JobDetail = {
   result?: JobState;
   /** No ciproxy runner took the job, so it is not a start. */
   noRunner?: true;
+  /** The fork rule ended the job before its first step: no start. */
+  refused?: true;
   /** A page of the current API, which gives no fit for a Boat size. */
   currentContract?: true;
   timeline: readonly JobEvent[];
@@ -91,6 +94,7 @@ export const jobDetailStates = [
   "unknown-facts",
   "current-own",
   "current-boat",
+  "refused",
 ] as const;
 export type JobDetailState = (typeof jobDetailStates)[number];
 
@@ -246,4 +250,5 @@ export const jobDetails: Readonly<Record<JobDetailState, JobDetail>> = {
     cache: { source: "github", fallback: false },
   },
   ...factDetails,
+  refused: refusedDetail,
 };

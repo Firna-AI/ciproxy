@@ -61,6 +61,11 @@ pub struct OrganizationRepositories {
     pub private: String,
     /// Visible private repositories permitted by the saved access policy.
     pub allowed_private: String,
+    /// Visible public repositories.
+    pub public: String,
+    /// Visible public repositories permitted by the saved access policy and
+    /// the public switch. Zero while the switch is off.
+    pub allowed_public: String,
     /// Database observation of the complete snapshot.
     pub observed_at: DateTime<Utc>,
 }

@@ -15,7 +15,16 @@ Return the error contract of ciproxy-store-interface.
 
 Scopes resource reads and writes to a workspace.
 Keeps GitHub installations and repository access per organization.
+Keeps the public switch and the public placement beside the access.
+Registration and reinstall do not change the saved values.
 Keeps each scale set, runner, and job attached to its organization.
+Keeps one scale set for each organization, label, and pool. An unknown
+saved pool or placement fails the row read.
+A scale-set binding drains when its label is deleted, or when it is in the
+public pool and the public switch of its organization is off. The retired
+label discovery of maintenance also finds such a public binding. A save of
+a scale set clears its remote removal, because the public switch can turn
+on again after a removal.
 Shared machines can serve every organization of their own workspace.
 Stores only caller-supplied token hashes and Boat key ciphertext.
 Keeps retired Boat key versions while their sandbox runners are live.
@@ -39,6 +48,11 @@ Dashboard jobs read current label requests only while queued.
 Executed jobs read the retained own-machine or Boat request by runner identity.
 Missing retained requests stay unknown, including their vCPUs and decimal-GB
 memory and free job disk. Actual allocation stays separate.
+Dashboard jobs and metering facts derive the refusal of the fork rule in
+SQL, from the pool of the scale set and the saved run facts.
+[src/fork_rule_sql.rs](src/fork_rule_sql.rs) holds the one expression. It
+is true for a public-pool job whose facts are absent, or whose head
+repository ID is absent or differs from the repository ID.
 Job rows map machine-handled entry and byte measurements as one optional bundle.
 The content source stays independent of measurement presence.
 Measured GitHub-only and zero-entry restores both round-trip.
@@ -57,6 +71,9 @@ repeatable-read read-only snapshot.
 The savings read includes removed registrations without loading retained
 jobs, start counts, or accounting cursors.
 Daily aggregates keep VM sizes and Boat costs without job identifiers.
+Each daily size total also keeps `public_starts`, the trusted public-pool
+jobs that the savings report leaves out. The Boat cost read for savings
+leaves out the runners of public-pool scale sets.
 Timestamp aggregates keep exact starts without organization identifiers.
 Cursor writes apply caller-supplied signed corrections atomically.
 They return false for a stale cursor or a deleted source record.

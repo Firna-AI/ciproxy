@@ -40,35 +40,61 @@ struct UsageRow {
     disk_bytes: i64,
     #[diesel(sql_type = Nullable<diesel::sql_types::Uuid>)]
     machine_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    public: bool,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    refused: bool,
 }
+
+/// Runner-taken jobs of both sources, with the pool of their scale set and
+/// the refusal of the fork rule. An Actions job reads the run facts of its
+/// aliased scale-set attempt. With no alias, a public-pool job has no facts,
+/// so the rule refuses it, as the job views do.
+const USAGE: &str = concat!(
+    "SELECT 'actions'::text AS source, j.id, j.organization_id, j.started_at, j.completed_at,
+            r.vcpus, r.memory_bytes, r.disk_bytes, r.machine_id, NULL::jsonb AS body,
+            (j.state = 'completed') AS terminal, COALESCE(s.pool = 'public', false) AS public,
+            COALESCE(",
+    crate::fork_rule_sql::refused_sql!("s.pool", "a.body->'facts'"),
+    ", false) AS refused
+     FROM jobs j JOIN runners r ON r.id = j.runner_id
+       AND r.workspace_id = j.workspace_id AND r.organization_id = j.organization_id
+     LEFT JOIN scale_sets s ON s.id = r.scale_set_id AND s.workspace_id = r.workspace_id
+     LEFT JOIN LATERAL (SELECT g.body FROM github_job_attempts g
+       WHERE g.workspace_id = j.workspace_id AND g.organization_id = j.organization_id
+         AND (g.body->>'scale_set_id')::uuid = r.scale_set_id
+         AND (g.body->>'runner_github_id')::bigint = r.github_id
+         AND (g.body->>'actions_job_id')::bigint = j.github_id
+       ORDER BY g.phase DESC, g.id LIMIT 1) a ON TRUE
+     WHERE j.workspace_id = $1 AND j.started_at IS NOT NULL
+     UNION ALL
+     SELECT 'scale_set'::text AS source, g.id, g.organization_id,
+            NULL::timestamptz AS started_at, NULL::timestamptz AS completed_at,
+            r.vcpus, r.memory_bytes, r.disk_bytes, r.machine_id, g.body AS body,
+            (g.phase = 2) AS terminal, COALESCE(s.pool = 'public', false) AS public,
+            COALESCE(",
+    crate::fork_rule_sql::refused_sql!("s.pool", "g.body->'facts'"),
+    ", false) AS refused
+     FROM github_job_attempts g JOIN runners r ON r.workspace_id = g.workspace_id
+       AND r.organization_id = g.organization_id AND r.scale_set_id = (g.body->>'scale_set_id')::uuid
+       AND r.github_id = (g.body->>'runner_github_id')::bigint
+     LEFT JOIN scale_sets s ON s.id = r.scale_set_id AND s.workspace_id = r.workspace_id
+     WHERE g.workspace_id = $1 AND g.phase >= 1
+       AND g.body->>'started_at' IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.workspace_id = g.workspace_id
+         AND j.organization_id = g.organization_id
+         AND j.github_id = (g.body->>'actions_job_id')::bigint AND j.started_at IS NOT NULL
+         AND j.runner_id = r.id)
+     ORDER BY id"
+);
 
 pub(super) fn load(
     connection: &mut PgConnection,
     workspace_id: Uuid,
 ) -> QueryResult<WorkspaceUsage> {
-    let rows = diesel::sql_query(
-        "SELECT 'actions'::text AS source, j.id, j.organization_id, j.started_at, j.completed_at,
-                r.vcpus, r.memory_bytes, r.disk_bytes, r.machine_id, NULL::jsonb AS body, (j.state = 'completed') AS terminal
-         FROM jobs j JOIN runners r ON r.id = j.runner_id
-           AND r.workspace_id = j.workspace_id AND r.organization_id = j.organization_id
-         WHERE j.workspace_id = $1 AND j.started_at IS NOT NULL
-         UNION ALL
-         SELECT 'scale_set'::text AS source, g.id, g.organization_id,
-                NULL::timestamptz AS started_at, NULL::timestamptz AS completed_at,
-                r.vcpus, r.memory_bytes, r.disk_bytes, r.machine_id, g.body AS body, (g.phase = 2) AS terminal
-         FROM github_job_attempts g JOIN runners r ON r.workspace_id = g.workspace_id
-           AND r.organization_id = g.organization_id AND r.scale_set_id = (g.body->>'scale_set_id')::uuid
-           AND r.github_id = (g.body->>'runner_github_id')::bigint
-         WHERE g.workspace_id = $1 AND g.phase >= 1
-           AND g.body->>'started_at' IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.workspace_id = g.workspace_id
-             AND j.organization_id = g.organization_id
-             AND j.github_id = (g.body->>'actions_job_id')::bigint AND j.started_at IS NOT NULL
-             AND j.runner_id = r.id)
-         ORDER BY id",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(workspace_id)
-    .load::<UsageRow>(connection)?;
+    let rows = diesel::sql_query(USAGE)
+        .bind::<diesel::sql_types::Uuid, _>(workspace_id)
+        .load::<UsageRow>(connection)?;
     let jobs = rows
         .into_iter()
         .map(|row| {
@@ -113,6 +139,8 @@ pub(super) fn load(
                 } else {
                     JobPlace::Boat
                 },
+                public: row.public,
+                refused: row.refused,
             })
         })
         .collect::<QueryResult<Vec<_>>>()?;

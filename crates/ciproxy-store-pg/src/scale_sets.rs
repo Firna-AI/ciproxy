@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::connection::PgStore;
 use crate::connector::ConnectionUse;
 use crate::error::QueryResultExt;
+use crate::runner_pool::{PoolColumn, pool_text};
 use crate::scale_set_tracking;
 
 #[derive(Queryable, Selectable)]
@@ -24,6 +25,7 @@ pub(crate) struct ScaleSetRow {
     label_id: Uuid,
     github_id: i64,
     runner_group_id: i64,
+    pool: PoolColumn,
 }
 
 impl From<ScaleSetRow> for ScaleSet {
@@ -34,6 +36,7 @@ impl From<ScaleSetRow> for ScaleSet {
             label_id: row.label_id,
             github_id: row.github_id,
             runner_group_id: row.runner_group_id,
+            pool: row.pool.0,
         }
     }
 }
@@ -67,6 +70,7 @@ impl ScaleSetStore for PgStore {
                 scale_sets::label_id.eq(scale_set.label_id),
                 scale_sets::github_id.eq(scale_set.github_id),
                 scale_sets::runner_group_id.eq(scale_set.runner_group_id),
+                scale_sets::pool.eq(pool_text(scale_set.pool)),
             ))
             .execute(&mut *self.connection()?)
             .store()?;

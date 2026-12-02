@@ -42,6 +42,7 @@ export function fixtureJob(overrides: Partial<JobView> = {}): JobView {
     status: "completed",
     result: "success",
     counts_as_start: true,
+    refusal: null,
     queued_at: "2026-11-06T11:50:00Z",
     started_at: "2026-11-06T11:50:00Z",
     completed_at: "2026-11-06T11:56:12Z",

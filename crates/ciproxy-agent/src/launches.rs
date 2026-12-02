@@ -94,6 +94,7 @@ impl Controller {
             let slot_indices = report.slot_indices.clone();
             let mut vm = self.vms.allocate(report, &used).await?;
             vm.report.slot_indices = slot_indices;
+            vm.pool = runner.pool;
             {
                 let mut state = self.state.lock().await;
                 if state.mode != Mode::Active {

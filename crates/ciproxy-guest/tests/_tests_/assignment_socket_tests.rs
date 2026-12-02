@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ciproxy_protocol::identifiers::JobId;
+use ciproxy_protocol::jobs::RefusalReason;
 use ciproxy_protocol::runtime::CachePermissions;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -15,7 +16,7 @@ use crate::guest_setup::PreloadedDocker;
 const JOB_ID: &str = "00000000-0000-0000-0000-000000000123";
 const PROXY_URL: &str = "http://172.17.0.1:8230";
 const HANDOFF: &[u8] = concat!(
-    "{\"handoff_protocol_version\":2,",
+    "{\"handoff_protocol_version\":3,",
     "\"job_id\":\"00000000-0000-0000-0000-000000000123\",",
     "\"runtime\":{\"docker_data_bytes\":0,\"proxy_url\":\"\",",
     "\"github_token\":\"original-runtime-token\",",
@@ -25,7 +26,7 @@ const HANDOFF: &[u8] = concat!(
 )
 .as_bytes();
 const ACKNOWLEDGED: &[u8] = concat!(
-    "{\"handoff_protocol_version\":2,",
+    "{\"handoff_protocol_version\":3,",
     "\"job_id\":\"00000000-0000-0000-0000-000000000123\",",
     "\"acknowledged\":true}\n"
 )
@@ -58,9 +59,20 @@ impl Drop for SocketFixture {
     }
 }
 
+#[derive(Clone, Copy)]
+enum HostDecision {
+    CacheReady,
+    GitHubOnly,
+    Refused,
+}
+
 #[tokio::test]
 async fn source_hook_socket_preserves_credentials_and_returns_host_decisions() {
-    for proxy_url in [Some(PROXY_URL), None] {
+    for decision in [
+        HostDecision::CacheReady,
+        HostDecision::GitHubOnly,
+        HostDecision::Refused,
+    ] {
         let fixture = SocketFixture::new();
         let mut source = SocketAssignments {
             listener: UnixListener::bind(fixture.path()).unwrap(),
@@ -77,29 +89,35 @@ async fn source_hook_socket_preserves_credentials_and_returns_host_decisions() {
             stream.read_line(&mut line).await.unwrap();
             assert_eq!(
                 serde_json::from_str::<Value>(&line).unwrap(),
-                json!({"handoff_protocol_version": 2, "job_id": JOB_ID, "preparing": true})
+                json!({"handoff_protocol_version": 3, "job_id": JOB_ID, "preparing": true})
             );
             stream.get_mut().write_all(ACKNOWLEDGED).await.unwrap();
             line.clear();
             stream.read_line(&mut line).await.unwrap();
-            let expected = match proxy_url {
-                Some(_) => json!({
-                    "handoff_protocol_version": 2,
+            let expected = match decision {
+                HostDecision::CacheReady => json!({
+                    "handoff_protocol_version": 3,
                     "job_id": JOB_ID,
                     "decision": "cache_ready",
                     "proxy_url": "http://172.17.0.1:8230"
                 }),
-                None => json!({
-                    "handoff_protocol_version": 2,
+                HostDecision::GitHubOnly => json!({
+                    "handoff_protocol_version": 3,
                     "job_id": JOB_ID,
                     "decision": "github_only"
+                }),
+                HostDecision::Refused => json!({
+                    "handoff_protocol_version": 3,
+                    "job_id": JOB_ID,
+                    "decision": "refused",
+                    "reason": "fork"
                 }),
             };
             assert_eq!(serde_json::from_str::<Value>(&line).unwrap(), expected);
         };
         let guest = async {
             let mut assignment = source.receive().await.unwrap();
-            assert_eq!(assignment.handoff.handoff_protocol_version, 2);
+            assert_eq!(assignment.handoff.handoff_protocol_version, 3);
             assert_eq!(assignment.handoff.job_id, JobId(JOB_ID.to_owned()));
             let runtime = &assignment.handoff.runtime;
             assert_eq!(
@@ -121,7 +139,12 @@ async fn source_hook_socket_preserves_credentials_and_returns_host_decisions() {
             assert_eq!(runtime.proxy_url, "http://172.17.0.1:8230");
             assert_eq!(runtime.docker_data_bytes, 123_456);
             assert!(assignment.reply.begin().await.unwrap());
-            assignment.reply.ready(proxy_url).await.unwrap();
+            match decision {
+                HostDecision::CacheReady => assignment.reply.ready(Some(PROXY_URL)).await,
+                HostDecision::GitHubOnly => assignment.reply.ready(None).await,
+                HostDecision::Refused => assignment.reply.refuse(RefusalReason::Fork).await,
+            }
+            .unwrap();
         };
         tokio::join!(worker, guest);
     }

@@ -40,6 +40,7 @@ diesel::table! {
         machine_minutes -> Numeric,
         boat_starts -> Int8,
         boat_minutes -> Numeric,
+        public_starts -> Int8,
     }
 }
 diesel::table! {

@@ -81,7 +81,7 @@ The user selected immediate stop for that unobserved-job window.
 An App removal applies the same exception to that organization only.
 
 The guest and agent use vsock port 5252.
-The agent configures a runner only for a guest Hello of handoff format 2.
+The agent configures a runner only for a guest Hello of handoff format 3.
 The guest repeats Hello and its current assignment after reconnect.
 A late readiness event cannot replace an assigned job.
 Registrations and runtime credentials stay in memory.

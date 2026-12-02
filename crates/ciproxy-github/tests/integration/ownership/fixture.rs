@@ -94,6 +94,7 @@ pub(super) fn target_workspace(store: &dyn Store) -> Uuid {
             repositories: RepositoryAccess::AllPrivate,
             removed_at: None,
             delete_after: None,
+            public_repositories: Default::default(),
         })
         .unwrap();
     store

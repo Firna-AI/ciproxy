@@ -108,6 +108,14 @@ machine and where each job runs.
 - When an own machine that fits the size connects, the jobs of the label
   start on own machines first again.
 - This holds unless the customer turned "Your machines" off for the label.
+- The [public placement](security.md#public-repositories) of an
+  organization can limit a label further for its public repositories.
+- With "Boat only", the jobs of public repositories run on Boat only, also
+  when the label allows own machines.
+- So with "Boat only", a label that allows own machines only runs no job of
+  a public repository.
+- The dialog says so when an organization of the workspace uses "Boat
+  only".
 
 ## A size that nothing can run
 

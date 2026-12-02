@@ -1,8 +1,8 @@
 // The job lists: a table on a wide window and a dense list on a phone. A live
-// row leads with its status dot. A running job shows where it runs, and a
-// waiting job shows its label, because no machine holds it yet. A finished
-// job shows its result, where it ran, its wait, its duration, and when it
-// finished, and its name opens its page.
+// row leads with its status dot, which is red for a refused job. A running
+// job shows where it runs, and a waiting job shows its label, because no
+// machine holds it yet. A finished job shows its result, where it ran, its
+// wait, its duration, and when it finished, and its name opens its page.
 
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -78,15 +78,12 @@ function LabelName({ name }: { name: string }) {
   );
 }
 
-function liveCell(row: LiveRow, key: string, kind: LiveKind): ReactNode {
+function liveCell(row: LiveRow, key: string): ReactNode {
   switch (key) {
     case "job":
       return (
         <View style={styles.lead}>
-          <StatusMark
-            tone={kind === "running" ? "run" : "warn"}
-            label={kind === "running" ? "Running" : "Waiting"}
-          />
+          <StatusMark tone={row.mark.tone} label={row.mark.label} />
           <JobName name={row.name} context={row.context} />
         </View>
       );
@@ -113,7 +110,7 @@ export function LiveList({
         columns={liveColumns[kind]}
         rows={[...rows]}
         rowKey={(row) => row.id}
-        cell={(row, key) => liveCell(row, key, kind)}
+        cell={liveCell}
         accessibilityLabel={
           kind === "running" ? "Running jobs" : "Waiting jobs"
         }
@@ -127,7 +124,7 @@ export function LiveList({
           key={row.id}
           style={[styles.mobileRow, index > 0 && styles.divided]}
         >
-          {liveCell(row, "job", kind)}
+          {liveCell(row, "job")}
           <View style={styles.meta}>
             {kind === "running" ? (
               <PlaceLabel place={row.place} slot />

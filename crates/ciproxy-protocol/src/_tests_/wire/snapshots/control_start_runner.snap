@@ -18,6 +18,7 @@ expression: message
       "memory_bytes": 8000000000,
       "disk_bytes": 20000000000
     },
-    "registration": "dummy-one-use-registration"
+    "registration": "dummy-one-use-registration",
+    "pool": "private"
   }
 }

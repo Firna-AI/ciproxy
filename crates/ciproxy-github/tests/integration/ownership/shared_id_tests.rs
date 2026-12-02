@@ -44,6 +44,7 @@ async fn legacy_shared_id_gets_fresh_binding_and_keeps_captured_registration_tar
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     };
     database.store.install_organization(&organization).unwrap();
     let shared_set = ScaleSet {
@@ -52,6 +53,7 @@ async fn legacy_shared_id_gets_fresh_binding_and_keeps_captured_registration_tar
         label_id: id(91),
         github_id: 53,
         runner_group_id: 47,
+        pool: Default::default(),
     };
     database
         .store

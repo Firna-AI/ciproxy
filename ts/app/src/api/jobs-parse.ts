@@ -9,6 +9,7 @@ import type {
   JobDetailPage,
   JobLabel,
   JobLocation,
+  JobRefusal,
   JobStatus,
   JobView,
   JobVmSize,
@@ -28,6 +29,8 @@ import {
   string,
   time,
 } from "./parse-core.ts";
+
+const jobRefusal = oneOf<JobRefusal>({ fork: true });
 
 const jobStatus = oneOf<JobStatus>({
   queued: true,
@@ -100,6 +103,7 @@ export function readJob(value: unknown): JobView {
     started_at: optional(fields.started_at, time),
     completed_at: optional(fields.completed_at, time),
     counts_as_start: boolean(fields.counts_as_start),
+    refusal: optional(fields.refusal, jobRefusal),
     waited_seconds: optional(fields.waited_seconds, fraction),
     runtime_seconds: optional(fields.runtime_seconds, fraction),
     label: label(fields.label),

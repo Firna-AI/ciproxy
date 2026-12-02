@@ -75,11 +75,26 @@ export async function accessReply(
         status: 400,
         body: problem("invalid_request", "Choose the repositories."),
       };
-    found.access = input;
+    const { access, public_repositories: choice } = input;
+    found.access = access;
+    found.public_repositories = choice;
     for (const repository of repositories)
       repository.allowed =
-        repository.private &&
-        (input.mode === "all_private" || input.ids.includes(repository.id));
+        (repository.private || choice.allowed) &&
+        (access.mode === "all_private" || access.ids.includes(repository.id));
+    const allowed = (visibility: boolean) =>
+      String(
+        repositories.filter(
+          (repository) =>
+            repository.allowed && repository.private === visibility,
+        ).length,
+      );
+    if (found.repositories)
+      found.repositories = {
+        ...found.repositories,
+        allowed_private: allowed(true),
+        allowed_public: allowed(false),
+      };
     return { status: 200, body: success };
   }
   if (match[2] === "enable" && method === "POST") {

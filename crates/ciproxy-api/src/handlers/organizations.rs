@@ -7,15 +7,13 @@ use axum::{Extension, Json};
 use ciproxy_github::error;
 use ciproxy_github::persistence::lease::LeaseStore;
 use ciproxy_store_interface::dashboard::records::Takeout;
-use ciproxy_store_interface::organizations::RepositoryAccess;
 
 use crate::access::Principal;
 use crate::error::{Error, ErrorResultExt, Result, ServiceResultExt};
 use crate::state::{ApiState, query};
 use crate::wire::access::{Success, WorkspacePath};
-use crate::wire::settings::{
-    OrganizationPath, OrganizationView, RepositorySelection, RepositoryView,
-};
+use crate::wire::repositories::{RepositoryPolicy, RepositoryView};
+use crate::wire::settings::{OrganizationPath, OrganizationView};
 
 use super::views;
 
@@ -64,28 +62,22 @@ pub(crate) async fn repositories(
     Ok(Json(
         repositories
             .into_iter()
-            .map(|repository| {
-                let selected = match &organization.repositories {
-                    RepositoryAccess::AllPrivate => true,
-                    RepositoryAccess::Selected(ids) => ids.contains(&repository.id),
-                };
-                RepositoryView {
-                    id: repository.id.to_string(),
-                    full_name: repository.full_name,
-                    private: repository.private,
-                    allowed: repository.private && selected,
-                }
+            .map(|repository| RepositoryView {
+                allowed: views::allowed(&organization, &repository),
+                id: repository.id.to_string(),
+                full_name: repository.full_name,
+                private: repository.private,
             })
             .collect(),
     ))
 }
 
-#[utoipa::path(operation_id = "organizations_save_repositories", put, path = "/workspaces/{workspace_id}/organizations/{organization_id}/repositories", params(OrganizationPath), request_body = RepositorySelection, responses((status = 200, body = Success)), security(("session" = [])))]
+#[utoipa::path(operation_id = "organizations_save_repositories", put, path = "/workspaces/{workspace_id}/organizations/{organization_id}/repositories", params(OrganizationPath), request_body = RepositoryPolicy, responses((status = 200, body = Success)), security(("session" = [])))]
 pub(crate) async fn save_repositories(
     State(state): State<ApiState>,
     Extension(principal): Extension<Arc<Principal>>,
     Path(path): Path<OrganizationPath>,
-    Json(body): Json<RepositorySelection>,
+    Json(body): Json<RepositoryPolicy>,
 ) -> Result<Json<Success>> {
     let workspace_id = state
         .access
@@ -96,9 +88,10 @@ pub(crate) async fn save_repositories(
     })
     .await?
     .ok_or(Error::NotFound)?;
+    let (access, public) = views::policy(body)?;
     state
         .github
-        .set_repository_access(organization.installation_id, views::access(body)?)
+        .set_repository_access(organization.installation_id, access, public)
         .await
         .api()?;
     Ok(Json(Success { ok: true }))

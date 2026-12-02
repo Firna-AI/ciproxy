@@ -1,5 +1,6 @@
 //! Dedicated runner-group reconciliation with separate repository access.
 
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use reqwest::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +38,7 @@ impl RestClient {
         installation_id: i64,
         organization: &str,
         name: &str,
+        pool: RunnerPool,
         repository_ids: &[i64],
         saved_id: Option<i64>,
     ) -> Result<i64> {
@@ -79,7 +81,7 @@ impl RestClient {
         let policy = GroupPolicy {
             name,
             visibility: "selected",
-            allows_public_repositories: false,
+            allows_public_repositories: pool == RunnerPool::Public,
         };
         let id = if let Some(id) = existing {
             Self::success(

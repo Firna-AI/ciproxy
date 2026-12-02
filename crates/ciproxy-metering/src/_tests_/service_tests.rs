@@ -163,6 +163,7 @@ fn store_savings_use_retained_totals_after_job_details_disappear() {
                 minutes: usd("15"),
             },
             boat: LocationTotals::default(),
+            public_starts: 0,
         }],
     };
     let mock = Unimock::new(

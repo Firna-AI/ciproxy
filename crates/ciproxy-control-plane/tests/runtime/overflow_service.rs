@@ -36,6 +36,7 @@ pub(super) fn service(
             shared_snapshot: "shared-image".to_owned(),
             root_sizing: RootSizing::default(),
             exit_report_url: Secret::new("https://app.ciproxy.example/hooks/boat/runner-exit"),
+            job_start_url: Secret::new("https://app.ciproxy.example/hooks/boat/job-start"),
         },
         OverflowDependencies {
             store: fixture.store.clone(),

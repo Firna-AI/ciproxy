@@ -18,6 +18,7 @@ fn removed_only_history_does_not_require_an_upgrade_for_a_new_organization() {
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     };
     assert!(!requires_upgrade(Tier::Free, &[removed]));
 }

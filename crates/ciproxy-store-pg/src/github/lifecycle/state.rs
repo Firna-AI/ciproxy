@@ -6,7 +6,7 @@ use ciproxy_store_interface::organizations::Organization;
 use diesel::prelude::*;
 use uuid::Uuid;
 
-use crate::organization_rows::repository_columns;
+use crate::organization_rows::{public_columns, repository_columns};
 
 use super::rows;
 
@@ -22,6 +22,10 @@ pub(super) fn save(
         .as_ref()
         .unwrap_or(&previous.repositories);
     let (mode, ids) = repository_columns(repositories);
+    let public = snapshot
+        .public_repositories
+        .unwrap_or(previous.public_repositories);
+    let (allowed, placement) = public_columns(public);
     let state: &str = rows::state(&snapshot.target).into();
     let count = diesel::update(
         organizations::table
@@ -36,6 +40,8 @@ pub(super) fn save(
         organizations::app_state.eq(state),
         organizations::repository_mode.eq(mode),
         organizations::allowed_repository_ids.eq(ids),
+        organizations::public_repositories.eq(allowed),
+        organizations::public_placement.eq(placement),
     ))
     .execute(connection)?;
     if count == 0 {

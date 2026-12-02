@@ -2,7 +2,8 @@
 // the quiet state. A figure that the API leaves out says "Unknown", and the
 // waiting figure leaves the row while ciproxy cannot see every waiting job.
 // A waiting job shows its label, not a machine, because GitHub gives it to
-// whichever runner is idle first.
+// whichever runner is idle first. A job that the fork rule refused shows
+// "Refused: fork" until it leaves the queue.
 
 import type { JobView, JobsLivePage } from "../api/jobs-types.ts";
 import type { Figure } from "../components/figures.tsx";
@@ -10,14 +11,19 @@ import { formatCount } from "./exact-format.ts";
 import {
   contextText,
   durationText,
+  isRefused,
   placeOf,
+  refusedLook,
   unknownText,
   waitingText,
   type Place,
+  type ResultLook,
 } from "./jobs-format.ts";
 
 export type LiveRow = {
   id: string;
+  /** The status dot: running, waiting, or refused by the fork rule. */
+  mark: ResultLook;
   name: string;
   context: string;
   /** The label of a waiting job. */
@@ -47,6 +53,7 @@ function slotsText(page: JobsLivePage): string {
 function waitingRow(job: JobView, readAt: number): LiveRow {
   return {
     id: job.id,
+    mark: isRefused(job) ? refusedLook : { label: "Waiting", tone: "warn" },
     name: job.name,
     context: contextText(job),
     label: job.label.name,
@@ -58,10 +65,11 @@ function waitingRow(job: JobView, readAt: number): LiveRow {
 function runningRow(job: JobView): LiveRow {
   return {
     id: job.id,
+    mark: isRefused(job) ? refusedLook : { label: "Running", tone: "run" },
     name: job.name,
     context: contextText(job),
     label: job.label.name,
-    place: placeOf(job.location, job.counts_as_start),
+    place: placeOf(job),
     time: durationText(job.runtime_seconds),
   };
 }

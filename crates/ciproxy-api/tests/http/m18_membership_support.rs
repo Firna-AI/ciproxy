@@ -56,6 +56,7 @@ pub(super) fn runner(pages: &Pages, organization: &Organization, github: i64) ->
                 label_id: label.id,
                 github_id: github + 500,
                 runner_group_id: 47,
+                pool: Default::default(),
             };
             pages
                 .fixture

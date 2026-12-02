@@ -5,7 +5,8 @@ use serde::{Deserialize, Deserializer};
 
 use super::job_fit::BoatLabelFit;
 use super::jobs::{
-    JobCacheCounts, JobCacheSource, JobLabel, JobLocation, JobStatus, JobView, JobVmSize,
+    JobCacheCounts, JobCacheSource, JobLabel, JobLocation, JobRefusal, JobStatus, JobView,
+    JobVmSize,
 };
 
 macro_rules! reader {
@@ -26,6 +27,13 @@ enum Status {
     Completed,
 }
 reader!(JobStatus, Status);
+
+#[derive(Deserialize)]
+#[serde(remote = "JobRefusal", rename_all = "snake_case")]
+enum Refusal {
+    Fork,
+}
+reader!(JobRefusal, Refusal);
 
 #[derive(Deserialize)]
 #[serde(remote = "JobLocation", tag = "kind", rename_all = "snake_case")]
@@ -93,6 +101,8 @@ struct Job {
     queued_at: Option<DateTime<Utc>>,
     started_at: Option<DateTime<Utc>>,
     completed_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    refusal: Option<JobRefusal>,
     counts_as_start: bool,
     waited_seconds: Option<String>,
     runtime_seconds: Option<String>,

@@ -2,6 +2,7 @@
 
 mod agent_tests;
 mod assertions;
+mod boat_tests;
 mod control_tests;
 pub(crate) mod fixtures;
 mod guest_tests;

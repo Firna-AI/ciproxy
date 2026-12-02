@@ -109,6 +109,8 @@ test("a row shows the day it joined and counts the private repositories of the l
     visible: "20",
     private: privateCount,
     allowed_private: allowed,
+    public: "0",
+    allowed_public: "0",
     observed_at: "2026-11-06T12:00:00Z",
   });
   const all = { mode: "all_private" } as const;
@@ -143,6 +145,49 @@ test("a row shows the day it joined and counts the private repositories of the l
       ["Since 1 September", "No private repositories"],
       [null, "All private repositories"],
       ["Since 1 September", "Selected private repositories"],
+    ],
+  );
+});
+
+test("with the public switch on, a row counts the public repositories too", () => {
+  const on = { allowed: true, placement: "boat" } as const;
+  const counts = {
+    visible: "16",
+    private: "14",
+    allowed_private: "3",
+    public: "2",
+    allowed_public: "1",
+    observed_at: "2026-11-06T12:00:00Z",
+  };
+  const picked = { mode: "selected" as const, ids: ["1", "2", "3", "4"] };
+  const rows = organizationRows(
+    [
+      linked(1, "mokly-ai", {
+        access: { mode: "all_private" },
+        public_repositories: on,
+        repositories: counts,
+      }),
+      linked(2, "mokly-labs", {
+        access: picked,
+        public_repositories: on,
+        repositories: counts,
+      }),
+      linked(3, "mokly-new", {
+        access: { mode: "all_private" },
+        public_repositories: on,
+        repositories: null,
+      }),
+      linked(4, "mokly-off", { access: picked, repositories: counts }),
+    ],
+    "UTC",
+  );
+  assert.deepEqual(
+    rows.map((row) => row.access),
+    [
+      "All 16 repositories",
+      "4 of 16 repositories",
+      "All repositories",
+      "3 of 14 private repositories",
     ],
   );
 });

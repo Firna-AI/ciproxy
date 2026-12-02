@@ -139,12 +139,24 @@ pub(super) fn load(connection: &mut PgConnection, workspace_id: Uuid) -> QueryRe
     })
 }
 
+/// Read the Boat costs that the savings report counts.
+///
+/// The report leaves out the sandboxes of public-pool scale sets. The pool of
+/// a runner never changes, so such a sandbox never gets a cost cursor. The
+/// spend limit reads the overflow start records instead, so it still counts
+/// every sandbox.
 pub(super) fn load_boat(
     connection: &mut PgConnection,
     workspace_id: Uuid,
 ) -> QueryResult<Vec<BoatCost>> {
     Ok(metering_boat_costs::table
         .filter(metering_boat_costs::workspace_id.eq(workspace_id))
+        .filter(diesel::dsl::sql::<diesel::sql_types::Bool>(
+            "NOT EXISTS (SELECT 1 FROM runners r JOIN scale_sets s ON s.id = r.scale_set_id
+               AND s.workspace_id = r.workspace_id
+             WHERE r.id = metering_boat_costs.runner_id
+               AND r.workspace_id = metering_boat_costs.workspace_id AND s.pool = 'public')",
+        ))
         .order(metering_boat_costs::runner_id)
         .select(BoatCostRow::as_select())
         .load(connection)?

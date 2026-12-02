@@ -5,11 +5,15 @@ use ciproxy_store_interface::job_views::DashboardJob;
 use ciproxy_store_interface::jobs::{CacheSource, JobState};
 use rust_decimal::Decimal;
 
+use ciproxy_protocol::jobs::RefusalReason;
+
 use crate::wire::jobs::{
-    JobCacheCounts, JobCacheSource, JobLabel, JobLocation, JobStatus, JobView, JobVmSize,
+    JobCacheCounts, JobCacheSource, JobLabel, JobLocation, JobRefusal, JobStatus, JobView,
+    JobVmSize,
 };
 
 pub(super) fn job(value: DashboardJob, at: DateTime<Utc>) -> JobView {
+    let counts_as_start = value.counts_as_start();
     let waited_seconds = value
         .started_at
         .zip(value.queued_at)
@@ -42,6 +46,10 @@ pub(super) fn job(value: DashboardJob, at: DateTime<Utc>) -> JobView {
         None => format!("https://github.com/{}/actions/runs/{run}", value.repository),
     });
     JobView {
+        counts_as_start,
+        refusal: value.refusal.map(|reason| match reason {
+            RefusalReason::Fork => JobRefusal::Fork,
+        }),
         id: value.id.to_string(),
         organization_id: value.organization_id.to_string(),
         organization: value.organization,
@@ -59,7 +67,6 @@ pub(super) fn job(value: DashboardJob, at: DateTime<Utc>) -> JobView {
         queued_at: value.queued_at,
         started_at: value.started_at,
         completed_at: value.completed_at,
-        counts_as_start: value.runner_taken,
         waited_seconds,
         runtime_seconds,
         label: JobLabel {

@@ -75,7 +75,9 @@ impl Controller {
                         provenance == GuestProvenance::InitialConfiguration,
                     )
                     .await?;
-                if let Some(runtime) = checked {
+                if let Some(reason) = updated.refusal {
+                    self.refuse_job(&updated, reason).await?;
+                } else if let Some(runtime) = checked {
                     if let Err(error) = self.cache.handoff(&updated, &job_id, runtime).await {
                         tracing::warn!(%error,"cache assignment unavailable; preserve GitHub fallback");
                     }

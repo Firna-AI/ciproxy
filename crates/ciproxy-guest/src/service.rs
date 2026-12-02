@@ -170,3 +170,7 @@ mod service_tests;
 #[cfg(test)]
 #[path = "_tests_/preparation_tests.rs"]
 mod preparation_tests;
+
+#[cfg(test)]
+#[path = "_tests_/refusal_tests.rs"]
+mod refusal_tests;

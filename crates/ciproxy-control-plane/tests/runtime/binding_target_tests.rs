@@ -54,7 +54,8 @@ async fn captures_and_replaces(own: bool) {
             organization_id: organization,
             label_id: job.label_id,
             scale_set_id: job.scale_set_id,
-            github_id: 144
+            github_id: 144,
+            pool: Default::default(),
         }),
         "own={own}: save registration-time context"
     );

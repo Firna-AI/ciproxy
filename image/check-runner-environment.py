@@ -36,11 +36,11 @@ def copy_program(source, root, destination=None):
         target.chmod(0o755)
 
 
-def prepare_root(root, guest):
+def prepare_root(root, guest, public):
     for relative in ["etc/pam.d", "dev", "root", "srv/runner", "observations",
                      "opt/actions-runner/bin", "usr/local/libexec"]:
         (root / relative).mkdir(parents=True, exist_ok=True)
-    for name in ["bash", "env", "cp"]:
+    for name in ["bash", "env", "cp", "chown"]:
         copy_program(shutil.which(name), root, "/usr/bin/" + name)
     (root / "bin").symlink_to("usr/bin")
     copy_program("/usr/sbin/runuser", root)
@@ -74,34 +74,46 @@ def prepare_root(root, guest):
     runner = root / "opt/actions-runner"
     for name in ["Runner.Worker.stock.dll", "Runner.Worker.own.dll"]:
         (runner / "bin" / name).write_text(name + "\n")
+    probe = runner / "bin/Runner.Worker"
+    probe.write_text('''#!/usr/bin/bash
+printf '%s' "$*" > /observations/worker-probe
+''')
+    probe.chmod(0o755)
     listener = runner / "bin/Runner.Listener"
     listener.write_text('''#!/usr/bin/bash
 printf '%s\\0' "$HOME" "$USER" "$LOGNAME" "$SHELL" "$PATH" \\
     "$ACTIONS_RUNNER_INPUT_JITCONFIG" "${CIPROXY_ASSIGNMENT_SOCKET+x}" \\
     "${CIPROXY_ASSIGNMENT_SOCKET-}" "${CIPROXY_ROOT_ONLY_FIXTURE-}" \\
-    "$CIPROXY_IMAGE_ENV" "$CIPROXY_ACCOUNT_ENV" > /observations/listener.env
+    "$CIPROXY_IMAGE_ENV" "$CIPROXY_ACCOUNT_ENV" \\
+    "$(< /opt/actions-runner/bin/Runner.Worker.dll)" > /observations/listener.env
 printf 'fixture: Listening for Jobs\\n'
 ''')
     listener.chmod(0o755)
     os.chown(root / "observations", 12345, 12345)
     for path in [runner, *runner.rglob("*")]:
         os.chown(path, 12345, 12345)
-    (root / "registration.json").write_text(json.dumps({
+    registration = {
         "configure": {"type": "configure_runner", "protocol_version": 1,
                       "runner_id": "fixture-runner", "organization_id": "fixture-org",
                       "registration": REGISTRATION},
         "exit_report_url": "https://127.0.0.1:1/unused",
         "exit_report_token": "fixture-exit-token",
-    }))
+    }
+    if public:
+        # Only a public-pool sandbox gets this URL, and with it the hook.
+        registration["job_start_url"] = "https://127.0.0.1:1/unused-job-start"
+    (root / "registration.json").write_text(json.dumps(registration))
     (root / "registration.json").chmod(0o600)
 
 
-def check_environment(workspace, guest):
+def check_environment(workspace, guest, public):
     assert os.geteuid() == 0, "Run this fixture with sudo for an isolated account database"
     workspace.mkdir(parents=True, exist_ok=True)
-    root = pathlib.Path(tempfile.mkdtemp(prefix="runner-environment-", dir=workspace)).resolve()
+    pool = "public" if public else "private"
+    root = pathlib.Path(tempfile.mkdtemp(prefix=f"runner-environment-{pool}-",
+                                         dir=workspace)).resolve()
     root.chmod(0o755)
-    prepare_root(root, guest)
+    prepare_root(root, guest, public)
     environment = {"LC_ALL": "C", "TZ": "UTC", "PATH": "/usr/bin:/bin:/root-only/bin",
                    "USER": "root", "LOGNAME": "root", "SHELL": "/bin/false",
                    "CIPROXY_ROOT_ONLY_FIXTURE": "must-not-reach-runner"}
@@ -115,7 +127,7 @@ def check_environment(workspace, guest):
     observation = root / "observations/listener.env"
     assert observation.exists(), "The guest must start the listener with its account environment"
     names = ["HOME", "USER", "LOGNAME", "SHELL", "PATH", "JIT", "SOCKET_SET", "SOCKET",
-             "ROOT_ONLY", "IMAGE_ENV", "ACCOUNT_ENV"]
+             "ROOT_ONLY", "IMAGE_ENV", "ACCOUNT_ENV", "WORKER"]
     actual = dict(zip(names, observation.read_text().split("\0")[:-1]))
     (root / "environment.json").write_text(json.dumps(actual, indent=2) + "\n")
     assert actual["HOME"] == "/srv/runner", "The runner needs HOME from its account"
@@ -123,7 +135,15 @@ def check_environment(workspace, guest):
     assert actual["SHELL"] == "/bin/bash", actual
     assert actual["PATH"] == ACCOUNT_PATH, "Keep image tools and the runner account PATH"
     assert actual["JIT"] == REGISTRATION, "Keep the registration without shell expansion"
-    assert actual["SOCKET_SET"] == "x" and actual["SOCKET"] == "", actual
+    probe = root / "observations/worker-probe"
+    if public:
+        assert actual["SOCKET"] == "/run/ciproxy/assignment.sock", actual
+        assert actual["WORKER"] == "Runner.Worker.own.dll", "Public pool needs the own Worker"
+        assert probe.read_text() == "ciproxy-handoff-protocol-3", "Probe the Worker format"
+    else:
+        assert actual["SOCKET_SET"] == "x" and actual["SOCKET"] == "", actual
+        assert actual["WORKER"] == "Runner.Worker.stock.dll", "Private pool keeps the stock Worker"
+        assert not probe.exists(), "The stock Worker gets no format probe"
     assert actual["ROOT_ONLY"] == "", "Do not inherit the root service environment"
     assert actual["IMAGE_ENV"] == "image-tools", actual
     assert actual["ACCOUNT_ENV"] == "runner-profile", actual
@@ -137,10 +157,11 @@ def main():
                         default=pathlib.Path(".context/live-run-2026-11-16/runner"))
     args = parser.parse_args()
     started = time.perf_counter()
-    case = unittest.FunctionTestCase(
-        lambda: check_environment(args.work_dir, args.guest),
-        description="runner account environment survives a root service with no HOME")
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([case]))
+    cases = [unittest.FunctionTestCase(
+        lambda public=public: check_environment(args.work_dir, args.guest, public),
+        description=f"{pool} pool: runner account environment survives a root service "
+                    "with no HOME") for public, pool in [(False, "private"), (True, "public")]]
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(cases))
     print(f"Regression command duration: {time.perf_counter() - started:.3f}s")
     return 0 if result.wasSuccessful() else 1
 

@@ -144,6 +144,8 @@ pub(super) fn vm(name: &str) -> VmRecord {
             state: RunnerState::Warm,
             configuration_lost: false,
         },
+        pool: Default::default(),
+        refusal: None,
     }
 }
 

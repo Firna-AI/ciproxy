@@ -6,6 +6,7 @@ mod disk_tests;
 mod fallback_tests;
 mod fixtures;
 mod lifecycle_tests;
+mod public_placement_tests;
 mod routing_tests;
 mod runner_selection_tests;
 mod statistics_tests;

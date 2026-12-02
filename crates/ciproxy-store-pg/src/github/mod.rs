@@ -16,7 +16,7 @@ use ciproxy_store_interface::error::Result;
 use ciproxy_store_interface::github::{
     GithubJob, GithubStore, JobDelivery, OrganizationLease, Repository, RunFacts,
 };
-use ciproxy_store_interface::scale_sets::ScaleSet;
+use ciproxy_store_interface::scale_sets::{RunnerPool, ScaleSet};
 use uuid::Uuid;
 
 use crate::connection::PgStore;
@@ -41,8 +41,8 @@ impl GithubStore for PgStore {
     fn lock_github_organization(&self, github_id: i64) -> Result<Box<dyn OrganizationLease>> {
         lease::acquire(self, github_id)
     }
-    fn github_runner_group(&self, github_id: i64) -> Result<Option<i64>> {
-        scale_sets::group(self, github_id)
+    fn github_runner_group(&self, github_id: i64, pool: RunnerPool) -> Result<Option<i64>> {
+        scale_sets::group(self, github_id, pool)
     }
     fn save_github_scale_set(&self, workspace_id: Uuid, scale_set: &ScaleSet) -> Result<ScaleSet> {
         scale_sets::save(self, workspace_id, scale_set)

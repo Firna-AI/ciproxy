@@ -12,7 +12,7 @@ use ciproxy_protocol::identifiers::{
 use ciproxy_protocol::images::{ImageMetadata, ImageReport};
 use ciproxy_protocol::reports::{DiskReport, HardwareReport, MachineReport};
 use ciproxy_protocol::resources::{GIGABYTE, VmSize};
-use ciproxy_protocol::runners::{RunnerReport, RunnerSpec, RunnerState};
+use ciproxy_protocol::runners::{RunnerPool, RunnerReport, RunnerSpec, RunnerState};
 use ciproxy_protocol::secret::Secret;
 use tokio::sync::Mutex;
 use unimock::{Clause, MockFn, Unimock, matching};
@@ -70,6 +70,8 @@ pub(super) fn vm(name: &str, running: bool) -> VmRecord {
                 RunnerState::Warm
             },
         },
+        pool: Default::default(),
+        refusal: None,
     }
 }
 
@@ -85,6 +87,7 @@ pub(super) fn spec() -> RunnerSpec {
         label: LabelName("ciproxy".to_owned()),
         size: requested_size(),
         registration: Secret::new("one-use-registration"),
+        pool: RunnerPool::Private,
     }
 }
 

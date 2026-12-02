@@ -1,12 +1,15 @@
-//! HTTP response decoding shared by the real-store integration tests.
+//! HTTP response decoding and seed values shared by the real-store integration tests.
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode, header};
+use ciproxy_store_interface::labels::{Label, WhenNothingFits};
+use ciproxy_store_interface::vm_size::VmSize;
 use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
 use url::Url;
+use uuid::Uuid;
 
 /// Observable result of a GitHub browser return.
 #[derive(Clone, Copy)]
@@ -105,4 +108,20 @@ pub(super) fn oauth_state(response: &Response<Body>) -> String {
         .unwrap()
         .1
         .into_owned()
+}
+
+/// The one workspace label of each HTTP fixture.
+pub(super) fn default_label() -> Label {
+    Label {
+        id: Uuid::new_v4(),
+        name: "ciproxy".to_owned(),
+        size: VmSize {
+            vcpus: 2,
+            memory_gb: 8,
+            disk_gb: 20,
+        },
+        allow_machines: true,
+        allow_boat: true,
+        when_nothing_fits: WhenNothingFits::Wait,
+    }
 }

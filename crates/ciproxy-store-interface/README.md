@@ -16,7 +16,29 @@ Keep persistence separate from scheduling and external services.
 Defines object-safe traits for workspace data and each store area.
 A workspace owns shared machines, labels, credentials, settings, and Boat.
 Each GitHub organization keeps its installation and repository access.
-Scale sets serve one organization and one shared workspace label.
+`RepositoryAccess` names the allowed repositories. `AllPrivate` means
+every visible repository of an allowed visibility. `PublicRepositories`
+holds the public switch and the `PublicPlacement`, Boat only or own
+machines and Boat. Its default is off with Boat only. Public repositories
+count only while the switch is on. `save_repository_access` saves the
+access and the public choice together. A reinstall keeps both.
+`Organization` reads an older saved snapshot without the public choice as
+the default.
+Scale sets serve one organization, one shared workspace label, and one
+`RunnerPool`: the private or the public runner group. Each label can have
+one scale set in each pool. `RegistrationTarget` keeps the pool of its
+scale set.
+`github_runner_group` finds the saved group of one pool.
+A binding of the public pool drains while the public switch of its
+organization is off, as a binding of a deleted label does.
+`fork_rule` holds the fork rule of the public pool as pure functions:
+`public_job_trusted` and `job_refusal`. A job of the public pool is trusted
+only when its run facts have a head repository with the ID of the
+repository of the run. The runner path, metering, and the job views use the
+same rule, so no store keeps a refusal flag. `DashboardJob.refusal` and the
+`public` and `refused` flags of `UsageJob` carry the derived result.
+`DashboardJob::counts_as_start` and `UsageJob::is_start` leave out a refused
+job.
 Runners and jobs keep their organization identity.
 Resource queries require the workspace identifier.
 Organization-specific queries also require the organization identifier.

@@ -2,6 +2,7 @@
 
 use ciproxy_store_interface::organizations::Organization;
 use ciproxy_store_interface::runners::RunnerPlace;
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use uuid::Uuid;
 
 use super::super::support::{Database, at, job, machine, runner};
@@ -119,7 +120,9 @@ fn remote_scale_set_repair_preserves_internal_lock_and_history() {
         vec![runner]
     );
     assert_eq!(
-        store.github_runner_group(organization.github_id).unwrap(),
+        store
+            .github_runner_group(organization.github_id, RunnerPool::Private)
+            .unwrap(),
         Some(97)
     );
     store
@@ -134,7 +137,9 @@ fn remote_scale_set_repair_preserves_internal_lock_and_history() {
     };
     store.install_organization(&next).unwrap();
     assert_eq!(
-        store.github_runner_group(organization.github_id).unwrap(),
+        store
+            .github_runner_group(organization.github_id, RunnerPool::Private)
+            .unwrap(),
         Some(97)
     );
     assert!(matches!(

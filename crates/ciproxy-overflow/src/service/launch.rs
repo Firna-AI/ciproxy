@@ -2,6 +2,7 @@
 
 use ciproxy_protocol::guest::AgentToGuest;
 use ciproxy_protocol::identifiers::RunnerId;
+use ciproxy_protocol::runners::RunnerPool;
 use ciproxy_protocol::secret::Secret;
 use ciproxy_protocol::version::ProtocolVersion;
 use ciproxy_store_interface::overflow::record::{StartPhase, StartRecord};
@@ -24,6 +25,9 @@ struct LaunchInput {
     configure: AgentToGuest,
     exit_report_url: Secret,
     exit_report_token: Secret,
+    /// Present only in the public pool. The guest then runs the source hook.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    job_start_url: Option<Secret>,
 }
 
 impl OverflowService {
@@ -41,6 +45,8 @@ impl OverflowService {
             },
             exit_report_url: self.config.exit_report_url.clone(),
             exit_report_token: token,
+            job_start_url: (request.pool == RunnerPool::Public)
+                .then(|| self.config.job_start_url.clone()),
         };
         Ok(SecretBytes::new(serde_json::to_vec(&input).internal()?))
     }

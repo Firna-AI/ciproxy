@@ -44,6 +44,9 @@ decides how many runners start and where, not which job a runner takes.
   that no waiting job needs.
 - Warm runners serve the label `ciproxy`. A job of another label gets a new
   runner in a fresh VM.
+- Warm runners serve private repositories only. A job of a
+  [public repository](/docs/guides/public-repositories/) always gets a new
+  runner.
 - A warm runner never keeps a waiting job from your machines. ciproxy stops
   warm runners to free the slots and the disk that a waiting job needs.
 - A draining machine keeps no warm runners.

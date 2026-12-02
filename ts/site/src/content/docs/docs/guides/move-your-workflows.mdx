@@ -24,13 +24,18 @@ ran, and how long it waited for a runner.
 
 ## The repositories that use ciproxy
 
-- ciproxy runs the jobs of private repositories only. A job of a public
-  repository never reaches a ciproxy runner, so keep the runners of public
-  repositories as they are.
+- ciproxy runs the jobs of the private repositories that you allow.
 - GitHub decides which repositories ciproxy can see. Change them on GitHub,
   in the installation of the ciproxy GitHub App.
 - In **Settings**, under **Organizations**, allow all private repositories
   or selected repositories of each organization.
+- Each organization can also allow its public repositories. ciproxy then
+  runs their trusted jobs, and refuses each job whose code comes from a
+  fork. [Public repositories](/docs/guides/public-repositories/) gives the
+  rules.
+- While an organization does not allow its public repositories, a job of a
+  public repository never reaches a ciproxy runner. Keep the runners of
+  public repositories as they are.
 - A job of a repository that you do not allow gets no ciproxy runner, and
   GitHub keeps it queued.
 

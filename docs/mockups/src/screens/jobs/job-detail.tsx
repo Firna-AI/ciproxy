@@ -5,12 +5,16 @@
 // machine cache handled the restores; a job on Boat, and a job that fell back
 // to the GitHub cache, show only the cache source. When ciproxy has no saved
 // request for a job, the label says so in place of a size, and the VM size
-// comes from the VM that ran the job, never from the label as it is now.
+// comes from the VM that ran the job, never from the label as it is now. A
+// job that the fork rule refused ended before its first step: it shows no
+// cache, counts as no start, and gives the runs-on line that sends fork jobs
+// to a GitHub-hosted runner.
 
 import { CircleDashed, Cloud, ExternalLink, Server } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
 
 import { Action } from "../../components/actions.tsx";
+import { CodeBlock } from "../../components/figures.tsx";
 import {
   DetailList,
   DetailRow,
@@ -28,6 +32,7 @@ import {
   type JobDetailState,
 } from "../../fixtures/job-details.ts";
 import type { Where } from "../../fixtures/jobs.ts";
+import { forkRunsOn } from "../../fixtures/public-repositories.ts";
 import { boatSizeText, sizeText, vmSizeText } from "../../fixtures/sizes.ts";
 import "./jobs.css";
 import "./job-detail.css";
@@ -152,9 +157,30 @@ function RanDetails({ job }: { job: JobDetail }) {
       <DetailRow label="Duration">
         <span className="duration">{job.duration}</span>
       </DetailRow>
-      <CacheRows cache={job.cache} job={job} />
-      <DetailRow label="Starts">Counts as 1 start</DetailRow>
+      {job.refused ? (
+        <DetailRow label="Starts">Counts as no start</DetailRow>
+      ) : (
+        <>
+          <CacheRows cache={job.cache} job={job} />
+          <DetailRow label="Starts">Counts as 1 start</DetailRow>
+        </>
+      )}
     </>
+  );
+}
+
+/** How to send the jobs of fork pull requests to a GitHub-hosted runner. */
+function ForkPanel() {
+  return (
+    <Panel title="Run fork pull requests on GitHub">
+      <div className="stack-tight">
+        <p className="small">
+          ciproxy never runs code from a fork. To run the jobs of fork pull
+          requests on a GitHub-hosted runner, use this line in the workflow.
+        </p>
+        <CodeBlock label=".github/workflows/ci.yml" lines={[forkRunsOn]} />
+      </div>
+    </Panel>
   );
 }
 
@@ -220,6 +246,7 @@ export function JobDetailScreen({
           </DetailList>
         </Panel>
       </div>
+      {job.refused ? <ForkPanel /> : null}
     </AppShell>
   );
 }

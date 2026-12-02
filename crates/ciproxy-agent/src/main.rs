@@ -170,6 +170,14 @@ mod host_decision_tests;
 mod hosted_preparation_tests;
 
 #[cfg(test)]
+#[path = "_tests_/refused_preparation_tests.rs"]
+mod refused_preparation_tests;
+
+#[cfg(test)]
+#[path = "_tests_/public_pool_tests.rs"]
+mod public_pool_tests;
+
+#[cfg(test)]
 #[path = "_tests_/startup_tests.rs"]
 mod startup_tests;
 

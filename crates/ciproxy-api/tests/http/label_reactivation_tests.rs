@@ -66,6 +66,7 @@ async fn reactivates(action: InstallationAction) {
                 label_id: default.id,
                 github_id: 601,
                 runner_group_id: 97,
+                pool: Default::default(),
             },
         )
         .unwrap();

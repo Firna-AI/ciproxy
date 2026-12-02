@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use chrono::Duration;
 use ciproxy_store_interface::organizations::AppState;
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use unimock::{MockFn, Unimock, matching};
 
 use crate::app::webhook::InstallationAction;
@@ -61,7 +62,7 @@ async fn retained_reinstall_reuses_workspace_and_preserves_shared_label_configur
             .some_call(matching!(19))
             .returns(Ok(repositories())),
         GitHubRestMock::restrict_runner_group
-            .some_call(matching!(_, _, _, _, _))
+            .some_call(matching!(_, _, _, RunnerPool::Private, _, _))
             .returns(Ok(47)),
         InstallationStoreMock::scale_sets
             .each_call(matching!(_))
@@ -140,7 +141,7 @@ async fn expired_retained_organization_joins_admin_workspace_as_new_registration
             .some_call(matching!(19))
             .returns(Ok(repositories())),
         GitHubRestMock::restrict_runner_group
-            .some_call(matching!(_, _, _, _, _))
+            .some_call(matching!(_, _, _, RunnerPool::Private, _, _))
             .returns(Ok(47)),
         InstallationStoreMock::scale_sets
             .each_call(matching!(_))

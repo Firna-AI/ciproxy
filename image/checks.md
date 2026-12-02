@@ -131,8 +131,13 @@ The listener must get `HOME`, `USER`, `LOGNAME`, and `SHELL` from the
 runner account. Its `PATH` must keep the image tools and add the account's
 own entries. The values of `/etc/environment` and the account's `.profile`
 must arrive. The JIT registration must arrive unchanged.
-The assignment socket value must arrive, empty in Boat mode.
 No value of the root service environment can reach the listener.
+The assignment socket value must arrive. The check runs two cases:
+
+- Private pool: the file has no `job_start_url`. The value is empty, the
+  entry selects the stock Worker, and no format probe runs.
+- Public pool: the file has `job_start_url`. The value is the socket
+  path, the entry selects the own Worker, and it runs the format probe.
 
 ### Docker disk attachment
 

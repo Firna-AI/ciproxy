@@ -52,6 +52,7 @@ async fn m20_organization_facts_preserve_dates_counts_and_adder_after_reinstall(
             fixture.workspace,
             added.id,
             &RepositoryAccess::Selected(vec![10, 12, 999]),
+            Default::default(),
         )
         .unwrap();
     let body = json(fixture.request(Some(&current), "GET", &path, None).await).await;
@@ -64,6 +65,8 @@ async fn m20_organization_facts_preserve_dates_counts_and_adder_after_reinstall(
     assert_eq!(row["repositories"]["visible"], "3");
     assert_eq!(row["repositories"]["private"], "2");
     assert_eq!(row["repositories"]["allowed_private"], "1");
+    assert_eq!(row["repositories"]["public"], "1");
+    assert_eq!(row["repositories"]["allowed_public"], "0");
     assert_eq!(row["added_by"]["id"], "7");
     assert_eq!(row["added_by"]["login"], "person-7");
     let removed_at = "2026-11-06T12:00:00Z".parse().unwrap();

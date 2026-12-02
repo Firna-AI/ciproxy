@@ -9,6 +9,8 @@ mod lifecycle_retention_tests;
 mod own_job_binding_tests;
 mod own_observation_tests;
 mod own_routing_tests;
+mod public_repositories_tests;
+mod public_routing_tests;
 mod reconcile_tests;
 mod registration_tests;
 mod timing_concurrent_tests;

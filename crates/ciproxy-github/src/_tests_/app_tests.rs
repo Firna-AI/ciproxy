@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use ciproxy_store_interface::github_lifecycle::{GithubLifecycleTarget, LifecycleEvent};
 use ciproxy_store_interface::labels::Label;
 use ciproxy_store_interface::organizations::RepositoryAccess;
-use ciproxy_store_interface::scale_sets::ScaleSet;
+use ciproxy_store_interface::scale_sets::{RunnerPool, ScaleSet};
 use unimock::{MockFn, Unimock, matching};
 
 use crate::app::webhook::{AccountKind, InstallationAction};
@@ -93,8 +93,8 @@ async fn requester_creates_named_workspace_with_atomic_defaults_and_private_grou
             .some_call(matching!(19))
             .returns(Ok(repositories())),
         GitHubRestMock::restrict_runner_group
-            .some_call(matching!(_, _, _, _, _))
-            .answers(&|_, installation, login, _, ids, _| {
+            .some_call(matching!(_, _, _, RunnerPool::Private, _, _))
+            .answers(&|_, installation, login, _, _, ids, _| {
                 assert_eq!(installation, 19);
                 assert_eq!(login, "customer");
                 assert_eq!(ids, [23]);
@@ -104,7 +104,7 @@ async fn requester_creates_named_workspace_with_atomic_defaults_and_private_grou
             .some_call(matching!(_))
             .returns(Ok(vec![])),
         InstallationStoreMock::runner_group
-            .some_call(matching!(17))
+            .some_call(matching!(17, RunnerPool::Private))
             .returns(Ok(None)),
         ScaleSetFactoryMock::for_organization
             .some_call(matching!(_))
@@ -183,8 +183,8 @@ async fn admin_intent_uses_shared_workspace_and_replay_keeps_label_edits() {
             .some_call(matching!(19))
             .returns(Ok(repositories())),
         GitHubRestMock::restrict_runner_group
-            .some_call(matching!(_, _, _, _, _))
-            .answers(&|_, installation, login, _, ids, _| {
+            .some_call(matching!(_, _, _, RunnerPool::Private, _, _))
+            .answers(&|_, installation, login, _, _, ids, _| {
                 assert_eq!(installation, 19);
                 assert_eq!(login, "customer");
                 assert_eq!(ids, [23]);
@@ -198,6 +198,7 @@ async fn admin_intent_uses_shared_workspace_and_replay_keeps_label_edits() {
                 label_id: id(2),
                 github_id: 53,
                 runner_group_id: 47,
+                pool: Default::default(),
             }])),
         ScaleSetFactoryMock::for_organization
             .some_call(matching!(_))

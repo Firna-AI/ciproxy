@@ -41,7 +41,13 @@ Organizations tab.
   organization, a notice also offers Team with Compare plans. Compare plans
   and Choose Team on a row open Plans.
 - The repository access of an organization is all its private repositories,
-  or the selected ones. A public repository cannot be selected.
+  or the selected ones. The switch "Also allow public repositories" is off
+  by default, beside its risk text. While it is off, a public repository
+  cannot be selected, and its saved pick stays. While it is on, "All"
+  includes the public repositories, the list shows them after the private
+  ones with a Public tag, and "Where public jobs run" offers Boat only, the
+  default, or your machines and Boat. One Save sends the access and the
+  public choice together.
 - When an owner removes the App from one organization on GitHub, its row
   shows "App removed" until ciproxy deletes its data. The row gives the last
   day for a new install that keeps the job history, and Install again. It

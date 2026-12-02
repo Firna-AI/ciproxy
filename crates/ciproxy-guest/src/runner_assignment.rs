@@ -2,6 +2,7 @@
 
 use async_trait::async_trait;
 use ciproxy_protocol::guest::{JobDecision, JobPreparation};
+use ciproxy_protocol::jobs::RefusalReason;
 
 use crate::assignment::{Assignment, WorkerReply};
 use crate::error::Result;
@@ -20,6 +21,7 @@ pub(crate) struct WaitingJob {
     reply: Option<Box<dyn WorkerReply>>,
     prepared: Option<Box<dyn PreparedJob>>,
     github_only: bool,
+    refused: Option<RefusalReason>,
 }
 
 impl WaitingJob {
@@ -29,6 +31,7 @@ impl WaitingJob {
             reply: Some(assignment.reply),
             prepared: None,
             github_only: false,
+            refused: None,
         }
     }
 }
@@ -48,6 +51,18 @@ impl AssignedJob for WaitingJob {
     }
 
     async fn decide(&mut self, decision: JobDecision) -> Result<JobPreparation> {
+        if let JobDecision::Refused { reason } = decision {
+            self.refused = Some(reason);
+        }
+        // A refusal is final, so a later decision cannot release the steps.
+        if let Some(reason) = self.refused {
+            if let Some(reply) = &mut self.reply
+                && reply.refuse(reason).await.is_err()
+            {
+                tracing::warn!("refusal will replay after socket reconnect");
+            }
+            return Ok(JobPreparation::default());
+        }
         if decision == JobDecision::GitHubOnly {
             self.github_only = true;
         }

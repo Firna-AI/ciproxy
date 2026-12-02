@@ -14,7 +14,7 @@ use crate::reports::{
     DiskReport, DrainState, HardwareReport, MachineReport, SlotOccupancy, SlotReport,
 };
 use crate::resources::{GIGABYTE, Slots, VmSize};
-use crate::runners::{RunnerReport, RunnerSpec, RunnerState};
+use crate::runners::{RunnerPool, RunnerReport, RunnerSpec, RunnerState};
 use crate::secret::Secret;
 use crate::statistics::Statistics;
 
@@ -66,6 +66,7 @@ pub(crate) fn runner() -> RunnerSpec {
             ..size()
         },
         registration: Secret::new(REGISTRATION),
+        pool: RunnerPool::Private,
     }
 }
 

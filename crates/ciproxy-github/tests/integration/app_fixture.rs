@@ -17,11 +17,15 @@ use ciproxy_github::rest::GitHubRest;
 use ciproxy_github::runtime::Runtime;
 use ciproxy_store_interface::github::{Repository, RunFacts};
 use ciproxy_store_interface::installation_links::{InstallationClaim, InstallationRecovery};
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use ciproxy_store_interface::store::Store;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
 use super::resource_fixture::{ResourceFactory, Resources, seed_installation_choice};
+
+/// The GitHub ID of the public runner group in the fake.
+pub(super) const PUBLIC_GROUP: i64 = 48;
 
 pub(super) fn at() -> DateTime<Utc> {
     "2026-11-04T12:00:00Z".parse().unwrap()
@@ -81,6 +85,7 @@ impl InstallationApi for Authoritative {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Policy {
     pub(super) name: String,
+    pub(super) allows_public: bool,
     pub(super) ids: Vec<i64>,
     pub(super) saved_id: Option<i64>,
 }
@@ -90,6 +95,8 @@ pub(super) struct Remote {
     pub(super) repositories: Mutex<Vec<Repository>>,
     pub(super) policies: Mutex<Vec<Policy>>,
     pub(super) group_id: AtomicI64,
+    pub(super) public_group_id: AtomicI64,
+    pub(super) refuse_public_group: AtomicBool,
     gate: Mutex<Option<ReadGate>>,
 }
 impl Remote {
@@ -125,15 +132,23 @@ impl GitHubRest for Remote {
         _: i64,
         _: &str,
         name: &str,
+        pool: RunnerPool,
         repository_ids: &[i64],
         saved_id: Option<i64>,
     ) -> Result<i64> {
+        if pool == RunnerPool::Public && self.refuse_public_group.load(Ordering::SeqCst) {
+            return Err(Error::AccessUnavailable(422));
+        }
         self.policies.lock().unwrap().push(Policy {
             name: name.to_owned(),
+            allows_public: pool == RunnerPool::Public,
             ids: repository_ids.to_vec(),
             saved_id,
         });
-        Ok(self.group_id.load(Ordering::SeqCst))
+        Ok(match pool {
+            RunnerPool::Private => self.group_id.load(Ordering::SeqCst),
+            RunnerPool::Public => self.public_group_id.load(Ordering::SeqCst),
+        })
     }
     async fn run_facts(&self, _: i64, _: &str, _: i64) -> Result<RunFacts> {
         Err(Error::AccessUnavailable(501))
@@ -225,6 +240,8 @@ impl Fixture {
                 repositories: Mutex::new(repositories()),
                 policies: Mutex::new(vec![]),
                 group_id: AtomicI64::new(47),
+                public_group_id: AtomicI64::new(PUBLIC_GROUP),
+                refuse_public_group: AtomicBool::new(false),
                 gate: Mutex::new(None),
             }),
             resources: Arc::new(Resources::new()),

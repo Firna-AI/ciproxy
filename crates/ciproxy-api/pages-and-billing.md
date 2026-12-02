@@ -73,6 +73,19 @@ from requested free job disk. Missing real finish times remain unknown.
 Trusted taken evidence stays true while a real start time is unknown. Period
 accounting still needs the actual time.
 
+Each job has a nullable `refusal`. It is `fork` when the fork rule refuses
+the job: its scale set is in the public pool, and its saved run facts give no
+head repository with the id of the run's repository. Missing run facts also
+refuse. A waiting job can already show the refusal, because the runner
+refuses it when it takes it. A refused job has `counts_as_start: false`.
+Every job query derives the refusal with the same SQL rule, so the history,
+the live queue, the job page, and the machine pages agree.
+
+Savings leaves out the jobs of the public pool: their starts, minutes,
+alternative costs, and Boat cost. `public_jobs_left_out` gives the count of
+the trusted public jobs in the range, as a decimal string. A refused job is
+no start, so the count leaves it out too.
+
 Live waiting rows, waiting-label notices, and inactive banners include current
 workspace members only. Removed organizations keep running jobs and history.
 Only suspension of a current member makes the complete waiting count unknown.

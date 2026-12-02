@@ -54,6 +54,8 @@ impl Vms for LinuxVms {
             local_id: Uuid::new_v4().simple().to_string(),
             network_index,
             report,
+            pool: Default::default(),
+            refusal: None,
         })
     }
 

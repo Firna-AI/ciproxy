@@ -6,7 +6,7 @@ use ciproxy_store_interface::installation_association::SignedInstallation;
 use ciproxy_store_interface::installation_links::{InstallationClaim, OrganizationActivation};
 use ciproxy_store_interface::labels::Label;
 use ciproxy_store_interface::organizations::{AppState, Organization};
-use ciproxy_store_interface::scale_sets::{ScaleSet, ScaleSetBinding};
+use ciproxy_store_interface::scale_sets::{RunnerPool, ScaleSet, ScaleSetBinding};
 use uuid::Uuid;
 
 use crate::error::Result;
@@ -52,8 +52,8 @@ pub trait InstallationStore: Send + Sync {
     async fn labels(&self, workspace_id: Uuid) -> Result<Vec<Label>>;
     /// Read active and retired bindings until their remote cleanup is confirmed.
     async fn scale_sets(&self, organization: &Organization) -> Result<Vec<ScaleSet>>;
-    /// Read a retained managed group across this GitHub account's registrations.
-    async fn runner_group(&self, github_id: i64) -> Result<Option<i64>>;
+    /// Read a retained managed group of one pool across this GitHub account's registrations.
+    async fn runner_group(&self, github_id: i64, pool: RunnerPool) -> Result<Option<i64>>;
 }
 
 #[async_trait]
@@ -158,9 +158,9 @@ impl InstallationStore for StoreAdapter {
         })
         .await
     }
-    async fn runner_group(&self, github_id: i64) -> Result<Option<i64>> {
+    async fn runner_group(&self, github_id: i64, pool: RunnerPool) -> Result<Option<i64>> {
         query(self.store.clone(), move |store| {
-            store.github_runner_group(github_id)
+            store.github_runner_group(github_id, pool)
         })
         .await
     }

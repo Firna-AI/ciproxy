@@ -96,7 +96,7 @@ fn organization_removal_preserves_shared_access_and_its_retained_history() {
     let settings = store.settings(workspace.id).unwrap();
     let repositories = RepositoryAccess::Selected(vec![23, 42]);
     store
-        .save_repository_access(workspace.id, first.id, &repositories)
+        .save_repository_access(workspace.id, first.id, &repositories, Default::default())
         .unwrap();
     first.repositories = repositories;
     store

@@ -7,7 +7,9 @@ use ciproxy_schema::runners::runners;
 use ciproxy_schema::scale_sets::scale_sets;
 use ciproxy_schema::settings::settings;
 use ciproxy_store_interface::error::{Result, ResultExt};
+use ciproxy_store_interface::organizations::Organization;
 use ciproxy_store_interface::own_runners::RoutingSnapshot;
+use ciproxy_store_interface::scale_sets::{RunnerPool, ScaleSet};
 use diesel::prelude::*;
 use uuid::Uuid;
 
@@ -70,7 +72,8 @@ pub(crate) fn snapshot(
                 .load::<ScaleSetRow>(connection)
                 .store()?
                 .into_iter()
-                .map(Into::into)
+                .map(ScaleSet::from)
+                .filter(|set| live(set, &organizations))
                 .collect(),
             overflow: crate::overflow::rows::load(connection, workspace_id)?,
             boat_intents: crate::boat_runtime::load(connection, workspace_id)?,
@@ -93,4 +96,13 @@ pub(crate) fn snapshot(
             runners: load(connection, workspace_id)?,
         })
     })
+}
+
+/// A public-pool binding drains while the public switch of its organization
+/// is off, as a binding of a deleted label does. Neither gets a new runner.
+fn live(set: &ScaleSet, organizations: &[Organization]) -> bool {
+    set.pool == RunnerPool::Private
+        || organizations.iter().any(|organization| {
+            organization.id == set.organization_id && organization.public_repositories.allowed
+        })
 }

@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use ciproxy_schema::organizations::organizations;
 use ciproxy_store_interface::error::{Error, Result, ResultExt};
-use ciproxy_store_interface::organizations::{Organization, RepositoryAccess};
+use ciproxy_store_interface::organizations::{Organization, PublicRepositories, RepositoryAccess};
 use diesel::prelude::*;
 use uuid::Uuid;
 
@@ -22,6 +22,8 @@ pub(crate) struct OrganizationRow {
     allowed_repository_ids: Vec<i64>,
     removed_at: Option<DateTime<Utc>>,
     delete_after: Option<DateTime<Utc>>,
+    public_repositories: bool,
+    public_placement: String,
 }
 
 impl OrganizationRow {
@@ -39,6 +41,10 @@ impl OrganizationRow {
             installation_id: self.installation_id,
             app_state: self.app_state.parse().internal()?,
             repositories,
+            public_repositories: PublicRepositories {
+                allowed: self.public_repositories,
+                placement: self.public_placement.parse().internal()?,
+            },
             removed_at: self.removed_at,
             delete_after: self.delete_after,
         })
@@ -50,4 +56,10 @@ pub(crate) fn repository_columns(repositories: &RepositoryAccess) -> (&'static s
         RepositoryAccess::AllPrivate => ("all_private", Vec::new()),
         RepositoryAccess::Selected(ids) => ("selected", ids.clone()),
     }
+}
+
+/// The saved switch and placement text of the public choice.
+pub(crate) fn public_columns(public: PublicRepositories) -> (bool, &'static str) {
+    let placement: &'static str = public.placement.into();
+    (public.allowed, placement)
 }

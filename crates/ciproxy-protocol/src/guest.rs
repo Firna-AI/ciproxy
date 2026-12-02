@@ -4,14 +4,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::cache::{CacheConnection, DockerDiskAttachment};
 use crate::identifiers::{ImageId, JobId, OrganizationId, RunnerId};
-use crate::jobs::JobFacts;
+use crate::jobs::{JobFacts, RefusalReason};
 use crate::runners::RunnerExit;
 use crate::runtime::RuntimeCredentials;
 use crate::secret::Secret;
 use crate::version::ProtocolVersion;
 
 /// The own-machine source-hook format that waits for a host decision.
-pub const HANDOFF_PROTOCOL_VERSION: u16 = 2;
+///
+/// Format 3 adds the `Refused` decision.
+pub const HANDOFF_PROTOCOL_VERSION: u16 = 3;
 
 /// Host authorization before job setup may start.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -28,6 +30,11 @@ pub enum JobDecision {
         cache: CacheConnection,
         /// A checked Docker attachment, when available.
         docker: Option<DockerDiskAttachment>,
+    },
+    /// Fail the job before its first step. No step of the job may run.
+    Refused {
+        /// The rule that refused the job.
+        reason: RefusalReason,
     },
 }
 

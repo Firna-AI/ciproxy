@@ -7,6 +7,7 @@ use ciproxy_protocol::identifiers::{
     JobId, LabelName, MachineId, OrganizationId, RunnerId, WorkspaceId,
 };
 use ciproxy_protocol::resources::{GIGABYTE, Slots, VmSize};
+use ciproxy_protocol::runners::RunnerPool;
 
 use crate::actions::{Action, Destination, StartReason, StartRunner};
 use crate::boat::{
@@ -40,6 +41,7 @@ pub(super) fn snapshot() -> Snapshot {
         now: Duration::from_secs(100),
         control_plane_available: true,
         organizations: vec![OrganizationId("a".into()), OrganizationId("b".into())],
+        public_on_machines: Vec::new(),
         labels: vec![label("ciproxy", small()), label("large", large())],
         queue: Vec::new(),
         machines: vec![Machine {
@@ -79,6 +81,17 @@ pub(super) fn target(organization: &str, name: &str) -> RegistrationTarget {
         label_id: name.into(),
         scale_set_id: format!("{organization}:{name}"),
         github_id: 53,
+        pool: RunnerPool::Private,
+    }
+}
+
+/// The target of the public pool of one organization and label.
+pub(super) fn public_target(organization: &str, name: &str) -> RegistrationTarget {
+    RegistrationTarget {
+        scale_set_id: format!("{organization}:{name}:public"),
+        github_id: 54,
+        pool: RunnerPool::Public,
+        ..target(organization, name)
     }
 }
 
@@ -153,7 +166,7 @@ pub(super) fn start(
     destination: Destination,
     reason: StartReason,
 ) -> Action {
-    Action::StartRunner(StartRunner {
+    Action::StartRunner(Box::new(StartRunner {
         target: target(organization, name),
         organization_id: OrganizationId(organization.into()),
         label: LabelName(name.into()),
@@ -161,7 +174,7 @@ pub(super) fn start(
         size: allocated(size),
         destination,
         reason,
-    })
+    }))
 }
 
 pub(super) fn own(organization: &str, name: &str, size: VmSize) -> Action {
@@ -198,7 +211,7 @@ pub(super) fn boat_with_request(
     size_id: &str,
     reason: StartReason,
 ) -> Action {
-    Action::StartRunner(StartRunner {
+    Action::StartRunner(Box::new(StartRunner {
         target: target(organization, name),
         organization_id: OrganizationId(organization.into()),
         label: LabelName(name.into()),
@@ -206,7 +219,7 @@ pub(super) fn boat_with_request(
         size: allocated(size),
         destination: Destination::Boat(BoatSizeId(size_id.into())),
         reason,
-    })
+    }))
 }
 
 pub(super) fn allocated(size: VmSize) -> VmSize {

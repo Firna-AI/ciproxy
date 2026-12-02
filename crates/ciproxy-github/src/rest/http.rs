@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use ciproxy_store_interface::github::{Repository, RunFacts};
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use reqwest::{Client, Method, Response, StatusCode, Url};
 use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
@@ -109,6 +110,7 @@ impl GitHubRest for RestClient {
         installation_id: i64,
         organization: &str,
         name: &str,
+        pool: RunnerPool,
         repository_ids: &[i64],
         saved_id: Option<i64>,
     ) -> Result<i64> {
@@ -116,6 +118,7 @@ impl GitHubRest for RestClient {
             installation_id,
             organization,
             name,
+            pool,
             repository_ids,
             saved_id,
         )

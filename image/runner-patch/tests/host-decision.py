@@ -19,7 +19,7 @@ def main():
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument(
         "--case",
-        choices=["all", "early_eof", "connect_error", "github_cancellation"],
+        choices=["all", "early_eof", "connect_error", "github_cancellation", "refused"],
         default="all",
     )
     args = parser.parse_args()
@@ -42,11 +42,12 @@ def main():
     for name in ["Sdk", "Runner.Sdk", "Runner.Common", "Runner.Worker", "Newtonsoft.Json", "System.Diagnostics.DiagnosticSource"]:
         reference = ET.SubElement(references, "Reference", Include=name)
         ET.SubElement(reference, "HintPath").text = str((worker if name == "Runner.Worker" else runtime) / f"{name}.dll")
-    ET.SubElement(
-        references,
-        "Compile",
-        Include=str(Path(__file__).with_name("HostDecisionProof.cs")),
-    )
+    for source in ["HostDecisionProof.cs", "RefusedJobProof.cs"]:
+        ET.SubElement(
+            references,
+            "Compile",
+            Include=str(Path(__file__).with_name(source)),
+        )
     project_path = work / "HostDecisionProof.csproj"
     ET.ElementTree(project).write(project_path, encoding="unicode")
     with (work / "build.log").open("w") as log:
@@ -64,7 +65,7 @@ def main():
     environment = os.environ.copy()
     environment["CIPROXY_PROOF_SOCKET_DIR"] = str(socket_dir)
     cases = (
-        ["early_eof", "connect_error", "github_cancellation"]
+        ["early_eof", "connect_error", "github_cancellation", "refused"]
         if args.case == "all"
         else [args.case]
     )

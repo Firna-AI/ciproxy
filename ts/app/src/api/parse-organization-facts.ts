@@ -10,8 +10,10 @@ export function readRepositoryCounts(value: unknown): OrganizationRepositories {
   const fields = object(value, "repository counts");
   return {
     allowed_private: decimal(fields.allowed_private),
+    allowed_public: decimal(fields.allowed_public),
     observed_at: time(fields.observed_at),
     private: decimal(fields.private),
+    public: decimal(fields.public),
     visible: decimal(fields.visible),
   };
 }

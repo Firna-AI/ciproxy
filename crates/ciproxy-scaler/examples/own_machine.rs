@@ -5,6 +5,7 @@ use std::time::Duration;
 use ciproxy_agent::root_sizing::RootSizing;
 use ciproxy_protocol::identifiers::{LabelName, MachineId, OrganizationId, WorkspaceId};
 use ciproxy_protocol::resources::{GIGABYTE, Slots, VmSize};
+use ciproxy_protocol::runners::RunnerPool;
 use ciproxy_scaler::actions::{Action, Destination, StartReason, StartRunner};
 use ciproxy_scaler::boat::{BoatAccount, MonthlySpend};
 use ciproxy_scaler::decision::decide;
@@ -22,6 +23,7 @@ fn main() {
         label_id: "example-label".into(),
         scale_set_id: "example-binding".into(),
         github_id: 53,
+        pool: RunnerPool::Private,
     };
     let snapshot = Snapshot {
         root_sizing: RootSizing::default(),
@@ -29,6 +31,7 @@ fn main() {
         now: Duration::from_secs(100),
         control_plane_available: true,
         organizations: vec![OrganizationId("example-org".into())],
+        public_on_machines: Vec::new(),
         labels: vec![Label {
             targets: vec![target.clone()],
             name: LabelName("ciproxy".into()),
@@ -72,7 +75,7 @@ fn main() {
     let actions = decide(&snapshot);
     assert_eq!(
         actions,
-        vec![Action::StartRunner(StartRunner {
+        vec![Action::StartRunner(Box::new(StartRunner {
             target,
             organization_id: OrganizationId("example-org".into()),
             label: LabelName("ciproxy".into()),
@@ -83,7 +86,7 @@ fn main() {
             },
             destination: Destination::Machine(MachineId("example-machine".into())),
             reason: StartReason::OwnMachineCapacity,
-        })]
+        }))]
     );
     println!("{actions:#?}");
 }

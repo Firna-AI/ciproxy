@@ -28,6 +28,8 @@ function counts(
     visible: String(visible),
     private: String(privateCount),
     allowed_private: String(allowed),
+    public: String(visible - privateCount),
+    allowed_public: "0",
     observed_at: fixtureTime,
   };
 }

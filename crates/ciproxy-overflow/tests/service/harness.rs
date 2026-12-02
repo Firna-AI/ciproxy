@@ -82,6 +82,7 @@ impl Harness {
                     image_root_bytes: 47_000_000_000,
                 },
                 exit_report_url: Secret::new("https://app.ciproxy.dev/api/overflow/end"),
+                job_start_url: Secret::new("https://app.ciproxy.dev/api/overflow/job-start"),
             },
             OverflowDependencies {
                 store: Arc::new(RecordingStore {

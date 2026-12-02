@@ -60,6 +60,7 @@ pub(super) fn attach_with_account(pages: &mut Pages, account: Arc<dyn BoatAccoun
             shared_snapshot: "test-image".into(),
             root_sizing: sizing,
             exit_report_url: Secret::new("https://app.ciproxy.example/overflow/end"),
+            job_start_url: Secret::new("https://app.ciproxy.example/overflow/job-start"),
         },
         OverflowDependencies {
             store: pages.fixture.database.store.clone(),

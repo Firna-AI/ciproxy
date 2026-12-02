@@ -21,6 +21,9 @@ the control plane of ciproxy never reads the code of your repositories.
 ciproxy needs the event and the head repository of a job for the cache and
 the Docker disks. They decide which jobs may write data that other jobs
 restore, as [Job isolation](/docs/security/job-isolation/#the-cache) says.
+ciproxy also needs the head repository for the fork rule. It refuses each
+job of an allowed public repository whose code comes from a fork, as
+[Public repositories](/docs/guides/public-repositories/#the-fork-rule) says.
 
 The "Actions" permission also lets the App read the logs and the artifacts
 of each run. The control plane never reads them.
@@ -43,12 +46,17 @@ of each run. The control plane never reads them.
 
 ## Repository access
 
-- ciproxy runs the jobs of private repositories only. A job of a public
-  repository never reaches a ciproxy runner.
+- ciproxy runs the jobs of the private repositories that you allow.
 - GitHub decides which repositories ciproxy can see. Change them on GitHub.
 - In **Settings**, under **Organizations**, allow all private repositories
   or selected repositories of each organization. All private repositories
   include the new private repositories that ciproxy can see.
+- Each organization can also allow its public repositories, with the switch
+  **Also allow public repositories**. It is off by default. While it is off,
+  a job of a public repository never reaches a ciproxy runner.
+- While the switch is on, ciproxy runs the trusted jobs of the allowed
+  public repositories, and refuses their fork jobs.
+  [Public repositories](/docs/guides/public-repositories/) gives the rules.
 - A job of a repository that you do not allow gets no ciproxy runner, and
   GitHub keeps it queued.
 

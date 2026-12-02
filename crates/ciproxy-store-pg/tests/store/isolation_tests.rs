@@ -191,10 +191,10 @@ fn workspace_queries_share_machines_and_keep_organization_relationships() {
     assert_eq!(store.settings(owner.id).unwrap(), settings);
     let selected = RepositoryAccess::Selected(vec![7, 11]);
     store
-        .save_repository_access(owner.id, first.id, &selected)
+        .save_repository_access(owner.id, first.id, &selected, Default::default())
         .unwrap();
     assert!(matches!(
-        store.save_repository_access(stranger.id, first.id, &selected),
+        store.save_repository_access(stranger.id, first.id, &selected, Default::default()),
         Err(Error::NotFound)
     ));
     assert_eq!(

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::Result;
-use crate::scale_sets::ScaleSet;
+use crate::scale_sets::{RunnerPool, ScaleSet};
 
 /// The repository metadata visible to an App installation.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -134,8 +134,8 @@ pub trait GithubStore: Send + Sync {
     ///
     /// This uses the two-key advisory namespace, separate from scale-set locks.
     fn lock_github_organization(&self, github_id: i64) -> Result<Box<dyn OrganizationLease>>;
-    /// Find the managed group from current or retained registrations of GitHub.
-    fn github_runner_group(&self, github_id: i64) -> Result<Option<i64>>;
+    /// Find the managed group of one pool from current or retained registrations.
+    fn github_runner_group(&self, github_id: i64, pool: RunnerPool) -> Result<Option<i64>>;
     /// Save remote identities while retaining the internal UUID and lock key.
     fn save_github_scale_set(&self, workspace_id: Uuid, scale_set: &ScaleSet) -> Result<ScaleSet>;
     /// Reuse trusted facts of a known run within the same tenant and registration.

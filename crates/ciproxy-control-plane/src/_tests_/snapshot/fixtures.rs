@@ -89,6 +89,7 @@ pub(super) fn organization(id: u128) -> Organization {
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     }
 }
 
@@ -96,7 +97,7 @@ pub(crate) fn job(id: u128, org: u128, age_hours: i64) -> GithubJob {
     GithubJob {
         id: Uuid::from_u128(id),
         organization_id: Uuid::from_u128(org),
-        scale_set_id: Uuid::from_u128(5),
+        scale_set_id: binding(org).id,
         label_id: Uuid::from_u128(4),
         actions_job_id: None,
         request_id: 0,
@@ -131,5 +132,6 @@ pub(super) fn binding(org: u128) -> ScaleSet {
         label_id: Uuid::from_u128(4),
         github_id: org as i64,
         runner_group_id: 45,
+        pool: Default::default(),
     }
 }

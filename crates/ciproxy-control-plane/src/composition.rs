@@ -14,7 +14,7 @@ use ciproxy_gateway::gateway::{Gateway, MachineGateway};
 use ciproxy_gateway::transport::{AgentTransport, WebSocketTransport};
 use ciproxy_github::app::webhook::HmacVerifier;
 use ciproxy_github::app::{AppService, GitHubApp, InstallAuthority};
-use ciproxy_github::assignments::AssignmentService;
+use ciproxy_github::assignments::{AssignmentService, JobAssignments};
 use ciproxy_github::auth::jwt::RsaAppJwt;
 use ciproxy_github::auth::tokens::RotatingTokens;
 use ciproxy_github::hooks::{AppWebhooks, WebhookHandler};
@@ -33,6 +33,7 @@ use reqwest::{Client, Url, redirect};
 use secrecy::ExposeSecret;
 
 use crate::accounting::{Accounting, AccountingWorker};
+use crate::boat_job_start::BoatJobStarts;
 use crate::cache_metadata::records::StoredMetadataRecords;
 use crate::cache_metadata::service::{CacheMetadata, HostedCacheMetadata};
 use crate::cache_metadata::transport;
@@ -71,6 +72,7 @@ pub struct Hosted {
     pub(crate) recovery: Arc<dyn WebhookRecovery>,
     pub(crate) repositories: Arc<dyn RepositoryRefresh>,
     pub(crate) accounting: Arc<dyn Accounting>,
+    assignments: Arc<dyn JobAssignments>,
 }
 
 impl Hosted {
@@ -136,13 +138,14 @@ impl Hosted {
         });
         let overflow =
             crate::overflow_composition::compose(config, store.clone(), registrations.clone())?;
+        let assignments: Arc<dyn JobAssignments> = Arc::new(AssignmentService {
+            store: persistence.clone(),
+        });
         let mut machine_runtime = MachineRuntime::new(
             store.clone(),
             gateway.clone(),
             registrations,
-            Arc::new(AssignmentService {
-                store: persistence.clone(),
-            }),
+            assignments.clone(),
             clock.clone(),
             config.image.clone(),
             installations.clone(),
@@ -196,6 +199,7 @@ impl Hosted {
             overflow: overflow.map(|overflow| overflow.service),
             metering,
             accounting,
+            assignments,
             repositories,
             gateway,
             app,
@@ -230,7 +234,14 @@ impl Hosted {
         );
         let router = router.merge(transport::router(self.metadata.clone()));
         if let Some(overflow) = &self.overflow {
-            router.merge(crate::boat_callback::router(overflow.clone()))
+            let starts = Arc::new(BoatJobStarts {
+                overflow: overflow.clone(),
+                store: self.store.clone(),
+                assignments: self.assignments.clone(),
+            });
+            router
+                .merge(crate::boat_callback::router(overflow.clone()))
+                .merge(crate::boat_job_start::router(starts))
         } else {
             router
         }

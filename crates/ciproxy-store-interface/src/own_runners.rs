@@ -109,6 +109,9 @@ pub trait OwnRunnerStore: Send + Sync {
 /// Coherent persisted input to one workspace's pure routing calculation.
 pub struct RoutingSnapshot {
     /// Active saved bindings from the same committed view as labels and demand.
+    ///
+    /// A public-pool binding is active only while the public switch of its
+    /// organization is on.
     pub scale_sets: Vec<ScaleSet>,
     /// Boat account and delivery facts from this same committed snapshot.
     pub overflow: OverflowSnapshot,

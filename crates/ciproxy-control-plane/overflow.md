@@ -29,9 +29,10 @@ then have the form `projects/P/locations/L/keyRings/R/cryptoKeys/K`.
 Otherwise startup stops. The process gets KMS access tokens from the GKE
 metadata server, so a key connection needs that server.
 
-The runtime derives the sandbox mark and the callback URL from `PUBLIC_URL`.
-It removes a trailing slash first. Boat sandboxes must reach
-`PUBLIC_URL/hooks/boat/runner-exit` over HTTPS.
+The runtime derives the sandbox mark and the callback URLs from
+`PUBLIC_URL`. It removes a trailing slash first. Boat sandboxes must reach
+`PUBLIC_URL/hooks/boat/runner-exit` over HTTPS. Sandboxes of the public
+pool must also reach `PUBLIC_URL/hooks/boat/job-start`.
 
 Keep the value set while a Boat sandbox can exist. Without it, the runtime
 does no sandbox cleanup and serves no exit callback. Boat then ends each
@@ -119,6 +120,11 @@ pass applies only Boat actions, with no new refresh.
   Running jobs keep their old delivery and key after a new connection.
 - Old idle supply cannot cover a replacement label with the same name.
   Retired labels and removed bindings cannot start an undispatched delivery.
+  A public-pool binding cannot start one while the public switch of its
+  organization is off.
+- A public-pool job of an organization with the public placement "Boat
+  only" starts on Boat at once, with no overflow wait. When Boat cannot
+  take it, it gets no runner and stays queued.
 - When Boat or its cost data fails, accepted Boat supply stays reserved and
   new Boat starts wait. Own-machine routing continues.
 
@@ -137,6 +143,40 @@ Each sandbox has its own token, which works only for its own runner.
 | 503    | The request could not finish. The runtime retries saved cleanup.    |
 
 Boat ends a sandbox at its lifetime when no report arrives.
+
+## Job-start callback
+
+`POST /hooks/boat/job-start` gives the job decision to a sandbox of the
+public pool. The start of a Boat runner reads the pool from the scale set
+of its target, and only a public-pool start gets this URL. The guest sends
+a `ciproxy_protocol::boat::BoatJobStart` as JSON, with the runner ID and
+the Worker job ID, and the same Bearer token as its exit report. It sends
+no runtime token. The route has the same body limit as the exit callback.
+
+The token must belong to the runner and its start must still be live. The
+route then finds the GitHub job that started on that runner. It gives that
+job to the same assignment decision as an own-machine job, so the
+[fork rule](../../docs/protocol/security.md#the-fork-rule) applies. The
+answer is a `BoatJobDecision`:
+
+| Answer        | When                                                         |
+| ------------- | ------------------------------------------------------------ |
+| `pending`     | GitHub has not yet reported the job started on this runner.  |
+| `github_only` | A trusted job, or a runner of the private pool.              |
+| `refused`     | A fork job, missing facts, or a missing scale set.           |
+
+Boat has no machine cache, so trusted facts also give `github_only`.
+
+| Status | Meaning                                                             |
+| ------ | ------------------------------------------------------------------- |
+| 200    | The body holds the answer.                                          |
+| 400    | The body is not JSON, or its runner ID is not a UUID.               |
+| 422    | The body is not a `BoatJobStart`.                                   |
+| 401    | The token is missing, wrong, ended, or for another runner.          |
+| 503    | The facts could not be read. The guest asks again.                  |
+
+A 401 has no body. The guest asks again after each answer other than
+`github_only` and `refused`.
 
 ## Live smoke checks
 

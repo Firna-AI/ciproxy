@@ -54,6 +54,7 @@ async fn takeout_busy_answer_preserves_a_sibling_organizations_warm_reservation(
         label_id: fixture.intent.runner.label_id,
         github_id: 92,
         runner_group_id: 93,
+        pool: Default::default(),
     };
     fixture
         .store

@@ -39,6 +39,10 @@ enum Mode {
         port: u32,
     },
     /// Consume one private launch file and POST the runner exit over HTTPS.
+    ///
+    /// A file with a job-start URL comes from the public pool. The runner
+    /// then uses the source hook, and the guest asks that URL for the
+    /// decision on the job.
     Boat {
         /// Root-owned mode 0600 file in a private runtime directory.
         #[arg(long)]
@@ -59,25 +63,27 @@ pub struct LinuxApplication;
 #[async_trait]
 impl Application for LinuxApplication {
     async fn run(&self, cli: Cli) -> Result<()> {
-        let own_machine = matches!(cli.mode, Mode::Vsock { .. });
-        let (channel, power): (Box<dyn Channel>, Box<dyn Power>) = match cli.mode {
+        // Own machines and public-pool Boat sandboxes use the source hook.
+        let (channel, power, handoff): (Box<dyn Channel>, Box<dyn Power>, bool) = match cli.mode {
             Mode::Vsock { port } => (
                 Box::new(VsockChannel::accept(port).await?),
                 Box::new(LinuxPower {
                     command: Box::new(LinuxShutdownCommand),
                 }),
+                true,
             ),
-            Mode::Boat { registration_file } => (
-                Box::new(BoatChannel::from_file(&registration_file)?),
-                Box::new(BoatPower),
-            ),
+            Mode::Boat { registration_file } => {
+                let channel = BoatChannel::from_file(&registration_file)?;
+                let handoff = channel.job_hook();
+                (Box::new(channel), Box::new(BoatPower), handoff)
+            }
         };
         let mut guest: Box<dyn Guest> = Box::new(Supervisor {
             image_id: ImageId(cli.image_id),
             channel,
             runner: Box::new(LinuxRunner::new(
                 cli.runner_entry,
-                own_machine,
+                handoff,
                 Box::new(LinuxGuestSetup),
             )),
             power,

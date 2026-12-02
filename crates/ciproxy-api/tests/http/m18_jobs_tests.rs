@@ -124,6 +124,7 @@ async fn m18_history_applies_plan_window_aliases_and_actual_job_metadata() {
         label_id: own.label_id,
         github_id: 502,
         runner_group_id: 47,
+        pool: Default::default(),
     };
     pages
         .fixture

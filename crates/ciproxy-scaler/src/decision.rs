@@ -39,6 +39,11 @@ pub fn decide(snapshot: &Snapshot) -> Vec<Action> {
         else {
             continue;
         };
+        if !snapshot.allows_own_machines(&job.target) {
+            // "Boat only" starts Boat at once, or leaves the job queued.
+            place_boat(snapshot, &mut plan, job, label);
+            continue;
+        }
         if !place_own(snapshot, &mut plan, job, label)
             && !place_boat(snapshot, &mut plan, job, label)
         {

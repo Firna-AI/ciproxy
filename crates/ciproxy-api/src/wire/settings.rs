@@ -72,8 +72,10 @@ pub struct OrganizationView {
     pub added_by: Option<super::facts::MemberProfile>,
     /// Owner-removal retention deadline, absent for an intentional take-out.
     pub delete_after: Option<DateTime<Utc>>,
-    /// This organization's allowed private repositories.
-    pub access: RepositorySelection,
+    /// This organization's repository choice: all repositories or the selected ones.
+    pub access: super::repositories::RepositorySelection,
+    /// The switch "Also allow public repositories" and the public placement.
+    pub public_repositories: super::repositories::PublicRepositoryChoice,
     /// GitHub URL for installation visibility changes.
     pub manage_url: String,
 }
@@ -88,32 +90,6 @@ pub enum InstallationState {
     Suspended,
     /// The App was removed.
     Removed,
-}
-
-/// Private repository policy, independent for each organization.
-#[derive(Deserialize, Serialize, ToSchema)]
-#[serde(tag = "mode", rename_all = "snake_case")]
-pub enum RepositorySelection {
-    /// Allow every visible private repository, including future ones.
-    AllPrivate,
-    /// Allow only the supplied stable GitHub repository identities.
-    Selected {
-        /// Repository identities as decimal strings.
-        ids: Vec<String>,
-    },
-}
-
-/// One installation-visible repository. Public repositories cannot get a runner.
-#[derive(Deserialize, Serialize, ToSchema)]
-pub struct RepositoryView {
-    /// Stable GitHub repository identity as a string.
-    pub id: String,
-    /// Owner and repository name returned by GitHub.
-    pub full_name: String,
-    /// Whether the repository is private and can be selected.
-    pub private: bool,
-    /// Whether this private repository currently has access.
-    pub allowed: bool,
 }
 
 /// Label definition whose name never changes after creation.

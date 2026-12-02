@@ -35,6 +35,7 @@ pub(super) fn registration(store: &dyn Store, base: u128, github_id: i64) -> Sca
             repositories: RepositoryAccess::AllPrivate,
             removed_at: None,
             delete_after: None,
+            public_repositories: Default::default(),
         })
         .unwrap();
     let mut label = store.labels(id(1)).unwrap().remove(0);
@@ -46,6 +47,7 @@ pub(super) fn registration(store: &dyn Store, base: u128, github_id: i64) -> Sca
         label_id: label.id,
         github_id: 53,
         runner_group_id: 47,
+        pool: Default::default(),
     };
     store.create_scale_set(id(base), &binding).unwrap();
     binding

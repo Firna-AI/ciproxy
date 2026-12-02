@@ -28,7 +28,14 @@ of each tier.
 - A Boat runner that takes no job is not a start.
 - A job that no runner takes is not a start, for example a job that someone
   cancels while it waits.
+- A trusted job of a [public repository](security.md#public-repositories)
+  is a start, as a job of a private repository is.
+- A job that the [fork rule](security.md#the-fork-rule) refuses is not a
+  start.
 - The job page of each start says "Counts as 1 start".
+- The job page of a refused job says "Counts as no start".
+- **Decision:** a refused job is not a start. Reason: the customer gets no
+  work from it.
 - **Decision:** the price counts starts. Rejected: a price per own machine,
   per vCPU, or per job-minute, a share of the savings, and a flat price.
   Reason: starts grow with AI coding agents and pull requests, which drive
@@ -138,7 +145,18 @@ of each tier.
 ## Savings report
 
 - The Savings page shows the savings report of the workspace.
-- The report covers the jobs of all the organizations of the workspace.
+- The report covers the jobs of the private repositories of all the
+  organizations of the workspace.
+- The report leaves out the jobs of public repositories: their starts,
+  their minutes, their costs on each alternative, and their Boat cost.
+- The report says how many jobs of public repositories it leaves out.
+- The cost of the own machines and the price of the tier stay whole.
+- **Decision:** the report leaves out the jobs of public repositories.
+  Rejected: the same report for every job, because GitHub-hosted standard
+  runners are free for public repositories, so the savings would mislead.
+  Rejected: a share of the machine cost and the tier price for public
+  jobs, because no fair share exists. Reason: the report stays a
+  conservative claim.
 - **Decision:** one savings report covers the whole workspace, which pays
   one price. Rejected: a report for each organization with a share of the
   price. Reason: every organization of the workspace uses the same machines
@@ -184,7 +202,10 @@ of each tier.
   Rejected: a fixed 30 days, 365 divided by 12, mixed bases, and billing
   periods. Reason: the same date then has the same cost in every range.
 - The Boat cost counts the same [sandboxes](overflow.md#terms) as the
-  [spend limit](overflow.md#spend-limit), for the days of the range.
+  [spend limit](overflow.md#spend-limit), for the days of the range, except
+  the sandboxes of public repositories.
+- The spend limit still counts the sandboxes of public repositories, also
+  the sandbox of a refused job.
 - Boat start fees count at the highest published price, as the spend limit
   counts them.
 - The savings against an alternative are its cost minus the cost with

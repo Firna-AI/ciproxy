@@ -8,11 +8,7 @@
 import type { paths } from "../../../api/index.ts";
 import type { ApiClient } from "./client.ts";
 import { parseSuccess } from "./parse-session.ts";
-import type {
-  LabelInput,
-  RepositorySelection,
-  WorkspaceRole,
-} from "./schema.ts";
+import type { LabelInput, RepositoryPolicy, WorkspaceRole } from "./schema.ts";
 import {
   parseLabel,
   parseLabelFit,
@@ -123,7 +119,7 @@ export function createSettingsEndpoints(client: ApiClient) {
     saveRepositories: (
       workspaceId: string,
       organizationId: string,
-      selection: RepositorySelection,
+      policy: RepositoryPolicy,
     ) =>
       client.change(
         "PUT",
@@ -132,7 +128,7 @@ export function createSettingsEndpoints(client: ApiClient) {
           organization(workspaceId, organizationId),
         ),
         parseSuccess,
-        selection,
+        policy,
       ),
     takeOut: (workspaceId: string, organizationId: string) =>
       client.change(

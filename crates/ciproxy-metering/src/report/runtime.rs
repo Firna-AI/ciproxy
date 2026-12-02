@@ -15,7 +15,9 @@ use crate::report::range::{DateRange, midnight};
 /// Compute per-size totals from job facts, clipping runtime to UTC date overlap.
 ///
 /// Starts belong to the taken-at date. A duplicate job identifier counts once.
-/// Running jobs stop at the explicit observation time.
+/// Running jobs stop at the explicit observation time. A refused job adds
+/// nothing. A trusted public-pool job adds only its start to
+/// `public_starts`, because the savings report leaves out public jobs.
 pub fn daily_totals(jobs: &[UsageJob], range: DateRange, at: DateTime<Utc>) -> Vec<DailyTotal> {
     let mut days = Vec::new();
     let mut day = range.from;
@@ -28,10 +30,16 @@ pub fn daily_totals(jobs: &[UsageJob], range: DateRange, at: DateTime<Utc>) -> V
         let mut sizes: BTreeMap<(u32, u64, u64), SizeTotal> = BTreeMap::new();
         let mut seen = BTreeSet::new();
         for job in jobs {
-            if !seen.insert(job.key()) || job.started_at > at {
+            if !seen.insert(job.key()) || job.started_at > at || !job.is_start() {
                 continue;
             }
             let starts = u64::from(job.started_at >= from && job.started_at < midnight(next));
+            if job.public {
+                if starts > 0 {
+                    total(&mut sizes, job.size).public_starts += starts;
+                }
+                continue;
+            }
             let minutes = match job.completion {
                 Completion::Running => elapsed_minutes(job.started_at.max(from), at.min(until)),
                 Completion::Finished(finished) => {
@@ -42,13 +50,7 @@ pub fn daily_totals(jobs: &[UsageJob], range: DateRange, at: DateTime<Utc>) -> V
             if starts == 0 && minutes == Decimal::ZERO {
                 continue;
             }
-            let total = sizes
-                .entry(size_key(job.size))
-                .or_insert_with(|| SizeTotal {
-                    size: job.size,
-                    machines: LocationTotals::default(),
-                    boat: LocationTotals::default(),
-                });
+            let total = total(&mut sizes, job.size);
             let location = match job.place {
                 JobPlace::Machine => &mut total.machines,
                 JobPlace::Boat => &mut total.boat,
@@ -96,6 +98,7 @@ pub fn accounting_deltas(
         .filter(|change| {
             change.machine_starts != 0
                 || change.boat_starts != 0
+                || change.public_starts != 0
                 || change.machine_minutes != Decimal::ZERO
                 || change.boat_minutes != Decimal::ZERO
         })
@@ -115,7 +118,8 @@ pub fn removal_deltas(
     ) {
         add_changes(&mut changes, total, -1);
     }
-    let starts = if previous.job.started_at >= midnight(range.from)
+    let starts = if previous.job.is_start()
+        && previous.job.started_at >= midnight(range.from)
         && previous.job.started_at < midnight(range.until)
         && previous.job.started_at <= previous.observed_at
     {
@@ -130,6 +134,9 @@ pub fn removal_deltas(
 }
 
 /// Correct exact taken-at counts without retaining job or organization identity.
+///
+/// A refused job is no start, so it adds and removes nothing. A trusted
+/// public-pool job is a start.
 pub fn start_deltas(
     previous: Option<&AccountedJob>,
     current: &AccountedJob,
@@ -137,7 +144,8 @@ pub fn start_deltas(
 ) -> Vec<StartTotal> {
     let mut changes: BTreeMap<_, i64> = BTreeMap::new();
     let within = |job: &AccountedJob| {
-        job.job.started_at >= midnight(range.from)
+        job.job.is_start()
+            && job.job.started_at >= midnight(range.from)
             && job.job.started_at < midnight(range.until)
             && job.job.started_at <= job.observed_at
     };
@@ -180,12 +188,23 @@ fn add_changes(
                 machine_minutes: Decimal::ZERO,
                 boat_starts: 0,
                 boat_minutes: Decimal::ZERO,
+                public_starts: 0,
             });
         delta.machine_starts += direction * size.machines.starts as i64;
         delta.machine_minutes += Decimal::from(direction) * size.machines.minutes;
         delta.boat_starts += direction * size.boat.starts as i64;
         delta.boat_minutes += Decimal::from(direction) * size.boat.minutes;
+        delta.public_starts += direction * size.public_starts as i64;
     }
+}
+
+fn total(sizes: &mut BTreeMap<(u32, u64, u64), SizeTotal>, size: VmSize) -> &mut SizeTotal {
+    sizes.entry(size_key(size)).or_insert_with(|| SizeTotal {
+        size,
+        machines: LocationTotals::default(),
+        boat: LocationTotals::default(),
+        public_starts: 0,
+    })
 }
 
 fn size_key(size: VmSize) -> (u32, u64, u64) {
@@ -195,3 +214,7 @@ fn size_key(size: VmSize) -> (u32, u64, u64) {
 #[cfg(test)]
 #[path = "../_tests_/runtime_tests.rs"]
 mod runtime_tests;
+
+#[cfg(test)]
+#[path = "../_tests_/public_jobs_tests.rs"]
+mod public_jobs_tests;

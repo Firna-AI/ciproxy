@@ -18,10 +18,13 @@ static void Require(bool value, string label)
 var scenario = args.Single();
 var jobId = "7092f54e-439d-4884-94e2-84685b20d905";
 var message = JsonConvert.DeserializeObject<AgentJobRequestMessage>(new JObject {
-    ["JobId"] = jobId, ["Steps"] = new JArray(),
+    ["JobId"] = jobId, ["Steps"] = new JArray(), ["JobDisplayName"] = "build", ["JobName"] = "build",
+    ["Plan"] = new JObject { ["ScopeIdentifier"] = Guid.NewGuid(), ["PlanType"] = "actions", ["PlanId"] = Guid.NewGuid(), ["Version"] = 8 },
+    ["Timeline"] = new JObject { ["Id"] = Guid.NewGuid() },
+    ["ContextData"] = new JObject { ["github"] = new JObject { ["t"] = 2 } },
     ["Resources"] = new JObject { ["Endpoints"] = new JArray { new JObject {
         ["Name"] = "SystemVssConnection", ["Url"] = "https://runtime.example/",
-        ["Authorization"] = new JObject { ["Parameters"] = new JObject { ["AccessToken"] = "fixture-original-token" } },
+        ["Authorization"] = new JObject { ["Scheme"] = "OAuth", ["Parameters"] = new JObject { ["AccessToken"] = "fixture-original-token" } },
         ["Data"] = new JObject { ["CacheServerUrl"] = "https://cache.example/", ["ResultsServiceUrl"] = "https://results.example/" }
     } } },
     ["Variables"] = new JObject { ["actions_cache_mode"] = new JObject { ["Value"] = "read" } }
@@ -43,6 +46,11 @@ if (scenario == "connect_error") AppDomain.CurrentDomain.FirstChanceException +=
 else { listener.Bind(new UnixDomainSocketEndPoint(path)); listener.Listen(4); }
 try
 {
+    if (scenario == "refused")
+    {
+        await RefusedJobProof.RunAsync(message, listener, jobId, socketDirectory);
+        return;
+    }
     var arguments = hook.GetParameters().Length == 1
         ? new object[] { message }
         : new object[] { message, cancellation.Token };
@@ -90,12 +98,13 @@ try
     Require(replay["runtime"]!["permissions"]!.Value<bool>("write") == false, "retry retains the original rights");
     var decision = scenario == "connect_error" ? "github_only" : "cache_ready";
     var reply = new JObject {
-        ["handoff_protocol_version"] = 2, ["job_id"] = jobId, ["decision"] = decision,
+        ["handoff_protocol_version"] = 3, ["job_id"] = jobId, ["decision"] = decision,
         ["proxy_url"] = "http://172.17.0.1:8230/"
     };
     await secondStream.WriteAsync(Encoding.UTF8.GetBytes(reply.ToString(Formatting.None) + "\n"));
     await steps;
     Require(stepsStarted, "a matching host decision must release steps");
+    Require(((Task<string>)prepare).Result == null, "a released job has no refusal");
     Require(message.Resources.Endpoints[0].Data["ResultsServiceUrl"] ==
         (decision == "github_only" ? "https://results.example/" : "http://172.17.0.1:8230/"),
         "the released assignment must use the host-selected route");

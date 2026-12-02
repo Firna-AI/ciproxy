@@ -105,6 +105,14 @@ runs on own machines.
 - **Decision:** each job runs in a fresh VM. Rejected: a VM that runs
   several jobs, because a job must not read the secrets or the files of
   another job.
+- A job VM reaches public IPv4 addresses on the internet.
+- A job VM cannot reach IPv6, private networks, metadata addresses, other
+  job VMs, or the host of its machine.
+- The one exception is the machine cache of its own job VM.
+- So the code of a job cannot reach the network of the customer, also when
+  the machine can reach it.
+- The [VM network guide](../../crates/ciproxy-agent/host-preparation.md#vm-network)
+  gives the firewall rules.
 
 ## The image
 
