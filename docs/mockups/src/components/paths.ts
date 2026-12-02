@@ -173,6 +173,7 @@ export const paths = {
   addMacosLabel: "app/settings/macos/add-label",
   editMacosLabel: "app/settings/macos/edit-label",
   addRule: "app/settings/labels-from-jobs/add-rule",
+  ruleAdded: "app/settings/labels-from-jobs/rule-added",
   prefixRefused: "app/settings/labels-from-jobs/prefix-refused",
   editStartingRule: "app/settings/labels-from-jobs/edit-starting-rule",
   labelsFromJobsOff: "app/settings/labels-from-jobs/switch-off",

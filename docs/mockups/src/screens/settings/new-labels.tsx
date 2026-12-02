@@ -1,11 +1,14 @@
 // The New labels section of the Labels tab: the switch "Create labels from
 // jobs" and the prefix rules. While the switch is on, a job that asks for a
 // missing label that starts with ciproxy gets it, as a copy of the template of
-// the rule with the longest prefix that the name starts with. While it is
-// off, Jobs names such a label, and ciproxy creates none. Add rule and each
-// rule row open the rule dialog. The caption under the section says what a
-// new label copies, also from a deleted template when a rule has one, and that
-// ciproxy removes it after 30 days without a job.
+// the rule with the longest prefix that the name starts with, also when
+// ciproxy removed that label before. While it is off, Jobs names such a label,
+// and ciproxy creates none. The help of the switch is the one text that says
+// what the switch does. Add rule and a rule row open the rule dialog when the
+// scene of the page names its screen, and are plain buttons otherwise. The
+// caption under the section says what a new label copies, also from a deleted
+// template when a rule has one, and that ciproxy removes it after 30 days
+// without a job, which holds with the switch on and off.
 
 import { Plus } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
@@ -14,26 +17,31 @@ import { Switch } from "@firna/ui/switch";
 import { Action, LinkAction, noop } from "../../components/actions.tsx";
 import { LoadingRows } from "../../components/data-table.tsx";
 import { Panel } from "../../components/page.tsx";
-import type { CataloguePath } from "../../components/paths.ts";
 import { removalDays, type PrefixRule } from "../../fixtures/label-rules.ts";
-import { fromDeletedTemplate, RuleList, type RuleLinks } from "./rule-list.tsx";
+import type { DialogPages } from "./dialog-pages.ts";
+import {
+  fromDeletedTemplate,
+  RuleList,
+  type RuleDialogs,
+} from "./rule-list.tsx";
 import "./new-labels.css";
 
-/** The New labels section of one state of the Labels tab. */
+/** The New labels section of one page of the Labels tab. */
 export type NewLabelsScene = {
   rules: readonly PrefixRule[];
   /** The switch "Create labels from jobs" is on. */
   on: boolean;
   /** The add dialog that Add rule opens, when it has a screen. */
-  add?: CataloguePath;
-  links: RuleLinks;
+  add?: DialogPages;
+  /** The dialog that the row of each prefix opens, when it has a screen. */
+  edits: RuleDialogs;
 };
 
 const switchLabel = "Create labels from jobs";
 
-function AddRule({ to }: { to?: CataloguePath }) {
-  return to ? (
-    <LinkAction to={to} size="sm" icon={Plus}>
+function AddRule({ dialog }: { dialog?: DialogPages }) {
+  return dialog ? (
+    <LinkAction to={dialog.screen} size="sm" icon={Plus}>
       Add rule
     </LinkAction>
   ) : (
@@ -50,7 +58,8 @@ function SwitchRow({ on }: { on: boolean }) {
         <span className="strong">{switchLabel}</span>
         <span className="caption">
           When a job asks for a missing label that starts with{" "}
-          <span className="inline-code">ciproxy</span>, ciproxy adds it.
+          <span className="inline-code">ciproxy</span>, ciproxy adds it. A label
+          that ciproxy removed comes back the same way.
         </span>
       </span>
       <Switch
@@ -74,7 +83,7 @@ export function NewLabelsPanel({
   const deleted = scene.rules.some((rule) => rule.templateDeleted);
   return (
     <>
-      <Panel title="New labels" flush action={<AddRule to={scene.add} />}>
+      <Panel title="New labels" flush action={<AddRule dialog={scene.add} />}>
         {loading ? (
           <LoadingRows count={2} />
         ) : (
@@ -83,7 +92,7 @@ export function NewLabelsPanel({
             <RuleList
               viewport={viewport}
               rules={scene.rules}
-              links={scene.links}
+              dialogs={scene.edits}
             />
           </>
         )}
@@ -92,8 +101,7 @@ export function NewLabelsPanel({
         A new label copies the template of the longest prefix that its name
         starts with: the platform, the size, and where its jobs run.{" "}
         {deleted ? `${fromDeletedTemplate} ` : null}ciproxy removes a label that
-        it added after {removalDays} days without a job, and adds it again when
-        a job asks for it.
+        it added after {removalDays} days without a job.
       </p>
     </>
   );

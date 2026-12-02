@@ -6,21 +6,24 @@
 // the template, and names match without case. Every workspace starts with the
 // rules ciproxy and ciproxy-macos, which keep their prefix and stay. A rule
 // keeps a template label that was deleted, and new labels get the platform
-// and the size that the deleted label had. ciproxy removes a label that it
-// created after 30 days without a job: from its newest job, or from its
-// creation while no job ran. The labels from jobs are a what-if of 18
-// November, 14:32, in which mokly-ai uses the feature since 3 November.
+// and the size that the deleted label had. A label from a job keeps its job
+// and its template as ciproxy copied it, so a later change of the rules or of
+// the template changes neither. ciproxy removes a label that it created after
+// 30 days without a job: from its newest job, or from its creation while no
+// job ran. The labels from jobs are a what-if of 18 November, 14:32, in which
+// mokly-ai uses the feature since 3 November.
 
 import { formatDay } from "./format.ts";
 import type { Repo } from "./jobs.ts";
+import type { Platform } from "./platform.ts";
 import {
   boatOnlyLabel,
   labelNamed,
   macosLabel,
   spaceRefusal,
-  type JobOrigin,
   type Label,
 } from "./settings.ts";
+import type { Size } from "./sizes.ts";
 
 /** New labels whose name starts with the prefix copy the template label. */
 export type PrefixRule = {
@@ -80,10 +83,7 @@ export const deletedTemplateRules: readonly PrefixRule[] = [
 ];
 
 /** The rule of a new label: the longest prefix that its name starts with. */
-export function ruleFor(
-  name: string,
-  rules: readonly PrefixRule[],
-): PrefixRule {
+function ruleFor(name: string, rules: readonly PrefixRule[]): PrefixRule {
   const lower = name.toLowerCase();
   const [rule] = rules
     .filter((entry) => lower.startsWith(entry.prefix.toLowerCase()))
@@ -92,30 +92,62 @@ export function ruleFor(
   return rule;
 }
 
+/** A template label as ciproxy copied it: its name, platform, and size. */
+export type CopiedTemplate = Size & { name: string; platform: Platform };
+
+/**
+ * The job that ciproxy created a label for: its repository and workflow, the
+ * template that ciproxy copied for it, and the times from which ciproxy
+ * counts the removal of the label.
+ */
+export type JobOrigin = {
+  repo: Repo;
+  workflow: string;
+  /** The template at the creation of the label, as ciproxy copied it. */
+  template: CopiedTemplate;
+  createdAt: Date;
+  /** The time of the newest job of the label; none while no job ran. */
+  lastJobAt?: Date;
+};
+
+/** A label that ciproxy created for a job, which always has its origin. */
+export type LabelFromJob = Label & { origin: JobOrigin };
+
 /** A time of November 2026 in UTC. */
 function november(day: number, hour: number, minute: number): Date {
   return new Date(Date.UTC(2026, 10, day, hour, minute));
 }
 
-/** A label that ciproxy created for a job, as a copy of its template. */
-function fromJob(name: string, jobs: number, origin: JobOrigin): Label {
+/** The name, the platform, and the size that ciproxy copies of a template. */
+function copyOf(template: Label): CopiedTemplate {
+  const { name, platform, vcpu, memoryGb, freeDiskGb } = template;
+  return { name, platform, vcpu, memoryGb, freeDiskGb };
+}
+
+/**
+ * A label that ciproxy created for a job, as a copy of the template of the
+ * rule of its name. Its origin keeps the template as ciproxy copied it.
+ */
+function fromJob(
+  name: string,
+  jobs: number,
+  job: Omit<JobOrigin, "template">,
+): LabelFromJob {
   const { template } = ruleFor(name, rulesWithLarge);
+  const origin = { ...job, template: copyOf(template) };
   return { ...template, name, jobs, origin };
 }
 
-/** The job of E2E in mokly-ai/mokly that asked for ciproxy-large-e2e. */
-export const newLabelOrigin: JobOrigin = {
+/**
+ * A job of E2E in mokly-ai/mokly asked for ciproxy-large-e2e at 14:05, so
+ * ciproxy created it as a copy of ciproxy-large. Its newest job ran at 14:28.
+ */
+export const newLabel: LabelFromJob = fromJob("ciproxy-large-e2e", 4, {
   repo: "mokly",
   workflow: "E2E",
   createdAt: november(18, 14, 5),
   lastJobAt: november(18, 14, 28),
-};
-
-/**
- * A job asked for ciproxy-large-e2e at 14:05, so ciproxy created it as a copy
- * of ciproxy-large. Its newest job ran at 14:28.
- */
-export const newLabel: Label = fromJob("ciproxy-large-e2e", 4, newLabelOrigin);
+});
 
 /**
  * The labels that ciproxy created for jobs. The newest job of ciproxy-evals

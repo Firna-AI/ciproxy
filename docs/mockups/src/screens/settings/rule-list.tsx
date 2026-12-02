@@ -3,9 +3,10 @@
 // platform and the size that new labels copy. A rule whose template label was
 // deleted marks it Deleted and says what new labels get: the saved platform
 // and size of the deleted label. A whole row opens the dialog of its rule, so
-// the row has no Edit button. A row whose dialog has no screen keeps the same
-// look without the link. The rules sort by prefix, so ciproxy comes first;
-// the order does not decide which rule applies.
+// the row has no Edit button. A row whose dialog has no screen over the same
+// page keeps the same look, with the chevron, without the link. The rules
+// sort by prefix, so ciproxy comes first; the order does not decide which
+// rule applies.
 
 import { ChevronRight } from "lucide-react";
 import { MockLink, type Viewport } from "@mokly/mokly";
@@ -14,6 +15,7 @@ import { DataTable, type Column } from "../../components/data-table.tsx";
 import type { CataloguePath } from "../../components/paths.ts";
 import { Tag } from "../../components/status.tsx";
 import type { PrefixRule } from "../../fixtures/label-rules.ts";
+import type { DialogPages } from "./dialog-pages.ts";
 import { byCharacterCode, labelText } from "./label-list.tsx";
 
 const columns: readonly Column[] = [
@@ -22,8 +24,8 @@ const columns: readonly Column[] = [
   { key: "open", label: "", width: 48, align: "right" },
 ];
 
-/** The dialog of each prefix whose dialog has a screen. */
-export type RuleLinks = Readonly<Record<string, CataloguePath>>;
+/** The dialog that the row of each prefix opens, when it has a screen. */
+export type RuleDialogs = Readonly<Record<string, DialogPages>>;
 
 /**
  * What a new label gets from a deleted template, for the captions of the
@@ -64,10 +66,10 @@ function PrefixCell({ rule, to }: { rule: PrefixRule; to?: CataloguePath }) {
   );
 }
 
-function cell(rule: PrefixRule, key: string, links: RuleLinks) {
+function cell(rule: PrefixRule, key: string, dialogs: RuleDialogs) {
   switch (key) {
     case "prefix":
-      return <PrefixCell rule={rule} to={links[rule.prefix]} />;
+      return <PrefixCell rule={rule} to={dialogs[rule.prefix]?.screen} />;
     case "template":
       return <TemplateCell rule={rule} />;
     default:
@@ -102,11 +104,11 @@ function RuleCard({ rule, to }: { rule: PrefixRule; to?: CataloguePath }) {
 export function RuleList({
   viewport,
   rules,
-  links,
+  dialogs,
 }: {
   viewport: Viewport;
   rules: readonly PrefixRule[];
-  links: RuleLinks;
+  dialogs: RuleDialogs;
 }) {
   const ordered = [...rules].sort((a, b) =>
     byCharacterCode(a.prefix, b.prefix),
@@ -118,7 +120,7 @@ export function RuleList({
           columns={columns}
           rows={ordered}
           rowKey={(rule) => rule.prefix}
-          cell={(rule, key) => cell(rule, key, links)}
+          cell={(rule, key) => cell(rule, key, dialogs)}
         />
       </div>
     );
@@ -127,7 +129,7 @@ export function RuleList({
     <ul className="rule-cards">
       {ordered.map((rule) => (
         <li key={rule.prefix}>
-          <RuleCard rule={rule} to={links[rule.prefix]} />
+          <RuleCard rule={rule} to={dialogs[rule.prefix]?.screen} />
         </li>
       ))}
     </ul>

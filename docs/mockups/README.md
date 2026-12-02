@@ -81,16 +81,26 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   their pages show an unknown request and the VM that ran each job.
 - The Labels tab of Settings ends with New labels: the switch Create labels
   from jobs and the prefix rules, with the two rules that every workspace
-  starts with, ciproxy and ciproxy-macos. Labels from jobs are what-ifs of 18
-  November, 14:32, in `label-rules.ts`: mokly-ai creates labels from jobs since
-  3 November, and Cal Moore added the rule ciproxy-large. In the list and in
-  its edit dialog, each label that ciproxy created for a job names the
-  workflow and the repository of the job, and the day of its removal, 30 days
-  after its newest job, or after its creation while no job ran. Jobs tells of
-  a new label and of each name that ciproxy could not create, with the refusal
-  of GitHub for a refused name. In a second what-if, an Admin deleted
-  ciproxy-16vcpu, the template of the rule ciproxy-render, and the rule keeps
-  its platform and size.
+  starts with, ciproxy and ciproxy-macos. Add rule of the main list adds the
+  rule ciproxy-large, and the list after it shows the new rule. Labels from
+  jobs are what-ifs of 18 November, 14:32, in `label-rules.ts`: mokly-ai
+  creates labels from jobs since 3 November, and Cal Moore added the rule
+  ciproxy-large. In the list and in its edit dialog, each label that ciproxy
+  created for a job names the workflow and the repository of the job, and the
+  day of its removal, 30 days after its newest job, or after its creation
+  while no job ran. Each such label keeps the name, the platform, and the size
+  of its template as ciproxy copied them, and the notice of a new label on
+  Jobs names that copy. Jobs tells of a new label and of each name that
+  ciproxy could not create, with the refusal of GitHub for a refused name. In
+  a second what-if, an Admin deleted ciproxy-16vcpu, the template of the rule
+  ciproxy-render, and the rule keeps its platform and size.
+- Each state of the Labels tab has one scene record in
+  `src/screens/settings/labels-scenes.tsx`. A dialog opens over the page that
+  opens it, so the list behind it and its Cancel match that page. A control of
+  a state of labels from jobs opens only a dialog over the same page, and
+  every other control of such a state is a plain button. The lists that were
+  there before labels from jobs keep their links, also where a link opens a
+  dialog over the main list.
 - A machine that gets its first job image takes no job until the image is
   ready. Every page that shows such a machine says so: the machine list and
   the machine page show it as Preparing, and Setup and Add a machine show it
@@ -308,12 +318,23 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   other mockup file repeats the rule or that size.
 - `src/fixtures/label-rules.ts`: labels from jobs. It holds the prefix rules,
   the rule of a name, which is the longest prefix that the name starts with,
-  the labels that ciproxy created for jobs with the day of their removal, and
-  the names that jobs asked for and ciproxy did not create.
-  `src/screens/settings/new-labels.tsx` shows the switch and the rules on the
-  Labels tab, `rule-dialog.tsx` adds or edits a rule, and
-  `new-labels-scenes.ts` gives the section of each state. The notices of these
-  labels on Jobs come from `src/screens/jobs/label-job-notices.tsx`.
+  the labels that ciproxy created for jobs with their origin, and the names
+  that jobs asked for and ciproxy did not create. The origin of a label names
+  its job, the template as ciproxy copied it, and the times that give the day
+  of its removal. `src/screens/settings/new-labels.tsx` shows the switch and
+  the rules on the Labels tab, `rule-dialog.tsx` adds or edits a rule, and
+  `new-labels-scenes.ts` gives the New labels section of each page and the
+  rule dialogs that it opens. The notices of these labels on Jobs come from
+  `src/screens/jobs/label-job-notices.tsx`.
+- `src/screens/settings/labels-scenes.tsx`: the scene of each state of the
+  Labels tab: a page of `labels-pages.ts`, or a page with a dialog over it.
+  A page holds the labels, the Boat account, the machines that decide the
+  fit, the banner, the open requests of the Members tab, and the New labels
+  section. It names the dialog that each of its controls opens, with the
+  pages of `dialog-pages.ts`: the screen of the dialog, the page of Cancel,
+  and the page after the save. Without a save page, the save button is a
+  plain button. The label dialog counts the fit on the machines and the Boat
+  account of its page, and the rule dialog offers the labels of its page.
 - `src/fixtures/machines.ts`: the own machines of each moment. The machine
   cache and the Docker disks of a machine each hold the figures that it
   measured, or no figures when they are unavailable. A screen shows an

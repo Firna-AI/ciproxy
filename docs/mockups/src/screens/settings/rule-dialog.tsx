@@ -8,37 +8,38 @@
 // and the size that new labels get. A rule keeps a template label that was
 // deleted: the picker shows it as the current choice, marked Deleted, beside
 // the labels of the workspace, and the hint gives its saved platform and size.
-// The caption then says where the jobs of a label from it run.
+// The caption then says where the jobs of a label from it run. The scene of
+// the page under the dialog gives the labels of the picker and the pages of
+// Cancel and the save.
 
 import { DropdownSelector } from "@firna/ui/dropdown";
 
 import { Action, LinkAction, noop } from "../../components/actions.tsx";
 import { Dialog } from "../../components/dialog.tsx";
 import { TextField } from "../../components/fields.tsx";
-import { paths, type CataloguePath } from "../../components/paths.ts";
 import {
-  automaticLabels,
   ciproxyRule,
   deletedTemplateRule,
   largeRule,
   type PrefixRule,
 } from "../../fixtures/label-rules.ts";
-import { labelNamed, labels, type Label } from "../../fixtures/settings.ts";
+import { labelNamed, type Label } from "../../fixtures/settings.ts";
+import type { DialogPages } from "./dialog-pages.ts";
 import { labelText, listOrder } from "./label-list.tsx";
 import { fromDeletedTemplate } from "./rule-list.tsx";
 
+/** The rule that a dialog shows, and whether it adds or edits it. */
 export type RuleDialogMode =
   "add" | "prefix-refused" | "edit-starting" | "edit" | "edit-deleted";
+
+/** A rule dialog over a page: the rule that it shows, and its pages. */
+export type RuleDialogRecord = DialogPages & { mode: RuleDialogMode };
 
 type RuleCopy = {
   /** The rule as the dialog shows it, before the save. */
   rule: PrefixRule;
   /** The dialog edits a rule; otherwise it adds one. */
   edits: boolean;
-  /** The list behind the dialog, where Cancel and the save return. */
-  list: CataloguePath;
-  /** The labels of the workspace, which the template picker offers. */
-  labels: readonly Label[];
   /** The refusal of a prefix that does not start with ciproxy. */
   prefixError?: string;
 };
@@ -50,42 +51,29 @@ const e2eDraft: PrefixRule = {
 };
 
 const dialogs: Record<RuleDialogMode, RuleCopy> = {
-  add: { rule: largeRule, edits: false, list: paths.settings, labels },
+  add: { rule: largeRule, edits: false },
   "prefix-refused": {
     rule: e2eDraft,
     edits: false,
-    list: paths.settings,
-    labels,
     prefixError: `Every prefix starts with ciproxy. Use ciproxy-${e2eDraft.prefix} instead.`,
   },
-  "edit-starting": {
-    rule: ciproxyRule,
-    edits: true,
-    list: paths.settings,
-    labels,
-  },
-  edit: {
-    rule: largeRule,
-    edits: true,
-    list: paths.automaticLabels,
-    labels: [...labels, ...automaticLabels],
-  },
-  "edit-deleted": {
-    rule: deletedTemplateRule,
-    edits: true,
-    list: paths.deletedTemplate,
-    labels,
-  },
+  "edit-starting": { rule: ciproxyRule, edits: true },
+  edit: { rule: largeRule, edits: true },
+  "edit-deleted": { rule: deletedTemplateRule, edits: true },
 };
 
+/** The rule that a dialog shows before the save, for the page after it. */
+export function ruleDraft(mode: RuleDialogMode): PrefixRule {
+  return dialogs[mode].rule;
+}
+
 /** The choices of the picker: a deleted template stays the current choice. */
-function templateOptions(copy: RuleCopy) {
-  const active = [...copy.labels].sort(listOrder).map((label) => ({
+function templateOptions(rule: PrefixRule, labels: readonly Label[]) {
+  const active = [...labels].sort(listOrder).map((label) => ({
     value: label.name,
     label: label.name,
     secondary: labelText(label),
   }));
-  const { rule } = copy;
   if (!rule.templateDeleted) return active;
   const deleted = { value: rule.template.name, label: rule.template.name };
   return [{ ...deleted, secondary: "Deleted" }, ...active];
@@ -123,20 +111,28 @@ function PrefixField({ copy }: { copy: RuleCopy }) {
   );
 }
 
-function TemplateField({ copy }: { copy: RuleCopy }) {
+function TemplateField({
+  rule,
+  labels,
+}: {
+  rule: PrefixRule;
+  labels: readonly Label[];
+}) {
   return (
     <DropdownSelector
       variant="field"
       label="Template"
-      options={templateOptions(copy)}
-      value={copy.rule.template.name}
+      options={templateOptions(rule, labels)}
+      value={rule.template.name}
       onValueChange={noop}
-      hint={templateHint(copy.rule)}
+      hint={templateHint(rule)}
     />
   );
 }
 
-function Footer({ copy }: { copy: RuleCopy }) {
+/** Cancel, and the save, which opens the save page or acts in place. */
+function Footer({ copy, pages }: { copy: RuleCopy; pages: DialogPages }) {
+  const save = copy.edits ? "Save rule" : "Add rule";
   return (
     <>
       {copy.edits && !copy.rule.starting ? (
@@ -144,31 +140,38 @@ function Footer({ copy }: { copy: RuleCopy }) {
           <Action tone="danger">Remove rule</Action>
         </span>
       ) : null}
-      <LinkAction to={copy.list} tone="ghost">
+      <LinkAction to={pages.cancel} tone="ghost">
         Cancel
       </LinkAction>
-      {copy.prefixError ? (
-        <Action tone="primary" disabled>
-          Add rule
-        </Action>
-      ) : (
-        <LinkAction to={copy.list} tone="primary">
-          {copy.edits ? "Save rule" : "Add rule"}
+      {pages.save && !copy.prefixError ? (
+        <LinkAction to={pages.save} tone="primary">
+          {save}
         </LinkAction>
+      ) : (
+        <Action tone="primary" disabled={copy.prefixError !== undefined}>
+          {save}
+        </Action>
       )}
     </>
   );
 }
 
-export function RuleDialog({ mode }: { mode: RuleDialogMode }) {
-  const copy = dialogs[mode];
+export function RuleDialog({
+  dialog,
+  labels,
+}: {
+  dialog: RuleDialogRecord;
+  /** The labels of the page, which the template picker offers. */
+  labels: readonly Label[];
+}) {
+  const copy = dialogs[dialog.mode];
   return (
     <Dialog
       title={copy.edits ? `Edit the rule ${copy.rule.prefix}` : "Add a rule"}
-      footer={<Footer copy={copy} />}
+      footer={<Footer copy={copy} pages={dialog} />}
     >
       <PrefixField copy={copy} />
-      <TemplateField copy={copy} />
+      <TemplateField rule={copy.rule} labels={labels} />
       <p className="caption">
         {copy.rule.templateDeleted
           ? fromDeletedTemplate

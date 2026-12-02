@@ -164,9 +164,13 @@ My calls, 23 November 2026:
   label list show it.
 - **Missing labels.** ciproxy records each `ciproxy` name that it could
   not create, with the reason, the repository, the workflow, the last time
-  that it saw the name, and a count. A Jobs notice shows each record until
-  the label exists or 24 hours pass after its last job. Reason: GitHub
-  cancels the job after 24 hours.
+  that it saw the name, and a count. A Jobs notice shows each record. The
+  notice ends 24 hours after the last job of the record. When the switch is
+  off or GitHub refused the name, the notice also ends when the label
+  exists. When the job names a `ciproxy` label beside other labels, the
+  notice ends only after the 24 hours, also when the label exists. Reason:
+  GitHub cancels the job after 24 hours, and GitHub never gives a job with
+  more than one label to a ciproxy runner.
 - **Lost deliveries.** The `workflow_job` event joins the event list of
   the webhook recovery in `crates/ciproxy-github/src/redelivery.rs`.
   Recovery skips a `workflow_job` delivery older than 24 hours. Reason: a
@@ -200,8 +204,12 @@ options check found that the decisions and the calls above settle each one:
   picker keeps the deleted label as the current choice. Reason: Decision
   6E.
 - **Template of a label from a job.** The origin of a label from a job also
-  keeps the template label that it copied. Reason: the notice names the
-  template, and the rules can change later.
+  keeps its template: the name, the platform, and the size of the template
+  as ciproxy copied them at creation. The notice of the new label shows
+  these copied values, not the current size of the template. Reason: the
+  notice names the template and its size, and the rules and the template
+  can change later. The first review of pull request #152 added the copied
+  values.
 - **Origin and removal day.** The label list and the edit dialog of a label
   from a job name the workflow and the repository of its job, and its
   removal day, as "Removed on 18 December unless a job uses it". The dialog
@@ -231,10 +239,10 @@ options check found that the decisions and the calls above settle each one:
   [Custom labels](../docs/protocol/labels.md#custom-labels) says.
 - **Labels beside other labels.** A job that names a `ciproxy` label beside
   other labels gets the warning also when the workspace has that label.
-  That warning ends 24 hours after its newest job. The design call "Events"
-  ignores only a job whose one label exists. Reason: GitHub never gives
-  such a job to a ciproxy runner, as the design call "One label for each
-  job" says.
+  The design call "Missing labels" says when that warning ends. The design
+  call "Events" ignores only a job whose one label exists. Reason: GitHub
+  never gives such a job to a ciproxy runner, as the design call "One label
+  for each job" says.
 - **One wake for every new label.** The way to wake a waiting job that
   Milestone 9 builds lives in the one create path, so it also serves a
   label that an Admin adds. Reason: Decision 8 covers each job that waits
@@ -345,10 +353,11 @@ Depends on: 2
 
 - [ ] Add a migration: the workspace switch on the settings row, the
       prefix rule table, the label origin columns, and the missing label
-      table. The origin of a label from a job keeps its template label, and
-      a missing label of a refused name keeps the refusal of GitHub. Seed
-      the two starting rules for each workspace. Make the unique index of
-      active label names use the lower-case name.
+      table. The origin of a label from a job keeps the name, the platform,
+      and the size of its template as ciproxy copied them, and a missing
+      label of a refused name keeps the refusal of GitHub. Seed the two
+      starting rules for each workspace. Make the unique index of active
+      label names use the lower-case name.
 - [ ] Add the starting rules where `default_labels` in
       `crates/ciproxy-github/src/app/installation.rs` makes the default
       labels.

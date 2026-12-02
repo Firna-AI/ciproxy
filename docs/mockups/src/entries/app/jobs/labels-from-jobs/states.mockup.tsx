@@ -24,7 +24,7 @@ export const newLabel = defineScreen({
   slug: "new-label",
   title: "A new label from a job",
   description:
-    "The what-if of labels from jobs at 14:32 on 18 November. At 14:05, a job of E2E in mokly-ai/mokly asked for ciproxy-large-e2e, which the workspace lacked. The rule ciproxy-large picked ciproxy-large as the template, so ciproxy created the label as its copy. The notice names the label, its template with the platform and the size, and the workflow and the repository of the job. Edit label opens the dialog of the label for an Admin.",
+    "The what-if of labels from jobs at 14:32 on 18 November. At 14:05, a job of E2E in mokly-ai/mokly asked for ciproxy-large-e2e, which the workspace lacked. The rule ciproxy-large picked ciproxy-large as the template, so ciproxy created the label as its copy. The notice names the label, its template with the platform and the size as ciproxy copied them, and the workflow and the repository of the job. Edit label opens the dialog of the label for an Admin.",
   rationale:
     "A label from a job can come from a typo, and any person with push access to an allowed repository can add one, so the whole workspace learns of each new label.",
   relatedDocs: related("labels", "security"),
@@ -51,7 +51,7 @@ export const refusedName = defineScreen({
   slug: "refused-name",
   title: "A label name that GitHub refused",
   description:
-    "Three jobs of Bench in mokly-ai/mokly ask for ciproxy large, with a space. GitHub refused the name, so ciproxy created no label. ciproxy keeps the refusal of GitHub with the name, and the notice shows it as its own sentence, as the label dialog shows it: A label name cannot have spaces. The way forward is a change of runs-on in the workflow, so the notice has no action.",
+    "Three jobs of Bench in mokly-ai/mokly ask for ciproxy large, with a space. GitHub refused the name, so ciproxy created no label. The title names the jobs and the name, and says that GitHub refused it. ciproxy keeps the refusal of GitHub with the name, and the body gives it word for word, as the label dialog shows it: A label name cannot have spaces. The way forward is a change of runs-on in the workflow, so the notice has no action.",
   rationale: `${missing} ciproxy checks the name of a label from a job with GitHub, as it checks a label from the dashboard. It keeps the refusal of GitHub with the name and shows it, as the label dialog does, so the person sees which rule the name breaks.`,
   relatedDocs: related("labels", "security"),
   address,

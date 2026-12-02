@@ -4,12 +4,12 @@
 // gives the workflow and the repository of the jobs with the day and the time
 // of the newest one. A title says that jobs asked, because ciproxy cannot see
 // whether they still wait. A new label names its template with its platform
-// and its full size. A name that the switch kept out offers the switch to an
-// Admin. A refused name
-// gives the refusal of GitHub, as the label dialog does. A refused name and
-// jobs that name more labels need a change in the workflow, so their notices
-// have no action. Everyone but an Admin reads Ask an Admin in place of an
-// action.
+// and its full size, as ciproxy copied them when it created the label. A name
+// that the switch kept out offers the switch to an Admin. A refused name
+// gives the refusal of GitHub word for word, as the label dialog does. A
+// refused name and jobs that name more labels need a change in the workflow,
+// so their notices have no action. Everyone but an Admin reads Ask an Admin
+// in place of an action.
 
 import type { ReactNode } from "react";
 
@@ -20,9 +20,6 @@ import type { Repo } from "../../fixtures/jobs.ts";
 import {
   missingLabels,
   newLabel,
-  newLabelOrigin,
-  ruleFor,
-  rulesWithLarge,
   type MissingLabel,
 } from "../../fixtures/label-rules.ts";
 import type { Role } from "../../fixtures/members.ts";
@@ -49,9 +46,25 @@ function onDayAt(date: Date): string {
   return `on ${formatDay(date)} at ${formatClock(date)}`;
 }
 
-/** A label name in a title, whole on one line. */
-function Name({ children }: { children: string }) {
-  return <span className="nowrap">{children}</span>;
+/**
+ * A label name, whole on a line when it fits. A name longer than a line
+ * breaks where the line needs it, so it never runs past the notice. The
+ * punctuation right after the name stays with it.
+ */
+function Name({
+  children,
+  trailing = "",
+}: {
+  children: string;
+  /** The punctuation right after the name, such as a comma. */
+  trailing?: string;
+}) {
+  return (
+    <span className="notice-name">
+      {children}
+      {trailing}
+    </span>
+  );
 }
 
 /** The line under a notice: the workflow, the repository, and a time. */
@@ -77,8 +90,11 @@ function LastJob({ missing }: { missing: MissingLabel }) {
   );
 }
 
+/** The new label, with the template that ciproxy copied at its creation. */
 function NewLabelNotice({ role }: { role: Role }) {
-  const { template } = ruleFor(newLabel.name, rulesWithLarge);
+  const { origin } = newLabel;
+  const { template } = origin;
+  const size = requestPhrase(template);
   return (
     <Notice
       tone="info"
@@ -91,12 +107,9 @@ function NewLabelNotice({ role }: { role: Role }) {
     >
       <p>
         It copies the {platformName[template.platform]} label{" "}
-        <Name>{template.name}</Name>, with {requestPhrase(template)}.
+        <Name trailing=",">{template.name}</Name> with {size}.
       </p>
-      <Source
-        source={newLabelOrigin}
-        time={`added ${onDayAt(newLabelOrigin.createdAt)}`}
-      />
+      <Source source={origin} time={`added ${onDayAt(origin.createdAt)}`} />
     </Notice>
   );
 }
@@ -128,10 +141,15 @@ export function labelNotice(state: LiveState, role: Role): ReactNode {
       return (
         <Notice
           tone="warning"
-          title={`${jobsAsked(missing.jobs)} for a label name that GitHub refused`}
+          title={
+            <>
+              {jobsAsked(missing.jobs)} for{" "}
+              <Name trailing=",">{missing.name}</Name> a name that GitHub
+              refused
+            </>
+          }
         >
           <p>
-            GitHub refused <span className="inline-code">{missing.name}</span>.{" "}
             {missing.refusal} Change{" "}
             <span className="inline-code">runs-on</span> in the workflow.
           </p>
@@ -153,7 +171,10 @@ export function labelNotice(state: LiveState, role: Role): ReactNode {
         >
           <p>
             ciproxy runs a job that names one label. Change the workflow to{" "}
-            <span className="inline-code">runs-on: {missing.name}</span>.
+            <span className="inline-code notice-code">
+              runs-on: {missing.name}
+            </span>
+            .
           </p>
           <LastJob missing={missing} />
         </Notice>

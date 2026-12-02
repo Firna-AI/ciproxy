@@ -7,8 +7,7 @@
 
 import { dotSeparator } from "../../fixtures/format.ts";
 import { repositoryName, type Repo } from "../../fixtures/jobs.ts";
-import { removalDay } from "../../fixtures/label-rules.ts";
-import type { JobOrigin } from "../../fixtures/settings.ts";
+import { removalDay, type JobOrigin } from "../../fixtures/label-rules.ts";
 
 /**
  * "E2E · mokly-ai/mokly": the workflow and the repository of a job. A line

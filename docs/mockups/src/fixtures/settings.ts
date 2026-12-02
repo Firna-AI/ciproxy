@@ -6,7 +6,7 @@
 // label keeps its platform, and its jobs run only on machines of that
 // platform. A macOS label runs on the Macs only and never on Boat, so its
 // jobs wait when no Mac fits them. A label that ciproxy created for a job
-// keeps the repository and the workflow of that job, as label-rules.ts says.
+// keeps the job and the template that it copied, as label-rules.ts says.
 
 import {
   jobsAtOnce,
@@ -14,7 +14,7 @@ import {
   slotsFor,
   type Hardware,
 } from "./hardware.ts";
-import type { Repo } from "./jobs.ts";
+import type { JobOrigin } from "./label-rules.ts";
 import { machineScenes, type Machine } from "./machines.ts";
 import { labsOrg, org, type Organization } from "./org.ts";
 import type { Platform } from "./platform.ts";
@@ -28,18 +28,6 @@ import {
 
 /** The label setting "When nothing fits". */
 export type WhenNothingFits = "wait" | "largest-boat-size";
-
-/**
- * The job that ciproxy created a label for: its repository and workflow, and
- * the times from which ciproxy counts the removal of the label.
- */
-export type JobOrigin = {
-  repo: Repo;
-  workflow: string;
-  createdAt: Date;
-  /** The time of the newest job of the label; none while no job ran. */
-  lastJobAt?: Date;
-};
 
 export type Label = Size & {
   name: string;

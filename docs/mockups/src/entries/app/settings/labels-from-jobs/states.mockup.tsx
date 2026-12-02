@@ -13,12 +13,26 @@ export const addRule = defineScreen({
   slug: "add-rule",
   title: "Add a rule",
   description:
-    "Cal Moore adds the rule ciproxy-large, so that a missing label such as ciproxy-large-e2e copies ciproxy-large: Linux, 8 vCPU, 32 GB, and 60 GB of free disk. The picker offers the labels of the workspace, and its hint gives the platform and the size that new labels get. Cancel and Add rule return to the list.",
+    "Cal Moore adds the rule ciproxy-large, so that a missing label such as ciproxy-large-e2e copies ciproxy-large: Linux, 8 vCPU, 32 GB, and 60 GB of free disk. The picker offers the labels of the workspace, and its hint gives the platform and the size that new labels get. Cancel returns to the list, and Add rule opens the list with the new rule.",
   rationale,
   relatedDocs: related("labels", "security"),
   address,
   render: (_props, context) => (
     <LabelsScreen viewport={context.viewport} state="add-rule" />
+  ),
+});
+
+export const ruleAdded = defineScreen({
+  slug: "rule-added",
+  title: "A new rule",
+  description:
+    "The list after Cal Moore adds the rule ciproxy-large in the add dialog. New labels shows it beside the two rules that every workspace starts with, with the platform and the size that new labels get from ciproxy-large: Linux, 8 vCPU, 32 GB, and 60 GB of free disk. The labels stay as they are, because a rule picks the template of the labels that ciproxy creates later.",
+  rationale:
+    "The rules sort by prefix, so ciproxy-large comes between ciproxy and ciproxy-macos, and the order does not decide which rule applies. The longest prefix that a name starts with wins, so ciproxy-large-e2e gets the rule ciproxy-large, and a name such as ciproxy-lint still gets the rule ciproxy.",
+  relatedDocs: related("labels"),
+  address,
+  render: (_props, context) => (
+    <LabelsScreen viewport={context.viewport} state="rule-added" />
   ),
 });
 

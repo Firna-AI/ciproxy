@@ -1,4 +1,10 @@
 {
   "title": "Labels from jobs",
-  "order": ["add-rule", "prefix-refused", "edit-starting-rule", "switch-off"]
+  "order": [
+    "add-rule",
+    "rule-added",
+    "prefix-refused",
+    "edit-starting-rule",
+    "switch-off"
+  ]
 }
