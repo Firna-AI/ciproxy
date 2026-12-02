@@ -27,6 +27,7 @@ def main():
     environment["CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"] = str(
         Path(credential_file).resolve()
     )
+    environment["CIPROXY_IMAGE_ROOT"] = f"gs://{args.bucket}/images"
     destination = f"gs://{args.bucket}/images/{args.release}"
     result = subprocess.run(
         ["bash", str(repository / "image/publish.sh"),

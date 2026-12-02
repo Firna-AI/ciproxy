@@ -173,6 +173,10 @@ python3 crates/ciproxy-control-plane/scripts/publish-job-image.py \
 ```
 
 This calls the image publisher with `gs://IMAGE_BUCKET/images/RELEASE`.
+The publisher needs list and read rights on the `images/` root, which the
+script passes as `CIPROXY_IMAGE_ROOT`. It refuses a reused image ID when an
+earlier release at any depth under that root has a different archive
+SHA-256.
 Object generation preconditions prevent it from replacing existing artifacts.
 Use a fresh release directory after a partial or failed upload.
 The command prints no manifest selector when an upload fails.

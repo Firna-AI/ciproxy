@@ -275,7 +275,25 @@ on the same day.
 
 ### 5. Boat keeps a zram swap of another size
 
-Open. Review finding 3 of 23 November 2026, repeated as finding 7.
+Answered on 2 December 2026: run a spike first, and let its result choose
+the option. Review finding 3 of 23 November 2026, repeated as finding 7.
+
+Spike result, 2 December 2026, on two fresh Boat sandboxes of the default
+size, with evidence in `.context/job-vm-swap/spike/`:
+
+- Boat starts with no active zram. Its kernel has zram as a module that is
+  not loaded. Its only swap is a 2 GiB `/swapfile` at priority -2.
+- `image/ciproxy-swap.sh` loaded zram and made a 7.8 GiB zstd swap at
+  priority 100. A second run changed nothing.
+- A memory fill run as a system service, like the runner, held 11,012 MiB
+  with a MemTotal of 7.75 GiB and passed. zram compressed the file data at
+  2.2:1.
+- Boat's controller caps `user.slice` at 7,428 MiB with no swap. A fill in
+  `user.slice` was killed at that cap. The runner runs in `system.slice`.
+
+Outcome, my call under that answer: E. The conflict of this decision does
+not happen on Boat today. The launch keeps the current rule and warns
+when it keeps an active zram swap of another size.
 
 - **Severity:** Medium. **Effort:** Small.
 - **Source:** Review.
@@ -325,6 +343,46 @@ Open. Review finding 3 of 23 November 2026, repeated as finding 7.
   recommended A.
 - **Action:** ask the user, because each option changes the swap promise
   for a Boat job that starts with zram.
+
+### 6. Linux releases can reuse one image ID
+
+Answered on 2 December 2026: D. Review finding 1 found it on 23 November
+2026. The branch fixed its own release with a new ID. D is the wider fix.
+
+- **Severity:** High. **Likelihood:** Common. **Effort:** Medium.
+- **Source:** Review.
+- **Category:** Product bug.
+- **Location:** `image/publish.sh`,
+  `crates/ciproxy-control-plane/scripts/publish-job-image.py`, and
+  `crates/ciproxy-control-plane/src/image_delivery.rs:20`.
+- **Background:** The control plane and the agent decide whether to
+  download a release only by its image ID. Three releases on `main` shared
+  one ID with different contents. The publisher accepts any ID. The macOS
+  publisher already refuses a reused ID.
+- **Problem:** Nothing stops a release with new contents from reusing an
+  earlier ID.
+- **Impact if no action:** A security fix or a feature can silently fail to
+  reach installed machines.
+- **Root question:** How does each Linux release with new contents reach
+  the machines that hold an earlier release?
+- **Options:**
+  - **A.** Keep the manual step in `image/README.md`. Effort: Small.
+  - **B.** Require an explicit release revision in both builds. Effort:
+    Medium.
+  - **C.** Derive the ID from the release inputs. Cost: a rebuild of the
+    same commit can differ and keep its ID. Effort: Medium.
+  - **D.** Make the publisher refuse a release when an existing release in
+    the bucket has the same image ID and another archive SHA-256. Cost: a
+    new refusal, and list and read rights on the bucket. Effort: Medium.
+  - **E.** Add the archive SHA-256 to the delivery identity. Cost: a
+    protocol change and a new image store layout. Effort: Large.
+- **Left out:** A forced download by hand, because it leaves other machines
+  on the old release.
+- **Wider fix:** D.
+- **Previous examples:** Commit `703b9b19` bumped the ID by hand.
+- **Recommendation:** D. It stops reuse at the one place that sees every
+  release.
+- **Action:** ask the user, because D adds a refusal at publication.
 
 ## Milestone 1: Documentation and protocol
 
@@ -385,7 +443,28 @@ Depends on: 2
 - [x] Keep the swap when only the `vm.page-cluster` write fails, and list
       the swap step of Boat launch in `image/boat.md`.
 - [ ] Apply the answer of decision 3.
-- [ ] Apply the answer of decision 5.
+- [x] Apply the answer of decision 5: warn when the launch keeps an active
+      zram swap of another size.
+
+## Milestone 5: Refuse a reused Linux image ID
+
+Depends on: none
+
+Apply decision 6, option D.
+
+- [x] In `docs/protocol/agent-images.md`, under "The machine image", state
+      that each release with new contents has a new image ID, and that
+      publication refuses an ID that an earlier release with another
+      archive uses.
+- [x] Make `image/publish.sh` read the manifests of the existing releases
+      under the image root before the upload. Refuse when one has the same
+      `image_id` and another archive SHA-256. Allow the same archive under
+      a new folder with a warning.
+- [x] Add `image/check-publish.py` with a fake `gcloud`, and list it in
+      `image/checks.md`.
+- [x] Update `image/README.md` and `crates/ciproxy-control-plane/README.md`.
+- [x] Delete `plans/follow-ups/linux-image-id-reuse.md`, because this
+      milestone does its work.
 
 ## Milestone 4: Verification, commit, review, and pull request
 

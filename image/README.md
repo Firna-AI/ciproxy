@@ -219,7 +219,8 @@ The machine image enables the unit. It runs the script at boot, before
 `ciproxy-guest.service`.
 A Boat restore keeps the running system. `boat-start.sh` starts the unit
 after Docker and before the guest. It warns and goes on if the unit fails.
-The script changes nothing when a zram swap is already active.
+The script changes nothing when a zram swap is already active. It warns
+when that swap differs from its own size by more than 64 KiB.
 When zram is a module, the script loads it.
 It sizes a zram device at `MemTotal` of `/proc/meminfo`, but at most
 8 GiB, with the zstd compressor.
@@ -240,7 +241,10 @@ Before you build a Linux release with changed image contents, set a new
 `IMAGE_ID` in [pins.env](pins.env). Machines and the control plane compare
 only the image ID to decide whether a machine needs an update.
 
-Use an authenticated Google Cloud CLI on the release machine.
+Use the Google Cloud CLI on the release machine with list and read rights
+on the image root. The image root is `CIPROXY_IMAGE_ROOT` when it is set,
+and otherwise the parent of the release folder. The publisher reads every
+release under the image root, at any depth.
 The destination is the image bucket that the deployment provides.
 
 ```sh
@@ -249,7 +253,9 @@ bash image/publish.sh .context/ciproxy-image-build/artifacts \
 bash image/check-runner.sh
 ```
 
-The publish script checks every SHA-256 before upload.
+The publisher verifies `SHA256SUMS` before it checks earlier releases.
+It refuses a reused image ID when an earlier release has a different
+archive SHA-256. It warns when both the ID and archive SHA-256 match.
 Serve those checksums with the artifacts through the download site.
 Check for a new runner each week and rebuild for each release.
 Ship a required security update at once.

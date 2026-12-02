@@ -1,23 +1,21 @@
 # Offline image checks
 
-Check the generated QEMU bootstrap without KVM or package downloads:
+Check the generated QEMU bootstrap, kernel build, and Linux publisher offline.
 
 ```sh
 python3 image/check-template.py
-```
-
-Check the kernel build environment without compiling Linux:
-
-```sh
 python3 image/check-kernel-metadata.py
+python3 image/check-publish.py
 ```
 
-This fixture checks neutral metadata at the Make process boundary.
-With a fake `scripts/config`, it also checks the zram options that
-[Compressed swap](README.md#compressed-swap) names. Each option must be `y`
-before `olddefconfig`. When `olddefconfig` drops one, the build must stop
-with its error before it compiles `vmlinux`.
-It needs Git, Bash, and Python. It does not prove a real kernel build.
+The QEMU check needs no KVM or package downloads. The kernel fixture
+checks neutral Make metadata and verifies that each
+[zram option](README.md#compressed-swap) is `y` before `olddefconfig`.
+If `olddefconfig` drops an option, the build must stop before it compiles
+`vmlinux`. The fixture needs Git, Bash, and Python.
+The publish check uses a fake `gcloud` to check image ID reuse at any
+depth of the image root, the `CIPROXY_IMAGE_ROOT` setting, and the upload
+preconditions. It needs Bash, Python, and `sha256sum`.
 
 ## Kernel build metadata
 
@@ -160,7 +158,7 @@ It runs `ciproxy-swap.sh` with private `/proc` and `/sys` inputs and stub
 swap tools. It needs Bash, Python, and `awk`, and no root.
 It checks zstd selection before sizing, the 8 GiB cap, the fallback to
 the kernel compressor with a warning, module loading, and leaving active
-swap alone. Missing zram must warn and exit 0. A failed `mkswap` or
+swap alone, with a warning when its size differs. Missing zram must warn and exit 0. A failed `mkswap` or
 `swapon` must release the device. A failed `vm.page-cluster` write must
 warn and keep active swap.
 

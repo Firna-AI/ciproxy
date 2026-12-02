@@ -99,6 +99,16 @@ from the Boat snapshot. Job VMs on a Mac boot the
   running job keeps its image.
 - Each runner retains its original free-size request and actual allocation.
 - Publication and restart do not change those facts for an existing runner.
+- Each image release with new contents has a new image ID, because machines
+  and the control plane compare only the image ID to find an update.
+- Publication refuses a release when an earlier release in the image store
+  has the same image ID and another archive. The same archive under a new
+  release folder only gives a warning.
+- **Decision:** publication refuses a reused image ID. Rejected: a manual
+  step alone, because three releases already shared one ID. Rejected: an ID
+  from the release inputs, because a rebuild of one commit can differ.
+  Rejected: the archive digest in the delivery identity, because it changes
+  the agent report and the image store.
 
 ## The Boat snapshot
 
@@ -128,6 +138,12 @@ from the Boat snapshot. Job VMs on a Mac boot the
   - A Boat job runs on Boat's kernel.
   - When Boat's kernel has no zram, a Boat job runs without the compressed
     swap. The missing swap does not stop the job.
+  - Boat's own disk swap file stays, at a lower priority than the
+    compressed swap, so a Boat job can have more swap than a job VM.
+  - When a zram swap is already active at launch, the launch keeps it, also
+    at another size, and logs a warning.
+  - A Boat job runs outside `user.slice`, because Boat caps the memory of
+    `user.slice` below the sandbox memory and gives it no swap.
   - It runs on the Ubuntu point release and the base packages of Boat's
     base system.
   - Boat's controller, its user accounts, its desktop services, its network,
