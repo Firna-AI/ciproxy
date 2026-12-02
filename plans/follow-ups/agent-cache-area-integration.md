@@ -44,7 +44,7 @@
     host decision arrives. It has no time limit of its own.
     It sends the original `ACTIONS_RUNTIME_TOKEN`, cache URL, results URL,
     and effective cache permissions to the guest over
-    `/run/ciproxy/assignment.sock`, in handoff format 2.
+    `/run/ciproxy/assignment.sock`, in handoff format 3.
   - The guest measured the Docker bridge proxy URL and the preloaded Docker
     bytes before the runner took the job. It sends
     `GuestToAgent::JobStarting` to the agent over vsock. The agent answers
@@ -180,7 +180,7 @@
     deploy workflow runs for each push to
     `calummoore/ci-proxy-load-balancer` and `main`. The pinned image
     release must include the guest program, the runner hook, and Docker,
-    all built for handoff format 2.
+    all built for handoff format 3.
   - Matching verified `ciproxy-agent` and `ciproxy-cache-sidecar` archives
     at `CIPROXY_RELEASE_SERVER_URL`, because install fetches both.
     `crates/ciproxy-agent/scripts/prepare-smoke-release.py` makes a draft

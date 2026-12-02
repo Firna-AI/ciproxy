@@ -2,7 +2,8 @@
 // The filters stay above the list in every state. The known-data state counts
 // the jobs of the day from the story. The states of the current API count
 // the jobs that the list shows, and name the history window in days, because
-// the API gives no total and no tier name.
+// the API gives no total and no tier name. A what-if adds a job that the
+// fork rule refused, as Refused: fork.
 
 import { ListChecks, SearchX } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
@@ -23,6 +24,7 @@ import {
 } from "../../fixtures/history-facts.ts";
 import { history, jobsToday } from "../../fixtures/job-history.ts";
 import type { Job } from "../../fixtures/jobs.ts";
+import { refusedJob } from "../../fixtures/public-repositories.ts";
 import { tiers } from "../../fixtures/tiers.ts";
 import {
   HistoryFilters,
@@ -39,6 +41,7 @@ export const historyStates = [
   "date-menu",
   "filtered",
   "current",
+  "refused",
 ] as const;
 export type HistoryState = (typeof historyStates)[number];
 
@@ -55,6 +58,7 @@ const filters: Readonly<Record<HistoryState, HistoryFilterValues>> = {
   "date-menu": { ...allToday, menu: true },
   filtered: { ...historyFilter, date: "Today" },
   current: allToday,
+  refused: allToday,
 };
 
 const lists: Readonly<Record<HistoryState, readonly Job[]>> = {
@@ -64,6 +68,7 @@ const lists: Readonly<Record<HistoryState, readonly Job[]>> = {
   "date-menu": history,
   filtered: filteredHistory,
   current: currentHistory,
+  refused: [refusedJob, ...history],
 };
 
 /** In the current-API state, rows open the pages of the current API. */
@@ -81,7 +86,7 @@ function currentFooter(count: number): string {
 }
 
 function footer(state: HistoryState, count: number): string {
-  if (state === "history" || state === "date-menu") {
+  if (state === "history" || state === "date-menu" || state === "refused") {
     return `${count} of ${formatCount(jobsToday)} jobs today · ${tiers.team.name} keeps ${tiers.team.history} of history`;
   }
   return currentFooter(count);

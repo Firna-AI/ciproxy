@@ -41,6 +41,19 @@ Each savings report reads registrations, range totals, and monthly costs
 from one coherent store snapshot.
 The report read loads no retained jobs, start counts, or accounting cursors.
 
+Each job fact carries `public`, the pool of its scale set, and `refused`,
+the result of the fork rule on its saved run facts. A refused job is no
+start: the start counts, the live count, and the daily totals leave it out.
+A trusted public-pool job is a start. The savings report leaves out every
+public-pool job: its starts, minutes, and per-size totals for the
+alternative costs. Each daily size total keeps `public_starts`, the count of
+the trusted public jobs that the report leaves out, and the report gives
+their sum. The savings Boat cost leaves out the sandboxes of public-pool
+scale sets. The spend limit reads the overflow start records, so it still
+counts every sandbox. A cursor keeps both flags, and its corrections
+subtract exactly what it added before. Older cursors read both flags as
+false.
+
 Callers supply dated USD price lists for Blacksmith and GitHub.
 Matching requires both CPU and memory.
 A uniquely smallest fitting size supplies the comparison price.

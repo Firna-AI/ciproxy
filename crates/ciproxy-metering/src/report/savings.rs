@@ -44,6 +44,9 @@ pub struct SavingsReport {
     pub machines: LocationTotals,
     /// Starts and elapsed minutes on Boat.
     pub boat: LocationTotals,
+    /// Trusted public-pool jobs in the range, which the report leaves out of
+    /// its starts, minutes, alternative costs, and Boat cost.
+    pub public_jobs_left_out: u64,
     /// Daily per-size totals retained independently of job details.
     pub days: Vec<DailyTotal>,
     /// Ciproxy cost components and any missing monthly costs.
@@ -70,7 +73,9 @@ pub fn savings_report(input: ReportInput<'_>) -> SavingsReport {
         .collect();
     let mut machines = LocationTotals::default();
     let mut boat = LocationTotals::default();
+    let mut public_jobs_left_out = 0;
     for size in days.iter().flat_map(|day| &day.sizes) {
+        public_jobs_left_out += size.public_starts;
         machines.starts += size.machines.starts;
         machines.minutes += size.machines.minutes;
         boat.starts += size.boat.starts;
@@ -103,6 +108,7 @@ pub fn savings_report(input: ReportInput<'_>) -> SavingsReport {
         range: input.range,
         machines,
         boat,
+        public_jobs_left_out,
         days,
         costs,
         comparisons,

@@ -7,6 +7,7 @@ use ciproxy_github::auth::InstallationTokens;
 use ciproxy_github::auth::tokens::RotatingTokens;
 use ciproxy_github::rest::GitHubRest;
 use ciproxy_github::rest::http::RestClient;
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use reqwest::redirect::Policy;
 use reqwest::{Client, Method, Url};
 use serde_json::json;
@@ -54,14 +55,28 @@ async fn installation_tokens_rotate_and_group_payload_restricts_selected_private
         ]
     );
     assert_eq!(
-        rest.restrict_runner_group(19, "customer", "ciproxy-test", &[23], None)
-            .await
-            .unwrap(),
+        rest.restrict_runner_group(
+            19,
+            "customer",
+            "ciproxy-test",
+            RunnerPool::Private,
+            &[23],
+            None
+        )
+        .await
+        .unwrap(),
         47
     );
     for saved_id in [Some(47), None] {
         let group = rest
-            .restrict_runner_group(19, "customer", "ciproxy-test", &[23], saved_id)
+            .restrict_runner_group(
+                19,
+                "customer",
+                "ciproxy-test",
+                RunnerPool::Private,
+                &[23],
+                saved_id,
+            )
             .await;
         assert!(
             matches!(group, Ok(47)),
@@ -78,9 +93,16 @@ async fn installation_tokens_rotate_and_group_payload_restricts_selected_private
         );
     }
     assert_eq!(
-        rest.restrict_runner_group(19, "customer", "ciproxy-test", &[], Some(47))
-            .await
-            .unwrap(),
+        rest.restrict_runner_group(
+            19,
+            "customer",
+            "ciproxy-test",
+            RunnerPool::Private,
+            &[],
+            Some(47)
+        )
+        .await
+        .unwrap(),
         47
     );
     assert_eq!(
@@ -129,4 +151,46 @@ async fn installation_tokens_rotate_and_group_payload_restricts_selected_private
             json!({"name":"ciproxy-test","visibility":"selected","allows_public_repositories":false})
         );
     }
+}
+
+#[tokio::test]
+async fn public_group_payload_allows_public_repositories_and_only_the_given_ids() {
+    let server = Server::start(None).await;
+    let http = Client::builder().redirect(Policy::none()).build().unwrap();
+    let api = Url::parse(&format!("{}/api/v3/", server.origin)).unwrap();
+    let runtime = Arc::new(FixedRuntime(AtomicI64::new(1_793_793_600)));
+    let tokens = Arc::new(RotatingTokens::new(
+        http.clone(),
+        api.clone(),
+        Arc::new(FixedJwt),
+        runtime,
+    ));
+    let rest = RestClient::new(http, api, tokens);
+    let group = rest
+        .restrict_runner_group(
+            19,
+            "customer",
+            "ciproxy-3571-17-public",
+            RunnerPool::Public,
+            &[31],
+            None,
+        )
+        .await
+        .unwrap();
+    let requests = server.state.requests.lock().unwrap();
+    let created = requests
+        .iter()
+        .find(|(method, path, _)| *method == Method::POST && path.ends_with("runner-groups"))
+        .unwrap();
+    assert_eq!(
+        created.2,
+        json!({"name":"ciproxy-3571-17-public","visibility":"selected","allows_public_repositories":true})
+    );
+    let selected = requests
+        .iter()
+        .find(|(method, path, _)| {
+            *method == Method::PUT && path.ends_with(&format!("{group}/repositories"))
+        })
+        .unwrap();
+    assert_eq!(selected.2, json!({"selected_repository_ids":[31]}));
 }

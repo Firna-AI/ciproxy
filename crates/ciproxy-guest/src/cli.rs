@@ -43,6 +43,10 @@ enum Mode {
         port: u32,
     },
     /// Consume one private launch file and POST the runner exit over HTTPS.
+    ///
+    /// A file with a job-start URL comes from the public pool. The runner
+    /// then uses the source hook, and the guest asks that URL for the
+    /// decision on the job.
     Boat {
         /// Root-owned mode 0600 file in a private runtime directory.
         #[arg(long)]
@@ -64,19 +68,21 @@ pub struct GuestApplication;
 impl Application for GuestApplication {
     async fn run(&self, cli: Cli) -> Result<()> {
         let platform = Platform::current();
-        let own_machine = matches!(cli.mode, Mode::Vsock { .. });
-        let (channel, power): (Box<dyn Channel>, Box<dyn Power>) = match cli.mode {
+        // Own machines and public-pool Boat sandboxes use the source hook.
+        let (channel, power, handoff): (Box<dyn Channel>, Box<dyn Power>, bool) = match cli.mode {
             Mode::Vsock { port } => (
                 Box::new(VsockChannel::accept(port).await?),
                 Box::new(VmPower {
                     platform,
                     command: Box::new(SystemShutdownCommand),
                 }),
+                true,
             ),
-            Mode::Boat { registration_file } => (
-                Box::new(BoatChannel::from_file(&registration_file)?),
-                Box::new(BoatPower),
-            ),
+            Mode::Boat { registration_file } => {
+                let channel = BoatChannel::from_file(&registration_file)?;
+                let handoff = channel.job_hook();
+                (Box::new(channel), Box::new(BoatPower), handoff)
+            }
         };
         let account = Account::lookup(&cli.runner_account)?;
         let setup: Box<dyn GuestSetup> = match platform {
@@ -90,7 +96,7 @@ impl Application for GuestApplication {
                 platform,
                 account,
                 cli.runner_entry,
-                own_machine,
+                handoff,
                 setup,
             )),
             power,

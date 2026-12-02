@@ -1,4 +1,4 @@
-//! One-use end callbacks, marked idle cleanup, and durable delete retries.
+//! Job-start token checks, one-use end callbacks, marked idle cleanup, and durable delete retries.
 
 use ciproxy_protocol::secret::Secret;
 use ciproxy_store_interface::overflow::record::{StartPhase, StartRecord};
@@ -6,6 +6,7 @@ use sandbox_interface::ProviderRef;
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
 
+use crate::api::TokenRunner;
 use crate::cost_state;
 use crate::error::{Error, Result, ResultExt};
 use crate::maintenance::MaintenanceCapabilities;
@@ -16,6 +17,27 @@ use crate::spend;
 use super::OverflowService;
 
 impl OverflowService {
+    pub(super) async fn live_token_runner(
+        &self,
+        token: Secret,
+        runner_id: Uuid,
+    ) -> Result<TokenRunner> {
+        let store = self.dependencies.store.clone();
+        let hash = digest(&token);
+        let (workspace_id, record) =
+            spawn_blocking(move || store.overflow_token_start(&hash, runner_id))
+                .await
+                .internal()?
+                .internal()?
+                .ok_or(Error::InvalidToken)?;
+        Ok(TokenRunner {
+            workspace_id,
+            runner_id: record.runner_id,
+            organization_id: record.organization_id,
+            scale_set_id: record.scale_set_id,
+        })
+    }
+
     pub(super) async fn end_report(&self, token: Secret, runner_id: Uuid) -> Result<()> {
         let store = self.dependencies.store.clone();
         let hash = digest(&token);

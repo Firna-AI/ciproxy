@@ -31,7 +31,8 @@ pub(crate) fn load(
         .collect()
 }
 
-const QUERY: &str = r#"
+const QUERY: &str = concat!(
+    r#"
 WITH demands AS (
   SELECT id, workspace_id, organization_id, job_id, phase, body,
          completed_observed_at FROM github_job_attempts WHERE workspace_id=$1
@@ -125,9 +126,13 @@ SELECT v.body || jsonb_build_object(
   'actual_size',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object(
     'vcpu',r.vcpus,'memory_bytes',r.memory_bytes,'disk_bytes',r.disk_bytes) END,
   'machine_id',r.machine_id,'machine_name',h.hostname,'first_slot',r.first_slot,
-  'boat_size',r.boat_size_name) AS body
+  'boat_size',r.boat_size_name,
+  'refusal',CASE WHEN "#,
+    crate::fork_rule_sql::refused_sql!("s.pool", "v.body->'facts'"),
+    r#" THEN 'fork' END) AS body
 FROM visible v JOIN organizations o ON o.id=v.organization_id AND o.workspace_id=$1
 JOIN labels l ON l.id=v.label_id AND l.workspace_id=$1
+LEFT JOIN scale_sets s ON s.id=v.scale_set_id AND s.workspace_id=$1
 LEFT JOIN runners r ON r.workspace_id=$1 AND r.organization_id=v.organization_id
   AND (r.id=v.runner_id OR (v.runner_id IS NULL
     AND r.scale_set_id=v.scale_set_id AND r.github_id=v.runner_github_id))
@@ -136,4 +141,5 @@ LEFT JOIN overflow_starts b ON b.runner_id=r.id AND b.workspace_id=$1
 LEFT JOIN machines h ON h.id=r.machine_id AND h.workspace_id=$1
 ORDER BY COALESCE((v.body->>'started_at')::timestamptz,
   (v.body->>'queued_at')::timestamptz) DESC NULLS LAST,v.body->>'id'
-"#;
+"#
+);

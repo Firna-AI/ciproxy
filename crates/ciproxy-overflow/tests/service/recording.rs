@@ -78,6 +78,14 @@ impl OverflowStore for RecordingStore {
         self.inner.overflow_token_workspace(hash)
     }
 
+    fn overflow_token_start(
+        &self,
+        hash: &TokenHash,
+        runner_id: Uuid,
+    ) -> Result<Option<(Uuid, StartRecord)>> {
+        self.inner.overflow_token_start(hash, runner_id)
+    }
+
     fn accept_end(
         &self,
         workspace_id: Uuid,

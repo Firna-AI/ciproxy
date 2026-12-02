@@ -1,0 +1,9 @@
+---
+source: crates/ciproxy-protocol/src/_tests_/wire/assertions.rs
+description: Tagged JSON for boat_job_refused; all credentials are dummy test values.
+expression: message
+---
+{
+  "type": "refused",
+  "reason": "fork"
+}

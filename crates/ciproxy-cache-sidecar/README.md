@@ -254,7 +254,8 @@ own counts through `POST /ciproxy/fallback`. That operation accepts no
 counts. Machine-connection failures return a miss without a notification.
 The agent must revoke the session when the job ends.
 
-The trusted source hook stays inactive on Boat. Boat uses GitHub directly.
+On Boat, the trusted source hook runs only in the public pool, and only for
+the job decision. Boat always uses GitHub directly.
 The agent owns host service installation and VM lifecycle wiring.
 
 Production uses the fixed GitHub Actions JWKS endpoint. An isolated smoke

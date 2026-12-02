@@ -78,6 +78,7 @@ pub(super) fn history(fixture: &Fixture, organization: Organization, boat: bool)
                 label_id: label.id,
                 github_id: organization.github_id + 1_000,
                 runner_group_id: organization.github_id + 2_000,
+                pool: Default::default(),
             };
             store.create_scale_set(workspace, &scale_set).unwrap();
             scale_set
@@ -201,6 +202,7 @@ pub(super) fn expected_totals(fixture: &Fixture, machines: bool) -> Vec<DailyTot
                 starts: 1,
                 minutes: Decimal::from(5),
             },
+            public_starts: 0,
         }],
         boat_usd: Decimal::new(3, 1),
     }]

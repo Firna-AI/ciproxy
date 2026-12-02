@@ -25,6 +25,22 @@ So the code of a pull request cannot probe your internal network or read the
 cloud credentials of the machine. A job behaves the same on your machines
 and on Boat.
 
+## Public repositories and forks
+
+- By default, a job of a public repository never reaches a ciproxy runner.
+- When an organization allows its public repositories, ciproxy refuses each
+  job whose code comes from a fork, with every event, also
+  `pull_request_target`. The job ends before its first step.
+- ciproxy reads the head repository of the run from the GitHub API, never
+  from the job. When it cannot read it, it refuses the job.
+- With the default public placement, **Boat only**, no job of a public
+  repository runs on your machines.
+- ciproxy cannot see which code a trusted job checks out. You are
+  responsible for a trusted workflow that checks out the code of a fork.
+
+[Public repositories](/docs/guides/public-repositories/) gives the rules and
+the recommended GitHub settings.
+
 ## Your workspace and its organizations
 
 - Each workspace has its own machines, labels, settings, keys, caches, and

@@ -1,0 +1,9 @@
+---
+source: crates/ciproxy-protocol/src/_tests_/wire/boat_tests.rs
+description: JSON for boat_job_start; no runtime token or job secret.
+expression: start
+---
+{
+  "runner_id": "runner-1",
+  "job_id": "job-1"
+}

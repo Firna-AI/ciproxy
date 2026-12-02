@@ -103,6 +103,7 @@ pub(super) fn setup_with_label(store: &dyn Store, name: &str) -> ListenerTarget 
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     };
     store.install_organization(&organization).unwrap();
     let label = Label {
@@ -128,6 +129,7 @@ pub(super) fn setup_with_label(store: &dyn Store, name: &str) -> ListenerTarget 
                 label_id: id(2),
                 github_id: 53,
                 runner_group_id: 47,
+                pool: Default::default(),
             },
         )
         .unwrap();

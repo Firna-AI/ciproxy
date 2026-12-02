@@ -11,7 +11,7 @@ import type {
   LabelFit,
   LabelInput,
   LabelView,
-  RepositorySelection,
+  RepositoryPolicy,
   Success,
 } from "../api/schema.ts";
 import type { SettingsEndpoints } from "../api/settings-endpoints.ts";
@@ -57,7 +57,7 @@ export type SettingsStore = {
   previewLabel(input: LabelInput): Promise<ApiResult<LabelFit>>;
   saveRepositories(
     organizationId: string,
-    selection: RepositorySelection,
+    policy: RepositoryPolicy,
   ): Promise<ApiResult<Success>>;
   takeOut(organizationId: string): Promise<ApiResult<Success>>;
   turnOn(organizationId: string): Promise<ApiResult<Success>>;
@@ -119,10 +119,9 @@ export function createSettingsStore(deps: SettingsDeps): SettingsStore {
       change(() => endpoints.deleteLabel(workspaceId, labelId), false),
     previewLabel: (input) =>
       mutate(() => endpoints.previewLabel(workspaceId, input)),
-    saveRepositories: (organizationId, selection) =>
+    saveRepositories: (organizationId, policy) =>
       change(
-        () =>
-          endpoints.saveRepositories(workspaceId, organizationId, selection),
+        () => endpoints.saveRepositories(workspaceId, organizationId, policy),
         false,
       ),
     takeOut: (organizationId) =>

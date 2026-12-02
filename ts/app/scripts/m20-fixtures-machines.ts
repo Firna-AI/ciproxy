@@ -49,6 +49,7 @@ export function slotJob(overrides: Partial<Job> = {}): Job {
     organization: "northstar-labs",
     organization_id: "40000000-0000-4000-8000-000000000001",
     queued_at: "2026-11-06T11:55:47Z",
+    refusal: null,
     repository: "northstar-labs/control",
     result: null,
     routing_reason: "A warm runner was ready, so the job started at once.",

@@ -9,7 +9,7 @@ use ciproxy_store_interface::overflow::record::{StartPhase, StartRecord};
 use ciproxy_store_interface::own_runners::RoutingSnapshot;
 use ciproxy_store_interface::runners;
 
-use crate::snapshot::{instant, registration_target};
+use crate::snapshot::{instant, pool_of, registration_target};
 
 pub(crate) fn project(input: &RoutingSnapshot, records: &[StartRecord]) -> Vec<Sandbox> {
     let mut sandboxes = Vec::new();
@@ -113,6 +113,7 @@ pub(crate) fn project(input: &RoutingSnapshot, records: &[StartRecord]) -> Vec<S
                                 intent.label_id,
                                 intent.scale_set_id,
                                 github_id,
+                                pool_of(input, intent.scale_set_id),
                             )
                         }),
                     id: RunnerId(intent.runner_id.to_string()),

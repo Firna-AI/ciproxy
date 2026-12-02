@@ -16,6 +16,9 @@ impl Controller {
         let RunnerState::Running { job_id } = &vm.report.state else {
             return Err(Error::GuestMismatch);
         };
+        if let Some(reason) = vm.refusal {
+            return self.refuse_job(vm, reason).await;
+        }
         let facts = self.trusted_facts(vm, facts).await?;
         let first_preparation = self.begin_preparation(vm).await?;
         let allowed = self.state.lock().await.runners.iter().any(|record| {

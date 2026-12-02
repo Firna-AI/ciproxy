@@ -71,7 +71,7 @@ pub fn workspace_usage(
         .jobs
         .iter()
         .filter(|job| job.started_at >= period.starts_at && job.started_at < period.ends_at)
-        .filter(|job| job.started_at <= at)
+        .filter(|job| job.started_at <= at && job.is_start())
         .map(|job| job.key())
         .collect();
     let within = |taken| taken >= period.starts_at && taken < period.ends_at && taken <= at;
@@ -84,7 +84,7 @@ pub fn workspace_usage(
     let previous = facts
         .accounted_jobs
         .iter()
-        .filter(|job| job.job.started_at <= job.observed_at)
+        .filter(|job| job.job.is_start() && job.job.started_at <= job.observed_at)
         .filter(|job| within(job.job.started_at))
         .count() as i64;
     let starts = (recorded + live.len() as i64 - previous).max(0) as u64;

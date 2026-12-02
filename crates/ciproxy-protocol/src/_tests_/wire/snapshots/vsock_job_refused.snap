@@ -1,0 +1,13 @@
+---
+source: crates/ciproxy-protocol/src/_tests_/wire/assertions.rs
+description: Tagged JSON for vsock_job_refused; all credentials are dummy test values.
+expression: message
+---
+{
+  "type": "prepare_job",
+  "job_id": "job-1",
+  "decision": {
+    "type": "refused",
+    "reason": "fork"
+  }
+}

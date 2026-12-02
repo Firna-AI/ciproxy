@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::connection::PgStore;
 use crate::error::QueryResultExt;
-use crate::organization_rows::repository_columns;
+use crate::organization_rows::{public_columns, repository_columns};
 use crate::platform_text::platform_text;
 use crate::workspaces::create_workspace_on;
 
@@ -29,6 +29,7 @@ pub(super) fn register(
 ) -> QueryResult<()> {
     let state: &str = organization.app_state.into();
     let (mode, ids) = repository_columns(&organization.repositories);
+    let (public, placement) = public_columns(organization.public_repositories);
     if let Some(workspace) = workspace {
         create_workspace_on(connection, workspace)?;
         diesel::insert_into(github_initial_admin::table)
@@ -71,6 +72,8 @@ pub(super) fn register(
                 organizations::app_state.eq(state),
                 organizations::repository_mode.eq(mode),
                 organizations::allowed_repository_ids.eq(ids),
+                organizations::public_repositories.eq(public),
+                organizations::public_placement.eq(placement),
             ))
             .on_conflict(organizations::id)
             .do_update()

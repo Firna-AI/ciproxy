@@ -12,6 +12,9 @@ run ID. Known runs reuse their durable facts under workspace and
 organization scope. A repository removal, rename, or later API outage does
 not prevent known completion persistence and acknowledgement. A new run
 whose first facts read fails still leaves its batch unacknowledged.
+The listener then saves no job for that message and retries the batch.
+A job with no saved job gets no decision, so it never runs its steps. This
+is also how the public pool refuses a job whose run facts cannot be read.
 Saved facts preserve `event`, `head_branch`, `head_sha`, and nullable
 `head_repository` from that API. A reusable workflow path stays separate.
 
@@ -36,7 +39,9 @@ default branch. `AssignmentService` consumes the
 existing tenant-scoped repository snapshot through `AssignmentStore`.
 When that snapshot loads but lacks the repository, the result is
 `GitHubOnly` with the snapshot's organization ID. The job then uses GitHub
-directly. A snapshot or store error stays an error, so the caller retries.
+directly. The snapshot also gives the pool of the target's scale set. A
+job of the public pool gets `Refused` instead, by
+[the fork rule](scale-sets.md#the-fork-rule). A snapshot or store error stays an error, so the caller retries.
 It never guesses a default branch or job ref.
 
 The agent sends those facts and the original token to the machine cache.

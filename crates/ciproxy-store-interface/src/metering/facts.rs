@@ -55,9 +55,26 @@ pub struct UsageJob {
     pub size: VmSize,
     /// The immutable execution location.
     pub place: JobPlace,
+    /// Whether the scale set of the job is in the public pool.
+    ///
+    /// The savings report leaves out every public-pool job. Older cursors
+    /// have no value, so they read false.
+    #[serde(default)]
+    pub public: bool,
+    /// Whether the fork rule refuses the job, from its pool and its saved
+    /// run facts. A refused job is no start.
+    ///
+    /// Older cursors have no value, so they read false.
+    #[serde(default)]
+    pub refused: bool,
 }
 
 impl UsageJob {
+    /// Tell if the job counts as a start: a refused job does not.
+    pub fn is_start(&self) -> bool {
+        !self.refused
+    }
+
     /// Preserve source and organization when correlating accounting cursors.
     pub fn key(&self) -> (JobSource, Uuid, Uuid) {
         (self.source, self.organization_id, self.id)

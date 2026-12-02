@@ -1,9 +1,9 @@
 // The savings report as a model: the range, the savings figure, the cost
-// bars, the price-list note, and the starts of each day. Every amount comes
-// from the API. The figure shows only when the API names the cheaper
-// alternative and gives its signed saving, and its words keep the sign: a
-// negative saving says "more than". The shown end of a range is the day
-// before its first excluded day.
+// bars, the price-list note, the note about public jobs, and the starts of
+// each day. Every amount comes from the API. The figure shows only when the
+// API names the cheaper alternative and gives its signed saving, and its
+// words keep the sign: a negative saving says "more than". The shown end of
+// a range is the day before its first excluded day.
 
 import type {
   SavingsAlternative,
@@ -132,6 +132,17 @@ export function priceListNote(page: SavingsPage): string {
     .sort()
     .map((day) => formatUtcDate(day, true));
   return `Blacksmith and GitHub-hosted costs use their list prices per minute for the same VM sizes, from the price lists of ${joinWords(days, "and")}.`;
+}
+
+/**
+ * The note that names the jobs of public repositories that the report leaves
+ * out, or null when the range has none.
+ */
+export function publicJobsNote(page: SavingsPage): string | null {
+  const count = page.public_jobs_left_out;
+  if (/^0*$/.test(count)) return null;
+  const jobs = count.replace(/^0+(?=\d)/, "") === "1" ? "job" : "jobs";
+  return `The report leaves out the ${formatCount(count)} ${jobs} of public repositories, because GitHub runs them for free on its standard runners.`;
 }
 
 export type StartsSeries = {

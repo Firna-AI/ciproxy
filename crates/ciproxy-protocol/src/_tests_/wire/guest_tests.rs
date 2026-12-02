@@ -3,6 +3,7 @@
 use crate::cache::{DockerDiskAccess, DockerDiskAttachment};
 use crate::guest::HANDOFF_PROTOCOL_VERSION;
 use crate::guest::{AgentToGuest, GuestToAgent, JobDecision};
+use crate::jobs::RefusalReason;
 use crate::runners::RunnerExit;
 use crate::secret::Secret;
 use crate::version::ProtocolVersion;
@@ -102,6 +103,16 @@ fn preparation_decisions_name_the_job_and_selected_cache_route() {
         AgentToGuest::PrepareJob {
             job_id: fixtures::job_id(),
             decision: JobDecision::GitHubOnly,
+        },
+    );
+    snapshot(
+        "vsock_job_refused",
+        "prepare_job",
+        AgentToGuest::PrepareJob {
+            job_id: fixtures::job_id(),
+            decision: JobDecision::Refused {
+                reason: RefusalReason::Fork,
+            },
         },
     );
     snapshot(

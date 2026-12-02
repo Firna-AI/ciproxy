@@ -114,6 +114,7 @@ impl Database {
             app_state: AppState::Active,
             removed_at: None,
             delete_after: None,
+            public_repositories: Default::default(),
         };
         self.store.install_organization(&record).unwrap();
         record
@@ -148,6 +149,7 @@ impl Database {
             label_id: label.id,
             github_id: i64::from_be_bytes(id.as_bytes()[..8].try_into().unwrap()) & i64::MAX,
             runner_group_id: 41,
+            pool: Default::default(),
         };
         self.store
             .create_scale_set(organization.workspace_id, &record)

@@ -33,10 +33,12 @@ Older sections without a status decode as measured.
 The optional `openapi` feature exports the shared statistics schema.
 The guest uses separate message types for both directions over vsock.
 The guest Hello requires `handoff_protocol_version`, which is
-`HANDOFF_PROTOCOL_VERSION`, now 2. `PrepareJob` carries the Worker job ID
-and a `JobDecision`: `GitHubOnly`, or `MachineCache` with the checked facts,
-the cache connection, and an optional Docker attachment. Older shapes fail
-to decode.
+`HANDOFF_PROTOCOL_VERSION`, now 3. `PrepareJob` carries the Worker job ID
+and a `JobDecision`: `GitHubOnly`, `MachineCache` with the checked facts,
+the cache connection, and an optional Docker attachment, or `Refused` with
+a `RefusalReason`. A refused job fails before its first step. Format 3 adds
+`Refused`, so an agent does not configure a guest of format 2. Older shapes
+fail to decode.
 `ConfigureRunner` carries the wire version, runner identity, and registration.
 Cache scope and Docker setup arrive together through `PrepareJob`.
 `JobStarting` is the guest's job-start message. It carries the original
@@ -57,12 +59,19 @@ organization before GitHub assigns its job.
 `ControlMessage::JobPreparation` then carries a command ID, the runner ID,
 the Worker job ID, and a `JobPreparationOutcome`. `TrustedFacts` holds `JobFacts`
 with that organization and the actual assigned repository. `GitHubOnly`
-holds only the organization ID. The agent matches either outcome to the
-runner, its organization, and its running job. In JSON, the message `type`
-is `job_preparation`, and the outcome `status` is `trusted_facts` or
-`github_only`. The wire version, `ProtocolVersion::CURRENT`, is 1.
+holds only the organization ID. `Refused` holds the organization ID and a
+`RefusalReason`. The only reason is `Fork`, for a job of the public runner
+group whose code can come from a fork. The agent matches each outcome to
+the runner, its organization, and its running job. In JSON, the message
+`type` is `job_preparation`, and the outcome `status` is `trusted_facts`,
+`github_only`, or `refused`, with `reason: "fork"`.
+The wire version, `ProtocolVersion::CURRENT`, is 1.
 GitHub selects the job, so a runner start carries no repository assignment.
 `RunnerSpec.size` is the original free-size request.
+`RunnerSpec.pool` is the `RunnerPool` of the scale set that registered the
+runner: `private` or `public`. A start without `pool` is private, so the
+field needs no new wire version. The agent never releases a job of the
+public pool with `GitHubOnly` before the control plane decides.
 `RunnerReport.requested_size` retains that request across reconnects.
 `RunnerReport.size` is the actual total allocation of the held image.
 Image downloads carry the manifest's required `root_disk_bytes`.
@@ -188,7 +197,8 @@ Review snapshot changes before accepting them.
 - [src/cache_metadata.rs](src/cache_metadata.rs) defines the hosted entry
   metadata route, its values, and the root relay values.
 - [src/jobs.rs](src/jobs.rs) carries expected assignment identities, the
-  `JobIdBinding` pair, and checked or unknown machine scopes.
+  `JobIdBinding` pair, checked or unknown machine scopes, and the
+  `RefusalReason` of a refused job.
 - [src/secret.rs](src/secret.rs) protects secret diagnostic output.
 - [src/version.rs](src/version.rs) preserves the shared version API.
 - [src/_tests_/wire/](src/_tests_/wire/) holds wire tests and snapshots.

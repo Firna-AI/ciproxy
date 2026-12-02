@@ -96,6 +96,9 @@ a six-hour lifetime.
 A free trial gets two hours.
 The runner input contains `AgentToGuest::ConfigureRunner`, the callback URL,
 and a sandbox-only callback token.
+`StartRequest.pool` names the runner group of the scale set. Only a start
+of the public pool also gets `job_start_url`, from
+`OverflowConfig.job_start_url`.
 It contains no Boat key and no machine-cache connection.
 The first empty file write initializes the shared adapter's restricted user.
 The trusted launcher then creates a private directory and a mode-0600 target.
@@ -121,6 +124,9 @@ An unconfirmed or interrupted write enters deletion before any replacement.
 An end report derives workspace authority from its token digest.
 The store accepts it once for its one live runner, before the delivery ends.
 It saves that claim without the workspace lock, so busy work cannot drop it.
+`token_runner` reads the live runner of a token for the job-start route.
+It does not consume the token. After the end report, or after the start
+ends, it returns `InvalidToken`.
 There is no independent token timeout before the sandbox ends.
 `report_end` succeeds after the claim, also when its lock wait or delete fails.
 The service persists deletion before calling Boat.
@@ -226,7 +232,8 @@ gives the production composition and its configuration.
 
 The callback route must pass the Bearer token and the message's runner ID.
 It must accept only `GuestToAgent::RunnerExited` messages.
-The token grants no other operation.
+The token grants one other operation: the job-start route passes it and the
+runner ID of a `BoatJobStart` to `token_runner`.
 Map typed Boat failures without stopping jobs on own machines.
 Keep the same delivery ID until a result is known.
 

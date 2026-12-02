@@ -1,24 +1,30 @@
 //! Exact retained bindings and restart discovery for completion tracking.
+//!
+//! A binding drains when its label is deleted, or when it is in the public
+//! pool and the public switch of its organization is off.
 
 use chrono::{DateTime, Utc};
 use ciproxy_schema::scale_sets::scale_sets;
 use ciproxy_store_interface::error::Result;
 use ciproxy_store_interface::scale_sets::{ScaleSet, ScaleSetBinding, ScaleSetState};
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Bool};
+use diesel::sql_types::{BigInt, Bool, Text};
 use uuid::Uuid;
 
 use crate::connection::PgStore;
 use crate::error::{QueryResultExt, require_record};
+use crate::runner_pool::PoolColumn;
 
 const BINDINGS: &str = concat!(
-    "SELECT s.id, s.organization_id, s.label_id, s.github_id, s.runner_group_id, ",
-    "l.deleted_at IS NOT NULL AS retired, s.remote_removed_at IS NOT NULL AS removed, ",
+    "SELECT s.id, s.organization_id, s.label_id, s.github_id, s.runner_group_id, s.pool, ",
+    "(l.deleted_at IS NOT NULL OR (s.pool = 'public' AND NOT o.public_repositories)) ",
+    "AS retired, s.remote_removed_at IS NOT NULL AS removed, ",
     "EXISTS (SELECT 1 FROM github_jobs j WHERE j.workspace_id = s.workspace_id ",
     "AND j.organization_id = s.organization_id AND j.scale_set_id = s.id ",
     "AND ((j.phase >= 0 AND j.phase < 2) OR j.delivered_revision < j.revision)) ",
     "AS has_tracked_jobs FROM scale_sets s JOIN labels l ON l.id = s.label_id ",
-    "AND l.workspace_id = s.workspace_id WHERE s.workspace_id = $1 ",
+    "AND l.workspace_id = s.workspace_id JOIN organizations o ON o.id = s.organization_id ",
+    "AND o.workspace_id = s.workspace_id WHERE s.workspace_id = $1 ",
     "AND s.organization_id = $2"
 );
 
@@ -34,6 +40,8 @@ struct BindingRow {
     github_id: i64,
     #[diesel(sql_type = BigInt)]
     runner_group_id: i64,
+    #[diesel(sql_type = Text)]
+    pool: PoolColumn,
     #[diesel(sql_type = Bool)]
     retired: bool,
     #[diesel(sql_type = Bool)]
@@ -51,6 +59,7 @@ impl From<BindingRow> for ScaleSetBinding {
                 label_id: row.label_id,
                 github_id: row.github_id,
                 runner_group_id: row.runner_group_id,
+                pool: row.pool.0,
             },
             state: if row.removed {
                 ScaleSetState::Removed

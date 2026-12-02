@@ -45,6 +45,13 @@ pub trait OverflowStore: Send + Sync {
     fn lock_overflow(&self, workspace_id: Uuid) -> Result<Box<dyn OverflowSession>>;
     /// Derive workspace authority from a callback digest, including consumed tokens.
     fn overflow_token_workspace(&self, hash: &TokenHash) -> Result<Option<Uuid>>;
+    /// Read the live start of one runner and its workspace from a callback digest.
+    /// Return `None` after the exit report or the end of the start.
+    fn overflow_token_start(
+        &self,
+        hash: &TokenHash,
+        runner_id: Uuid,
+    ) -> Result<Option<(Uuid, StartRecord)>>;
     /// Consume one live sandbox token and request deletion without a workspace session.
     fn accept_end(
         &self,

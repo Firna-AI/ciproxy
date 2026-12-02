@@ -34,6 +34,8 @@ import type {
   LabelView,
   NothingFits,
   OrganizationView,
+  PublicPlacement,
+  PublicRepositoryChoice,
   RepositorySelection,
   SetupJob,
   SetupPhase,
@@ -67,6 +69,16 @@ function access(value: unknown): RepositorySelection {
   throw new ParseError("repository access");
 }
 
+const publicPlacement = oneOf<PublicPlacement>({ boat: true, machines: true });
+
+function publicChoice(value: unknown): PublicRepositoryChoice {
+  const fields = object(value, "public repositories");
+  return {
+    allowed: boolean(fields.allowed),
+    placement: publicPlacement(fields.placement),
+  };
+}
+
 export function readOrganization(value: unknown): OrganizationView {
   const fields = object(value, "organization");
   return {
@@ -80,6 +92,7 @@ export function readOrganization(value: unknown): OrganizationView {
     joined_at: optional(fields.joined_at, time),
     login: string(fields.login),
     manage_url: string(fields.manage_url),
+    public_repositories: publicChoice(fields.public_repositories),
     removed_at: optional(fields.removed_at, time),
     repositories: optional(fields.repositories, readRepositoryCounts),
     state: installationState(fields.state),

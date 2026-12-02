@@ -74,6 +74,9 @@ impl Vms for MacVms {
             local_id: Uuid::new_v4().simple().to_string(),
             network_index: seat,
             report,
+            // The launch sets the pool from the start command, as on Linux.
+            pool: Default::default(),
+            refusal: None,
         })
     }
 

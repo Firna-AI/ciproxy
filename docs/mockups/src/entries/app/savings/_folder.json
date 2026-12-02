@@ -1,1 +1,9 @@
-{ "order": ["report-states", "states", "current-contract", "roles"] }
+{
+  "order": [
+    "report-states",
+    "states",
+    "public-jobs",
+    "current-contract",
+    "roles"
+  ]
+}

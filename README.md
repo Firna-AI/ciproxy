@@ -42,8 +42,10 @@ on a free own machine, or else on Boat.
   and the [dashboard](docs/architecture.md#components) are the paid part.
 
 ciproxy runs x64 Linux jobs, and macOS jobs on the customer's own Apple
-Silicon Macs. It runs the jobs of
-[private repositories](docs/protocol/security.md#repository-access) only.
+Silicon Macs. It runs the jobs of private repositories. An organization can
+also allow its
+[public repositories](docs/protocol/security.md#public-repositories).
+ciproxy then refuses each job whose code comes from a fork.
 
 ## Use ciproxy in a workflow
 

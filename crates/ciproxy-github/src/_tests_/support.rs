@@ -36,6 +36,7 @@ pub(super) fn organization() -> Organization {
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     }
 }
 
@@ -149,6 +150,7 @@ pub(super) fn context() -> ListenerContext {
             label_id: id(2),
             github_id: 53,
             runner_group_id: 47,
+            pool: Default::default(),
         },
     }
 }

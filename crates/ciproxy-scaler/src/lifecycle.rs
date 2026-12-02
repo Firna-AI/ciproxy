@@ -57,7 +57,12 @@ fn obsolete(snapshot: &Snapshot, runner: &Runner, own_machine: bool) -> Option<S
     if label.size != runner.requested_size {
         return Some(StopReason::LabelChanged);
     }
-    if (own_machine && !label.destinations.own_machines) || (!own_machine && !label.allows_boat()) {
+    let own_allowed = label.destinations.own_machines
+        && runner
+            .target
+            .as_ref()
+            .is_none_or(|target| snapshot.allows_own_machines(target));
+    if (own_machine && !own_allowed) || (!own_machine && !label.allows_boat()) {
         return Some(StopReason::DestinationDisabled);
     }
     None

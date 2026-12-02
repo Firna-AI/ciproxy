@@ -28,13 +28,56 @@ pub enum AppState {
     Removed,
 }
 
-/// The private repositories of one organization that may use ciproxy.
+/// The repositories of one organization that may use ciproxy.
+///
+/// Public repositories count only while `PublicRepositories::allowed` is true.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum RepositoryAccess {
-    /// All visible private repositories, including future repositories.
+    /// Every visible repository of an allowed visibility, also a future one.
+    ///
+    /// Private repositories are always allowed. Public repositories are
+    /// allowed only while the public switch is on. The name stays for
+    /// compatibility with saved values.
     AllPrivate,
     /// Only the named GitHub repository identifiers.
+    ///
+    /// An identifier can name a public repository. It counts only while the
+    /// public switch is on.
     Selected(Vec<i64>),
+}
+
+/// Where the trusted jobs of public repositories run.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Deserialize,
+    Eq,
+    PartialEq,
+    Serialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum PublicPlacement {
+    /// Boat sandboxes only. No public job runs on an own machine.
+    #[default]
+    Boat,
+    /// Own machines first, then Boat, as for private jobs.
+    Machines,
+}
+
+/// The public-repository choice of one organization.
+///
+/// The default is off, with Boat only.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct PublicRepositories {
+    /// The switch "Also allow public repositories".
+    pub allowed: bool,
+    /// Where the trusted jobs of public repositories run.
+    pub placement: PublicPlacement,
 }
 
 /// A current or retained GitHub registration in one workspace.
@@ -52,8 +95,13 @@ pub struct Organization {
     pub installation_id: i64,
     /// The current App state.
     pub app_state: AppState,
-    /// The organization's allowed private repositories.
+    /// The organization's allowed repositories.
     pub repositories: RepositoryAccess,
+    /// The public switch and the public placement.
+    ///
+    /// Older saved lifecycle events have no value, so they read the default.
+    #[serde(default)]
+    pub public_repositories: PublicRepositories,
     /// When GitHub removed the App.
     pub removed_at: Option<DateTime<Utc>>,
     /// When retained data becomes eligible for deletion.
@@ -86,12 +134,15 @@ pub trait OrganizationStore: Send + Sync {
         organization_id: Uuid,
         suspended: bool,
     ) -> Result<()>;
-    /// Replace repository access for one organization in its workspace.
+    /// Replace repository access and the public choice together.
+    ///
+    /// A reinstall keeps both saved values.
     fn save_repository_access(
         &self,
         workspace_id: Uuid,
         organization_id: Uuid,
         repositories: &RepositoryAccess,
+        public: PublicRepositories,
     ) -> Result<()>;
     /// Record App removal while preserving live sandbox cleanup access.
     ///
@@ -107,3 +158,7 @@ pub trait OrganizationStore: Send + Sync {
     /// Delete expired organization data without deleting shared workspace data.
     fn purge_removed_organizations(&self, workspace_id: Uuid, at: DateTime<Utc>) -> Result<usize>;
 }
+
+#[cfg(test)]
+#[path = "_tests_/organizations_tests.rs"]
+mod organizations_tests;

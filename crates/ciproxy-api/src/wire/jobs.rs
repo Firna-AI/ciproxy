@@ -59,6 +59,14 @@ pub enum JobStatus {
     Completed,
 }
 
+/// Why ciproxy refuses a job before its first step.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum JobRefusal {
+    /// A job of the public runner group whose code can come from a fork.
+    Fork,
+}
+
 /// Actual runner placement, absent until a runner is identified.
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -160,7 +168,12 @@ pub struct JobView {
     pub started_at: Option<DateTime<Utc>>,
     /// Actual finish supplied by GitHub, absent for terminal unknown timing.
     pub completed_at: Option<DateTime<Utc>>,
-    /// True for a job taken by an identified ciproxy runner, even with unknown time.
+    /// The refusal of the fork rule, absent for a job that ciproxy runs.
+    /// A waiting job can already have it: the runner refuses the job when it
+    /// takes it.
+    pub refusal: Option<JobRefusal>,
+    /// True for a job taken by an identified ciproxy runner, even with unknown
+    /// time. False for a refused job.
     pub counts_as_start: bool,
     /// Wait in exact decimal seconds when both boundaries are known.
     pub waited_seconds: Option<String>,

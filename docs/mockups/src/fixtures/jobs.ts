@@ -4,21 +4,26 @@
 
 import { labsOrg, org } from "./org.ts";
 
+/** "refused" is a job that the fork rule ended before its first step. */
 export type JobState =
-  "running" | "waiting" | "passed" | "failed" | "cancelled";
+  "running" | "waiting" | "passed" | "failed" | "cancelled" | "refused";
 
 export type Where =
   | { kind: "own"; machine: string; slot: number }
   | { kind: "boat" }
   | { kind: "none" };
 
-/** The repositories of the jobs: two of mokly-ai and one of mokly-labs. */
-export type Repo = "mokly" | "mokly-cloud" | "eval-runner";
+/**
+ * The repositories of the jobs: two of mokly-ai and one of mokly-labs, and
+ * the public mokly-examples of a what-if in `public-repositories.ts`.
+ */
+export type Repo = "mokly" | "mokly-cloud" | "eval-runner" | "mokly-examples";
 
 const repoOrganization: Readonly<Record<Repo, string>> = {
   mokly: org.login,
   "mokly-cloud": org.login,
   "eval-runner": labsOrg.login,
+  "mokly-examples": org.login,
 };
 
 /** "mokly-ai/mokly", the repository of a job with its organization. */

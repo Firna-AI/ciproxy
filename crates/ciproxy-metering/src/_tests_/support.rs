@@ -52,6 +52,8 @@ pub(crate) fn job(id: u128, start: &str, end: Option<&str>, place: JobPlace) -> 
         ),
         size: size(),
         place,
+        public: false,
+        refused: false,
     }
 }
 

@@ -193,6 +193,10 @@ Use this mode 0600 file format:
 }
 ```
 
+A sandbox of the public pool also gets `"job_start_url"`, the job-start
+route of the control plane. The smoke file leaves it out, so its runner
+keeps the stock Worker, as in the private pool.
+
 The upload uses a private temporary directory.
 No credential enters Boat's command text or a saved snapshot.
 The [Boat launch](boat.md#boat-launch) moves the file to a root-only path,

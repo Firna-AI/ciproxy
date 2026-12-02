@@ -126,6 +126,7 @@ export function savingsReport(
     from: period.from,
     until: period.until,
     can_add_machine_costs: canAddCosts,
+    public_jobs_left_out: "0",
     refresh_complete: mode !== "refresh-incomplete",
     days,
     machines: runtime(days, "machines"),

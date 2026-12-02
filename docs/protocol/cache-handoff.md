@@ -18,6 +18,12 @@ other cache rules and defines the [cache terms](cache.md#terms).
   cache rights. It can renew a URL on the same origin.
 - The steps of the job start only after the host decides: the machine cache
   is ready with the original handoff, or the job uses only the GitHub cache.
+- A job of the public runner group waits until the control plane sends its
+  trusted facts or a refusal. A lost control connection, a drain, or a stop
+  does not end that wait, and the host never picks the GitHub cache for it
+  alone. Reason: a GitHub-only release would run the steps of a fork job.
+- A refused job runs no step, as [Refused jobs](job-routing.md#refused-jobs)
+  says.
 - The runner sets no time limit of its own for that decision, and it does
   not fail the job.
 - GitHub's job time limit ends a job whose host never decides.

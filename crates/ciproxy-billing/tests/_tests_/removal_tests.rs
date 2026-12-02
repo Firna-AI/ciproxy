@@ -26,6 +26,7 @@ fn organization(github_id: i64) -> Organization {
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     }
 }
 

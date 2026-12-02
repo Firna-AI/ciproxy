@@ -34,6 +34,10 @@ query. The banner of these pages is under
   "Requested size unknown", and never the current size of the label. It names
   the VM that ran the job, and why the job ran there when the API gives a
   reason. A job that no runner took is not a start.
+- A job of a public repository whose code comes from a fork shows
+  "Refused: fork" in red on Live, History, and its page. Its page says that
+  it counts as no start, shows no cache, and gives the `runs-on` line that
+  sends fork jobs to a GitHub-hosted runner.
 
 ## Key Code
 

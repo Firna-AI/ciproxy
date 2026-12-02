@@ -1,16 +1,12 @@
-// The words and formats of a job: its result, a duration, the request of its
-// label, the VM that ran it, where it ran, and its context. Each value comes
-// from the API. An absent value gives null or "Unknown", never zero, and an
-// executed job never borrows the current size of its label.
+// The words and formats of a job: its result or its refusal, a duration, the
+// request of its label, the VM that ran it, where it ran, and its context.
+// Each value comes from the API. An absent value gives null or "Unknown",
+// never zero, and an executed job never borrows the current size of its
+// label.
 
 import type { StatusTone } from "@ciproxy/tokens";
 
-import type {
-  JobLabel,
-  JobLocation,
-  JobView,
-  JobVmSize,
-} from "../api/jobs-types.ts";
+import type { JobLabel, JobView, JobVmSize } from "../api/jobs-types.ts";
 import { dotJoin, unbroken } from "./exact-format.ts";
 import { formatGigabytes } from "./format.ts";
 
@@ -49,8 +45,17 @@ export function resultLook(result: string | null | undefined): ResultLook {
   };
 }
 
-/** The state of any job: running, waiting, or its result. */
+/** The state of a job that the fork rule refused, whatever GitHub reports. */
+export const refusedLook: ResultLook = { label: "Refused: fork", tone: "err" };
+
+/** Whether ciproxy refused the job, so that no step of it ran. */
+export function isRefused(job: JobView): boolean {
+  return job.refusal === "fork";
+}
+
+/** The state of any job: refused, running, waiting, or its result. */
 export function jobLook(job: JobView): ResultLook {
+  if (isRefused(job)) return refusedLook;
   if (job.status === "running") return { label: "Running", tone: "run" };
   if (job.status === "queued") return { label: "Waiting", tone: "warn" };
   return resultLook(job.result);
@@ -138,14 +143,15 @@ export type Place =
 
 /**
  * Where a job runs or ran. A job with no place that no runner took had no
- * runner. A slot shows from 1, as the Machines page counts them.
+ * runner. A refused job is not a start, but a runner took it. A slot shows
+ * from 1, as the Machines page counts them.
  */
-export function placeOf(
-  location: JobLocation | null | undefined,
-  countsAsStart: boolean,
-): Place {
-  if (location === null || location === undefined) {
-    return countsAsStart ? { kind: "unknown" } : { kind: "none" };
+export function placeOf(job: JobView): Place {
+  const location = job.location ?? null;
+  if (location === null) {
+    return job.counts_as_start || isRefused(job)
+      ? { kind: "unknown" }
+      : { kind: "none" };
   }
   if (location.kind === "boat") return { kind: "boat" };
   const slot = location.first_slot;

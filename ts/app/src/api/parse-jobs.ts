@@ -18,10 +18,13 @@ import type {
   JobCacheSource,
   JobLabel,
   JobLocation,
+  JobRefusal,
   JobStatus,
   JobView,
   JobVmSize,
 } from "./schema.ts";
+
+const jobRefusal = oneOf<JobRefusal>({ fork: true });
 
 const jobStatus = oneOf<JobStatus>({
   queued: true,
@@ -99,6 +102,7 @@ export function readJob(value: unknown): JobView {
     cache_source: optional(fields.cache_source, cacheSource),
     completed_at: optional(fields.completed_at, time),
     counts_as_start: boolean(fields.counts_as_start),
+    refusal: optional(fields.refusal, jobRefusal),
     git_ref: optional(fields.git_ref, string),
     github_url: optional(fields.github_url, string),
     head_branch: optional(fields.head_branch, string),

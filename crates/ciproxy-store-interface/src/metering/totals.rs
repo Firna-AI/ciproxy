@@ -25,6 +25,11 @@ pub struct SizeTotal {
     pub machines: LocationTotals,
     /// Jobs on ciproxy-created Boat runners.
     pub boat: LocationTotals,
+    /// Trusted public-pool jobs that runners took in this day.
+    ///
+    /// They are not in `machines` or `boat`, because the savings report
+    /// leaves out public jobs and gives only their count.
+    pub public_starts: u64,
 }
 
 /// Daily execution totals for every organization of a workspace.
@@ -34,7 +39,8 @@ pub struct DailyTotal {
     pub day: NaiveDate,
     /// Totals for each actual VM size used that day.
     pub sizes: Vec<SizeTotal>,
-    /// Cost of all ciproxy Boat sandboxes, including those with no job.
+    /// Cost of the ciproxy Boat sandboxes of the private pool, including
+    /// those with no job. Public-pool sandboxes stay out of the savings report.
     pub boat_usd: Decimal,
 }
 
@@ -64,6 +70,8 @@ pub struct DailyDelta {
     pub boat_starts: i64,
     /// The change to Boat elapsed minutes.
     pub boat_minutes: Decimal,
+    /// The change to the trusted public-pool jobs left out of the report.
+    pub public_starts: i64,
 }
 
 /// The Boat facts and observation time used by the previous cost calculation.

@@ -133,6 +133,46 @@ and a mini PC whose disk limits concurrent jobs.
 - A job that neither an own machine nor Boat can take stays queued in
   GitHub until one of them can.
 
+### Public placement
+
+- The jobs of public repositories come through the scale sets of the
+  public runner group, as [Runner groups](security.md#runner-groups) says.
+- Each label has a scale set in each runner group of an organization.
+- With the [public placement](security.md#terms) "Your machines and Boat",
+  the jobs of public repositories follow the same rules as private jobs.
+- With "Boat only", ciproxy starts no runner on an own machine for a job of
+  a public repository.
+- With "Boat only", ciproxy starts a Boat runner for such a job at once,
+  when Boat can take the job. The overflow wait does not apply.
+- With "Boat only", a job of a label that does not allow Boat gets no
+  runner, and GitHub keeps it queued.
+- A macOS label never allows Boat. So a macOS job of a public repository
+  needs "Your machines and Boat".
+- The label dialog and the live queue say so.
+
+### Refused jobs
+
+- A job that the [fork rule](security.md#the-fork-rule) refuses ends
+  before its first step, on an own machine and on Boat.
+- GitHub cannot give a job to another runner after a runner takes it. So a
+  refused job fails, and does not move to a GitHub-hosted runner.
+- The job log says that ciproxy refused the job because its code comes
+  from a fork.
+- The job log gives a `runs-on` line that sends fork jobs to a
+  GitHub-hosted runner:
+
+```yaml
+runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ciproxy' }}
+```
+
+- The job VM or the sandbox of a refused job ends with the job.
+- The dashboard shows a refused job as "Refused: fork".
+- ciproxy never re-runs a refused job.
+- A refused job is not a [start](metering.md#starts).
+- **Decision:** a refused job fails at once, before its first step.
+  Rejected: no runner for a fork job, so that it waits until GitHub cancels
+  it, because a warm runner can still take the job.
+
 ### What the dashboard shows
 
 - The live queue shows the running jobs, the waiting jobs, the own slots
@@ -160,6 +200,13 @@ and a mini PC whose disk limits concurrent jobs.
 - When the workspace has no label `ciproxy-macos`, its Macs keep no warm
   runners.
 - On a Mac, the warm runners also count against the limit of 2 job VMs.
+- Warm runners serve the private runner group only, as
+  [Runner groups](security.md#runner-groups) says.
+- So a job of a public repository always gets a new runner.
+- **Decision:** warm runners serve the private runner group only.
+  Rejected: warm runners in the public runner group, because a warm runner
+  then waits on an own machine for the jobs of every public repository.
+  Reason: the warm runner count of a machine stays one count.
 - Each warm runner belongs to one organization of the workspace.
 - GitHub gives a waiting job of the label of a warm runner to a ready warm
   runner of its organization at once.
@@ -168,6 +215,7 @@ and a mini PC whose disk limits concurrent jobs.
 - ciproxy gives each warm runner to an organization by the recent jobs of
   the label of the warm runner in each organization.
 - The recent jobs are the jobs of the last 24 hours, with equal weight.
+- The recent jobs are the jobs of the private runner group only.
 - Each organization gets a share of the count in proportion to its recent
   jobs, rounded down. Each runner left over goes to the organization with
   the most recent jobs that has the fewest warm runners.

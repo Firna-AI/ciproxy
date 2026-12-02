@@ -13,6 +13,7 @@ use secrecy::ExposeSecret;
 use uuid::Uuid;
 
 use crate::error::{Error, ErrorResultExt, Result};
+use crate::own_start::wire_pool;
 use crate::runtime::MachineRuntime;
 use crate::runtime_tasks::Work;
 
@@ -84,6 +85,8 @@ impl MachineRuntime {
         };
         let label_id = label.id;
         let scale_set_id = set.id;
+        // The scale set of the target decides the pool, never the label.
+        let pool = wire_pool(set.pool);
         let overflow = overflow.clone();
         let runtime = self.worker();
         self.dispatch(Work::Create(runner_id), async move {
@@ -121,6 +124,7 @@ impl MachineRuntime {
                         scale_set_id,
                         action,
                         registration: Secret::new(registration.configuration.expose_secret()),
+                        pool,
                     },
                 )
                 .await

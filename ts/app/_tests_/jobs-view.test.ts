@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  forkReason,
+  forkRunsOn,
   jobDetailModel,
   noRunnerReason,
   unavailableReason,
 } from "../src/view/jobs-detail.ts";
+import { finishedRow } from "../src/view/jobs-history.ts";
 import { filtersOf, historyQuery, jobsHref } from "../src/view/jobs-links.ts";
 import { liveModel } from "../src/view/jobs-live.ts";
 import { fixtureJob } from "../scripts/fixtures-jobs.ts";
@@ -95,6 +98,47 @@ test("a finished job that no runner took is no start and names no VM, wait, or c
   );
 });
 
+test("a refused job shows Refused: fork, counts as no start, and shows no cache", () => {
+  const refused = fixtureJob({
+    refusal: "fork",
+    counts_as_start: false,
+    result: "failure",
+    location: { kind: "boat", size: "small" },
+    waited_seconds: "18",
+    runtime_seconds: "1",
+    cache_source: "github",
+  });
+  const model = jobDetailModel(refused, "UTC");
+  assert.deepEqual(model.look, { label: "Refused: fork", tone: "err" });
+  assert.equal(model.refused, true);
+  assert.equal(model.reason, forkReason);
+  assert.deepEqual(
+    rows(model)
+      .filter(([label]) => label !== "Label" && label !== "VM size")
+      .map(([label, value]) => [label, value]),
+    [
+      ["Waited", "18s"],
+      ["Duration", "1s"],
+      ["Starts", "Counts as no start"],
+    ],
+  );
+  assert.equal(rows(model).length, 5);
+  assert.equal(
+    model.timeline.at(-1)?.text,
+    "Refused: the code comes from a fork",
+  );
+  assert.match(
+    forkRunsOn,
+    /head\.repo\.fork && 'ubuntu-latest' \|\| 'ciproxy'/,
+  );
+  const row = finishedRow(refused, "w1", "UTC");
+  assert.deepEqual([row.look, row.place], [model.look, { kind: "boat" }]);
+  // A refused job with no saved place still had a runner.
+  const placeless = jobDetailModel({ ...refused, location: null });
+  assert.equal(placeless.placeTitle, "Unknown");
+  assert.equal(jobDetailModel(fixtureJob()).refused, false);
+});
+
 test("job facts that the API leaves out stay unknown, apart from zero", () => {
   const unknown = jobDetailModel(
     fixtureJob({
@@ -145,6 +189,20 @@ test("live figures keep unknown slots and a hidden waiting count apart from zero
   assert.deepEqual(labels(unknown.figures).slice(1, 2), [
     ["Own slots in use", "Unknown"],
   ]);
+  const page = liveJobs("live", "admin", null);
+  const [first] = page.running;
+  assert.ok(first);
+  const refused = liveModel(
+    { ...page, running: [{ ...first, refusal: "fork" }] },
+    0,
+  );
+  assert.deepEqual(
+    [known.running[0]?.mark, refused.running[0]?.mark],
+    [
+      { label: "Running", tone: "run" },
+      { label: "Refused: fork", tone: "err" },
+    ],
+  );
 });
 
 test("History filters round-trip through the address and ask the API from the UTC date", () => {

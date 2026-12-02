@@ -18,6 +18,7 @@ use ciproxy_store_interface::github::{Repository, RunFacts};
 use ciproxy_store_interface::github_lifecycle::LifecycleEvent;
 use ciproxy_store_interface::github_timing::JobTimes;
 use ciproxy_store_interface::organizations::Organization;
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use ciproxy_store_interface::store::Store;
 use secrecy::{ExposeSecret, SecretString};
 use uuid::Uuid;
@@ -84,6 +85,7 @@ pub(super) struct Remote {
     pub(super) fail_delete: AtomicBool,
     pub(super) fail_ensure: AtomicBool,
     pub(super) fail_lifecycle: AtomicBool,
+    pub(super) refuse_public_group: AtomicBool,
     pub(super) pending_lifecycle: AtomicBool,
 }
 #[async_trait]
@@ -157,10 +159,17 @@ impl GitHubRest for Remote {
         _: i64,
         _: &str,
         _: &str,
+        pool: RunnerPool,
         _: &[i64],
         saved: Option<i64>,
     ) -> ciproxy_github::error::Result<i64> {
-        Ok(saved.unwrap_or(47))
+        if pool == RunnerPool::Public && self.refuse_public_group.load(Ordering::SeqCst) {
+            return Err(ciproxy_github::error::Error::AccessUnavailable(422));
+        }
+        Ok(saved.unwrap_or(match pool {
+            RunnerPool::Private => 47,
+            RunnerPool::Public => 48,
+        }))
     }
     async fn run_facts(&self, _: i64, _: &str, _: i64) -> ciproxy_github::error::Result<RunFacts> {
         Err(ciproxy_github::error::Error::InstallationPending)

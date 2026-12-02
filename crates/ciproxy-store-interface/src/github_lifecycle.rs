@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::error::Result;
 use crate::github::Repository;
 use crate::labels::Label;
-use crate::organizations::{Organization, RepositoryAccess};
+use crate::organizations::{Organization, PublicRepositories, RepositoryAccess};
 use crate::scale_sets::ScaleSet;
 use crate::workspaces::Workspace;
 
@@ -57,6 +57,8 @@ pub struct GithubLifecycleUpdate {
     pub login: String,
     /// A repository access change, absent when preserving the saved choice.
     pub repositories: Option<RepositoryAccess>,
+    /// A public choice change, absent when preserving the saved choice.
+    pub public_repositories: Option<PublicRepositories>,
     /// Preparation for the resulting lifecycle state.
     pub target: GithubLifecycleTarget,
     /// Whether an explicit lifecycle event also requests current-state delivery.

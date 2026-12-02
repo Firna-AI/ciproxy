@@ -6,6 +6,7 @@ use ciproxy_protocol::agent::JobPreparationOutcome;
 use ciproxy_protocol::identifiers::{GitRef, JobEvent, JobId, OrganizationId, RepositoryId};
 use ciproxy_protocol::jobs::{JobAssignment, JobFacts, JobIdBinding, Repository};
 use ciproxy_store_interface::github::{DemandPhase, GithubJob, RepositoryIdentity};
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use secrecy::SecretString;
 use unimock::{MockFn, Unimock, matching};
 
@@ -15,7 +16,7 @@ use crate::scale_sets::JitRegistration;
 
 use super::support::{facts, id, repositories, target};
 
-fn job() -> GithubJob {
+pub(super) fn job() -> GithubJob {
     GithubJob {
         id: id(0x71),
         organization_id: id(5),
@@ -49,6 +50,7 @@ async fn assignment_uses_api_repository_event_head_and_message_jit_ids() {
                         sticky_docker: false,
                         organization_id: 17,
                         repositories: repositories(),
+                        pool: RunnerPool::Private,
                     })
                 }),
         )),
@@ -104,6 +106,7 @@ async fn absent_repository_snapshot_never_guesses_a_default_branch() {
                     sticky_docker: false,
                     organization_id: 17,
                     repositories: vec![],
+                    pool: RunnerPool::Private,
                 })),
         )),
     });
@@ -122,7 +125,7 @@ async fn absent_repository_snapshot_never_guesses_a_default_branch() {
     );
 }
 
-fn binding() -> JobIdBinding {
+pub(super) fn binding() -> JobIdBinding {
     JobIdBinding {
         worker_job_id: JobId("00000000-0000-0000-0000-000000000072".into()),
         scale_set_job_id: JobId("00000000-0000-0000-0000-000000000071".into()),

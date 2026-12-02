@@ -46,7 +46,7 @@ export function labelInput(value: unknown): Schemas["LabelInput"] | undefined {
   };
 }
 
-export function repositoryInput(
+function selectionInput(
   value: unknown,
 ): Schemas["RepositorySelection"] | undefined {
   if (!fields(value)) return undefined;
@@ -58,6 +58,25 @@ export function repositoryInput(
   )
     return { mode: "selected", ids: value.ids };
   return undefined;
+}
+
+export function repositoryInput(
+  value: unknown,
+): Schemas["RepositoryPolicy"] | undefined {
+  if (!fields(value)) return undefined;
+  const access = selectionInput(value.access);
+  const choice = value.public_repositories;
+  if (access === undefined || !fields(choice)) return undefined;
+  if (typeof choice.allowed !== "boolean") return undefined;
+  if (choice.placement !== "boat" && choice.placement !== "machines")
+    return undefined;
+  return {
+    access,
+    public_repositories: {
+      allowed: choice.allowed,
+      placement: choice.placement,
+    },
+  };
 }
 
 export function roleInput(value: unknown): Schemas["RoleChange"] | undefined {

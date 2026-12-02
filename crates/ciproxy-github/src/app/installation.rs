@@ -154,6 +154,9 @@ impl AppService {
             repositories: previous
                 .map(|organization| organization.repositories.clone())
                 .unwrap_or(RepositoryAccess::AllPrivate),
+            public_repositories: previous
+                .map(|organization| organization.public_repositories)
+                .unwrap_or_default(),
             removed_at: None,
             delete_after: None,
         };

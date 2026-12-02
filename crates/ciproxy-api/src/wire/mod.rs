@@ -6,6 +6,7 @@ mod facts_deserialize;
 pub mod links;
 pub mod machine_statistics;
 pub mod machines;
+pub mod repositories;
 pub mod settings;
 
 pub mod billing;

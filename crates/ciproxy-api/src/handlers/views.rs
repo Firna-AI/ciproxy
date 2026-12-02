@@ -1,8 +1,12 @@
 //! Credential-free mappings from store values to dashboard contract values.
 
 use ciproxy_store_interface::dashboard::records::{Member, Role};
+use ciproxy_store_interface::github::Repository;
 use ciproxy_store_interface::installation_links::OrganizationActivation;
-use ciproxy_store_interface::organizations::{AppState, Organization, RepositoryAccess};
+use ciproxy_store_interface::organizations::{
+    AppState, Organization, PublicPlacement as StoredPlacement, PublicRepositories,
+    RepositoryAccess,
+};
 use ciproxy_store_interface::store::Store;
 use uuid::Uuid;
 
@@ -10,7 +14,10 @@ use super::link_views;
 use crate::error::{Error, Result};
 use crate::wire::access::{MemberView, WorkspaceRole};
 use crate::wire::facts::{MemberOrganization, MemberProfile, OrganizationRepositories};
-use crate::wire::settings::{InstallationState, OrganizationView, RepositorySelection};
+use crate::wire::repositories::{
+    PublicPlacement, PublicRepositoryChoice, RepositoryPolicy, RepositorySelection,
+};
+use crate::wire::settings::{InstallationState, OrganizationView};
 
 pub(super) fn role(value: Role) -> WorkspaceRole {
     match value {
@@ -71,6 +78,13 @@ pub(super) fn organization(value: Organization, local: OrganizationActivation) -
             AppState::Removed => InstallationState::Removed,
         },
         delete_after: value.delete_after,
+        public_repositories: PublicRepositoryChoice {
+            allowed: value.public_repositories.allowed,
+            placement: match value.public_repositories.placement {
+                StoredPlacement::Boat => PublicPlacement::Boat,
+                StoredPlacement::Machines => PublicPlacement::Machines,
+            },
+        },
         access: match value.repositories {
             RepositoryAccess::AllPrivate => RepositorySelection::AllPrivate,
             RepositoryAccess::Selected(ids) => RepositorySelection::Selected {
@@ -105,24 +119,20 @@ pub(super) fn organization_records(
             let repositories = match facts.repositories_observed_at {
                 Some(observed_at) => {
                     let repositories = store.repositories(workspace, value.id)?;
-                    let private = repositories
-                        .iter()
-                        .filter(|repository| repository.private)
-                        .count();
-                    let allowed = repositories
-                        .iter()
-                        .filter(|repository| {
-                            repository.private
-                                && match &value.repositories {
-                                    RepositoryAccess::AllPrivate => true,
-                                    RepositoryAccess::Selected(ids) => ids.contains(&repository.id),
-                                }
-                        })
-                        .count();
+                    let count = |private: bool, only_allowed: bool| {
+                        repositories
+                            .iter()
+                            .filter(|repository| repository.private == private)
+                            .filter(|repository| !only_allowed || allowed(&value, repository))
+                            .count()
+                            .to_string()
+                    };
                     Some(OrganizationRepositories {
                         visible: repositories.len().to_string(),
-                        private: private.to_string(),
-                        allowed_private: allowed.to_string(),
+                        private: count(true, false),
+                        allowed_private: count(true, true),
+                        public: count(false, false),
+                        allowed_public: count(false, true),
                         observed_at,
                     })
                 }
@@ -145,7 +155,32 @@ pub(super) fn organization_records(
         .collect()
 }
 
-pub(super) fn access(value: RepositorySelection) -> Result<RepositoryAccess> {
+/// Tell if a visible repository has access under the saved choice.
+///
+/// A private repository follows the access. A public repository follows the
+/// access only while the public switch is on.
+pub(super) fn allowed(organization: &Organization, repository: &Repository) -> bool {
+    let selected = match &organization.repositories {
+        RepositoryAccess::AllPrivate => true,
+        RepositoryAccess::Selected(ids) => ids.contains(&repository.id),
+    };
+    selected && (repository.private || organization.public_repositories.allowed)
+}
+
+/// Read an Admin's policy. Selected identities of public repositories stay
+/// saved while the switch is off, and get a runner only after it turns on.
+pub(super) fn policy(value: RepositoryPolicy) -> Result<(RepositoryAccess, PublicRepositories)> {
+    let public = PublicRepositories {
+        allowed: value.public_repositories.allowed,
+        placement: match value.public_repositories.placement {
+            PublicPlacement::Boat => StoredPlacement::Boat,
+            PublicPlacement::Machines => StoredPlacement::Machines,
+        },
+    };
+    Ok((access(value.access)?, public))
+}
+
+fn access(value: RepositorySelection) -> Result<RepositoryAccess> {
     match value {
         RepositorySelection::AllPrivate => Ok(RepositoryAccess::AllPrivate),
         RepositorySelection::Selected { ids } => {

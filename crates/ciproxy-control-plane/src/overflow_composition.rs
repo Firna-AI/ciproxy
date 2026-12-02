@@ -58,6 +58,10 @@ pub(crate) fn compose(
                 "{}/hooks/boat/runner-exit",
                 config.public_url.trim_end_matches('/')
             )),
+            job_start_url: Secret::new(format!(
+                "{}/hooks/boat/job-start",
+                config.public_url.trim_end_matches('/')
+            )),
         },
         OverflowDependencies {
             store: store.clone(),

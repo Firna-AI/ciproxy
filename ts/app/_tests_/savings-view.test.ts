@@ -6,6 +6,7 @@ import { costRows, savingsNotices } from "../src/view/savings-costs.ts";
 import {
   costBars,
   priceListNote,
+  publicJobsNote,
   savingsHero,
   savingsSubtitle,
   startsSeries,
@@ -174,6 +175,19 @@ test("the daily chart keeps own and Boat starts apart, and the note names each p
     [
       "Blacksmith and GitHub-hosted costs use their list prices per minute for the same VM sizes, from the price lists of 4 November 2026.",
       "Blacksmith and GitHub-hosted costs use their list prices per minute for the same VM sizes, from the price lists of 4 November 2026 and 11 November 2026.",
+    ],
+  );
+});
+
+test("the report names the jobs of public repositories that it leaves out", () => {
+  assert.deepEqual(
+    ["0", "1", "1286"].map((count) =>
+      publicJobsNote(report({ public_jobs_left_out: count })),
+    ),
+    [
+      null,
+      "The report leaves out the 1 job of public repositories, because GitHub runs them for free on its standard runners.",
+      "The report leaves out the 1,286 jobs of public repositories, because GitHub runs them for free on its standard runners.",
     ],
   );
 });

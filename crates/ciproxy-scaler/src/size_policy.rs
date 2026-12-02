@@ -50,8 +50,9 @@ pub fn select_boat_size<'a>(
 }
 
 impl<'a> SizePolicy<'a> {
-    pub(crate) fn for_label(snapshot: &'a Snapshot, label: &Label) -> Self {
-        let own_fits = own_fits(snapshot, label);
+    /// `own_allowed` is false for a public-pool target with "Boat only".
+    pub(crate) fn for_label(snapshot: &'a Snapshot, label: &Label, own_allowed: bool) -> Self {
+        let own_fits = own_allowed && own_fits(snapshot, label);
         let required = snapshot.root_sizing.vm_size(label.size);
         let boat = required.and_then(|required| {
             select_boat_size(
@@ -84,7 +85,14 @@ pub(crate) fn allows_boat_runner(
     if covers(retained.runner.size, required) {
         return true;
     }
-    if label.nothing_fits != NothingFits::LargestBoatSize || own_fits(snapshot, label) {
+    let own_allowed = retained
+        .runner
+        .target
+        .as_ref()
+        .is_none_or(|target| snapshot.allows_own_machines(target));
+    if label.nothing_fits != NothingFits::LargestBoatSize
+        || (own_allowed && own_fits(snapshot, label))
+    {
         return false;
     }
     let mut sizes = snapshot

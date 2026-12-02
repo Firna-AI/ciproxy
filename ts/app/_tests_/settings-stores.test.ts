@@ -64,7 +64,10 @@ test("a take-out and Turn on change one organization by its ID", async () => {
 
 test("labels and repository access save on their routes, and a preview changes nothing", async () => {
   const input = labelInput({ name: "load-tests" });
-  const selection = { mode: "selected" as const, ids: ["7001"] };
+  const selection = {
+    access: { mode: "selected" as const, ids: ["7001"] },
+    public_repositories: { allowed: false, placement: "boat" as const },
+  };
   const { app, calls } = appWith(
     response(label("new", { name: "load-tests" })),
     response(settingsView()),

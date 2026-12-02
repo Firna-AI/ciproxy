@@ -8,6 +8,7 @@ pub mod boat_delivery;
 pub mod boat_runtime;
 pub mod dashboard;
 pub mod error;
+pub mod fork_rule;
 pub mod gateway;
 pub mod github;
 pub mod github_lifecycle;

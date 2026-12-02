@@ -5,8 +5,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use ciproxy_protocol::agent::JobPreparationOutcome;
 use ciproxy_protocol::identifiers::{GitRef, JobEvent, OrganizationId, RepositoryId};
-use ciproxy_protocol::jobs::{JobAssignment, JobFacts, JobIdBinding, Repository};
+use ciproxy_protocol::jobs::{JobAssignment, JobFacts, JobIdBinding, RefusalReason, Repository};
+use ciproxy_store_interface::fork_rule::job_refusal;
 use ciproxy_store_interface::github::GithubJob;
+use ciproxy_store_interface::scale_sets::RunnerPool;
 
 use crate::error::Result;
 use crate::persistence::assignment::AssignmentStore;
@@ -17,7 +19,12 @@ use crate::scale_sets::JitRegistration;
 #[unimock::unimock(api = JobAssignmentsMock)]
 #[async_trait]
 pub trait JobAssignments: Send + Sync {
-    /// Build trusted facts or a GitHub-only decision from a saved assignment.
+    /// Build trusted facts, a GitHub-only decision, or a refusal.
+    ///
+    /// A job of the public pool gets the fork rule of
+    /// `ciproxy_store_interface::fork_rule`. It is refused when the rule
+    /// does not trust it, or when its repository is missing from the
+    /// snapshot. A job of the private pool never gets the fork rule.
     async fn facts(
         &self,
         target: ListenerTarget,
@@ -43,18 +50,30 @@ impl JobAssignments for AssignmentService {
         job_ids: &JobIdBinding,
     ) -> Result<JobPreparationOutcome> {
         let snapshot = self.store.snapshot(target).await?;
-        let Some(repository) = snapshot
+        let organization_id = OrganizationId(snapshot.organization_id.to_string());
+        let repository = snapshot
             .repositories
             .iter()
-            .find(|repo| repo.id == job.facts.repository.id)
-        else {
-            return Ok(JobPreparationOutcome::GitHubOnly {
-                organization_id: OrganizationId(snapshot.organization_id.to_string()),
+            .find(|repo| repo.id == job.facts.repository.id);
+        if let Some(reason) = job_refusal(snapshot.pool, Some(&job.facts)) {
+            return Ok(JobPreparationOutcome::Refused {
+                organization_id,
+                reason,
             });
+        }
+        let Some(repository) = repository else {
+            if snapshot.pool == RunnerPool::Public {
+                // An unknown repository is not trusted in the public pool.
+                return Ok(JobPreparationOutcome::Refused {
+                    organization_id,
+                    reason: RefusalReason::Fork,
+                });
+            }
+            return Ok(JobPreparationOutcome::GitHubOnly { organization_id });
         };
         Ok(JobPreparationOutcome::TrustedFacts {
             facts: Box::new(JobFacts {
-                organization_id: OrganizationId(snapshot.organization_id.to_string()),
+                organization_id,
                 repository: Repository {
                     id: RepositoryId(job.facts.repository.id.to_string()),
                     full_name: job.facts.repository.full_name.clone(),

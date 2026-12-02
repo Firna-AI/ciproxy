@@ -18,7 +18,7 @@ use ciproxy_store_interface::organizations::{AppState, RepositoryAccess};
 use ciproxy_store_interface::store::Store;
 use uuid::Uuid;
 
-use super::app_fixture::at;
+use super::app_fixture::{PUBLIC_GROUP, at};
 
 /// The explicit-target scenarios need actual current membership, Admin, and paid capacity.
 pub(super) fn seed_target_authority(store: &dyn Store, workspace: Uuid, requester: i64) {
@@ -32,6 +32,7 @@ pub(super) fn seed_target_authority(store: &dyn Store, workspace: Uuid, requeste
         repositories: RepositoryAccess::AllPrivate,
         removed_at: None,
         delete_after: None,
+        public_repositories: Default::default(),
     };
     store.install_organization(&organization).unwrap();
     store
@@ -106,7 +107,8 @@ pub(super) struct Resources {
     pub(super) base_id: AtomicI64,
     pub(super) ensures: Mutex<Vec<(String, i64, Option<i64>)>>,
     pub(super) fail_next: AtomicBool,
-    names: Mutex<BTreeMap<String, i64>>,
+    pub(super) removed: Mutex<Vec<i64>>,
+    names: Mutex<BTreeMap<(i64, String), i64>>,
     retired: Mutex<BTreeSet<i64>>,
 }
 impl Resources {
@@ -115,6 +117,7 @@ impl Resources {
             base_id: AtomicI64::new(53),
             ensures: Mutex::new(vec![]),
             fail_next: AtomicBool::new(false),
+            removed: Mutex::new(vec![]),
             names: Mutex::new(BTreeMap::new()),
             retired: Mutex::new(BTreeSet::new()),
         }
@@ -140,19 +143,20 @@ impl ScaleSetApi for Resources {
             "ciproxy-macos" => 67,
             "ciproxy-macos-medium" => 71,
             _ => return Err(Error::AccessUnavailable(422)),
-        };
+        } + if group == PUBLIC_GROUP { 100 } else { 0 };
+        let key = (group, label.to_owned());
         let mut names = self.names.lock().unwrap();
         let mut retired = self.retired.lock().unwrap();
         let id = if let Some(id) = saved.filter(|id| retired.remove(id)) {
             id
-        } else if let Some(id) = names.get(label) {
+        } else if let Some(id) = names.get(&key) {
             *id
         } else if retired.contains(&canonical) {
             canonical + 30
         } else {
             canonical
         };
-        names.insert(label.to_owned(), id);
+        names.insert(key, id);
         Ok(id)
     }
     async fn open(&self, _: i64, _: &str) -> Result<Box<dyn MessageQueue>> {
@@ -164,8 +168,9 @@ impl ScaleSetApi for Resources {
     async fn remove_runner(&self, _: i64) -> Result<()> {
         Err(Error::AccessUnavailable(501))
     }
-    async fn remove_scale_set(&self, _: i64) -> Result<()> {
-        Err(Error::AccessUnavailable(501))
+    async fn remove_scale_set(&self, id: i64) -> Result<()> {
+        self.removed.lock().unwrap().push(id);
+        Ok(())
     }
     async fn rename_scale_set(&self, id: i64, _: &str, _: &[&str]) -> Result<()> {
         self.names.lock().unwrap().retain(|_, value| *value != id);

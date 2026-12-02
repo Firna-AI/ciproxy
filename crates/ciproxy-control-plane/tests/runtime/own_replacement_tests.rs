@@ -32,6 +32,7 @@ async fn replacement(state: RunnerState) {
         label_id: label.id,
         github_id: 60,
         runner_group_id: 45,
+        pool: Default::default(),
     };
     store.create_scale_set(fixture.workspace, &binding).unwrap();
     harness.queued_for(label.id, binding.id);

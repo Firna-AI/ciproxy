@@ -8,7 +8,9 @@ mod delivery;
 mod installation;
 mod lifecycle;
 mod linking;
+pub(crate) mod pools;
 mod reconcile;
+mod retirement;
 pub mod webhook;
 
 use std::sync::Arc;
@@ -17,7 +19,7 @@ use async_trait::async_trait;
 use ciproxy_store_interface::github_lifecycle::LifecycleEvent;
 use ciproxy_store_interface::installation_links::InstallationClaim;
 use ciproxy_store_interface::labels::Label;
-use ciproxy_store_interface::organizations::{Organization, RepositoryAccess};
+use ciproxy_store_interface::organizations::{Organization, PublicRepositories, RepositoryAccess};
 use uuid::Uuid;
 
 use crate::error::Result;
@@ -113,11 +115,16 @@ pub trait GitHubApp: Send + Sync {
     async fn installation(&self, event: InstallationEvent) -> Result<InstallationOutcome>;
     /// Refresh visibility and branches after repository/installation changes.
     async fn refresh_repositories(&self, installation_id: i64) -> Result<()>;
-    /// Apply an Admin's allowed-repository choice through the isolated group.
+    /// Apply an Admin's repository access and public choice through both groups.
+    ///
+    /// ciproxy saves both values only after GitHub accepts every runner group
+    /// and scale set. When GitHub refuses one, the saved values stay as they
+    /// were and this call returns the error.
     async fn set_repository_access(
         &self,
         installation_id: i64,
         access: RepositoryAccess,
+        public: PublicRepositories,
     ) -> Result<()>;
 }
 
@@ -175,7 +182,8 @@ impl GitHubApp for AppService {
         &self,
         installation_id: i64,
         access: RepositoryAccess,
+        public: PublicRepositories,
     ) -> Result<()> {
-        self.change_access(installation_id, access).await
+        self.change_access(installation_id, access, public).await
     }
 }

@@ -9,6 +9,7 @@ use ciproxy_protocol::identifiers::{
 };
 use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{GIGABYTE, Resources, VmSize};
+use ciproxy_protocol::runners::RunnerPool;
 use ciproxy_scaler::boat::{BoatAccount, MonthlySpend};
 use ciproxy_scaler::registration::RegistrationTarget;
 use ciproxy_scaler::snapshot::{
@@ -18,13 +19,15 @@ use ciproxy_scaler::snapshot::{
 use ciproxy_store_interface::gateway::{MachineSnapshot, MachineState};
 use ciproxy_store_interface::github::DemandPhase;
 use ciproxy_store_interface::labels::WhenNothingFits;
-use ciproxy_store_interface::organizations::AppState;
+use ciproxy_store_interface::organizations::{AppState, PublicPlacement};
 use ciproxy_store_interface::own_runners::RoutingSnapshot;
 use ciproxy_store_interface::runners::{self, RunnerPlace};
+use ciproxy_store_interface::scale_sets::{RunnerPool as StorePool, ScaleSet};
 use ciproxy_store_interface::settings::OverflowWait;
 use uuid::Uuid;
 
 use crate::boat_snapshot;
+use crate::own_start::wire_pool;
 use crate::warm::allocate;
 
 pub(crate) fn build(
@@ -38,6 +41,8 @@ pub(crate) fn build(
         .iter()
         .filter(|o| o.app_state == AppState::Active && runnable.contains(&o.id))
         .collect();
+    // Warm runners serve the private runner group only, so the history
+    // counts only the jobs of active private-pool bindings.
     let history = |platform: Platform| -> Vec<(OrganizationId, u64)> {
         active
             .iter()
@@ -47,6 +52,9 @@ pub(crate) fn build(
                     .iter()
                     .filter(|job| {
                         job.organization_id == organization.id
+                            && input.scale_sets.iter().any(|set| {
+                                set.id == job.scale_set_id && set.pool == StorePool::Private
+                            })
                             && input.labels.iter().any(|label| {
                                 label.id == job.label_id
                                     && label.name == warm_label(platform)
@@ -70,6 +78,14 @@ pub(crate) fn build(
             .iter()
             .map(|o| OrganizationId(o.id.to_string()))
             .collect(),
+        public_on_machines: active
+            .iter()
+            .filter(|o| {
+                o.public_repositories.allowed
+                    && o.public_repositories.placement == PublicPlacement::Machines
+            })
+            .map(|o| OrganizationId(o.id.to_string()))
+            .collect(),
         labels: input
             .labels
             .iter()
@@ -78,14 +94,7 @@ pub(crate) fn build(
                     .scale_sets
                     .iter()
                     .filter(|set| set.label_id == label.id)
-                    .map(|set| {
-                        registration_target(
-                            set.organization_id,
-                            set.label_id,
-                            set.id,
-                            set.github_id,
-                        )
-                    })
+                    .map(set_target)
                     .collect(),
                 name: LabelName(label.name.clone()),
                 platform: label.platform,
@@ -113,12 +122,7 @@ pub(crate) fn build(
                         && set.organization_id == job.organization_id
                 })?;
                 Some(WaitingJob {
-                    target: registration_target(
-                        set.organization_id,
-                        set.label_id,
-                        set.id,
-                        set.github_id,
-                    ),
+                    target: set_target(set),
                     queued_at: instant(job.assigned_at?),
                 })
             })
@@ -177,7 +181,7 @@ fn machine_input(
         runners: input.runners.iter().filter(|intent| intent.runner.state != runners::RunnerState::Stopped && matches!(intent.runner.place, RunnerPlace::Machine { machine_id, .. } if machine_id == machine.machine.id)).map(|intent| {
             let running_job = input.jobs.iter().find(|job| job.phase == DemandPhase::Started && job.runner_github_id == intent.runner.github_id && job.organization_id == intent.runner.organization_id && job.scale_set_id == intent.runner.scale_set_id);
             let state = if let Some(job) = running_job { RunnerState::Running(JobId(job.id.to_string())) } else { match intent.runner.state { runners::RunnerState::Starting => RunnerState::Starting, runners::RunnerState::Ready => RunnerState::Ready, runners::RunnerState::Busy => RunnerState::Running(JobId(intent.runner.id.to_string())), runners::RunnerState::Stopping => RunnerState::Retiring, runners::RunnerState::Stopped => RunnerState::Exited } };
-            Runner { target: intent.registration_scale_set_id.or_else(|| (intent.runner.github_id.is_none() && intent.runner.state == runners::RunnerState::Starting).then(|| input.scale_sets.iter().find(|set| set.id == intent.runner.scale_set_id).map(|set| set.github_id)).flatten()).map(|github_id| registration_target(intent.runner.organization_id, intent.runner.label_id, intent.runner.scale_set_id, github_id)), id: RunnerId(intent.runner.id.to_string()), organization_id: OrganizationId(intent.runner.organization_id.to_string()), label: LabelName(intent.label_name.clone()), requested_size: size(intent.requested_size), size: intent.runner.size, state }
+            Runner { target: intent.registration_scale_set_id.or_else(|| (intent.runner.github_id.is_none() && intent.runner.state == runners::RunnerState::Starting).then(|| input.scale_sets.iter().find(|set| set.id == intent.runner.scale_set_id).map(|set| set.github_id)).flatten()).map(|github_id| registration_target(intent.runner.organization_id, intent.runner.label_id, intent.runner.scale_set_id, github_id, pool_of(input, intent.runner.scale_set_id))), id: RunnerId(intent.runner.id.to_string()), organization_id: OrganizationId(intent.runner.organization_id.to_string()), label: LabelName(intent.label_name.clone()), requested_size: size(intent.requested_size), size: intent.runner.size, state }
         }).collect(),
     }
 }
@@ -187,13 +191,37 @@ pub(crate) fn registration_target(
     label: Uuid,
     binding: Uuid,
     github_id: i64,
+    pool: RunnerPool,
 ) -> RegistrationTarget {
     RegistrationTarget {
         organization_id: OrganizationId(organization.to_string()),
         label_id: label.to_string(),
         scale_set_id: binding.to_string(),
         github_id,
+        pool,
     }
+}
+
+fn set_target(set: &ScaleSet) -> RegistrationTarget {
+    registration_target(
+        set.organization_id,
+        set.label_id,
+        set.id,
+        set.github_id,
+        wire_pool(set.pool),
+    )
+}
+
+/// The pool of an active binding.
+///
+/// A binding that is not active matches no label target, so its runners
+/// retire, or keep their running job, with any pool. Private is the fallback.
+pub(crate) fn pool_of(input: &RoutingSnapshot, binding: Uuid) -> RunnerPool {
+    input
+        .scale_sets
+        .iter()
+        .find(|set| set.id == binding)
+        .map_or(RunnerPool::Private, |set| wire_pool(set.pool))
 }
 
 pub(crate) fn size(size: ciproxy_store_interface::vm_size::VmSize) -> VmSize {

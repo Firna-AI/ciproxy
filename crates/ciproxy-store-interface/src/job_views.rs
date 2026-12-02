@@ -1,6 +1,7 @@
 //! Credential-free job projections across Actions and scale-set attempts.
 
 use chrono::{DateTime, Utc};
+use ciproxy_protocol::jobs::RefusalReason;
 use ciproxy_protocol::resources::VmSize;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -41,6 +42,13 @@ pub struct DashboardJob {
     pub state: JobState,
     /// Trusted lifecycle and runner identity prove a start, independent of time.
     pub runner_taken: bool,
+    /// The refusal of the fork rule, from the pool of the scale set and the
+    /// saved run facts, as `crate::fork_rule::job_refusal` derives it.
+    ///
+    /// A waiting job of the public pool can already have a refusal. The
+    /// runner refuses it when it takes the job. A refused job is no start.
+    #[serde(default)]
+    pub refusal: Option<RefusalReason>,
     /// Verbatim source result. REST and scale-set vocabularies stay unchanged.
     pub result: Option<String>,
     /// Queue assignment time, absent when GitHub supplied none.
@@ -70,4 +78,12 @@ pub struct DashboardJob {
     pub cache_source: Option<CacheSource>,
     /// Counts only when the machine cache handled the restore.
     pub cache_counts: Option<MachineHandledCacheCounts>,
+}
+
+impl DashboardJob {
+    /// Tell if the job is a start: a runner took it and the fork rule did not
+    /// refuse it.
+    pub fn counts_as_start(&self) -> bool {
+        self.runner_taken && self.refusal.is_none()
+    }
 }

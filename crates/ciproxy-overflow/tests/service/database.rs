@@ -88,6 +88,7 @@ impl Database {
                 app_state: AppState::Active,
                 removed_at: None,
                 delete_after: None,
+                public_repositories: Default::default(),
             })
             .unwrap();
         self.store
@@ -99,6 +100,7 @@ impl Database {
                     label_id: id(label),
                     github_id: i64::try_from(scale_set).unwrap(),
                     runner_group_id: 41,
+                    pool: Default::default(),
                 },
             )
             .unwrap();

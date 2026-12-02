@@ -1,6 +1,8 @@
 //! Gateway replies and commands sent to an own machine.
 
 use crate::agent::{ControlMessage, JobPreparationOutcome};
+use crate::jobs::RefusalReason;
+use crate::runners::{RunnerPool, RunnerSpec};
 use crate::secret::Secret;
 use crate::version::ProtocolVersion;
 
@@ -44,6 +46,40 @@ fn start_runner_delivers_size_label_and_one_use_registration() {
 }
 
 #[test]
+fn start_runner_names_the_public_pool() {
+    snapshot(
+        "control_start_runner_public",
+        "start_runner",
+        ControlMessage::StartRunner {
+            command_id: fixtures::command_id(),
+            runner: RunnerSpec {
+                pool: RunnerPool::Public,
+                ..fixtures::runner()
+            },
+        },
+    );
+}
+
+#[test]
+fn start_runner_without_a_pool_is_private() {
+    let mut message = serde_json::to_value(ControlMessage::StartRunner {
+        command_id: fixtures::command_id(),
+        runner: fixtures::runner(),
+    })
+    .unwrap();
+    message["runner"]
+        .as_object_mut()
+        .unwrap()
+        .remove("pool")
+        .unwrap();
+    let ControlMessage::StartRunner { runner, .. } = serde_json::from_value(message).unwrap()
+    else {
+        panic!("start_runner decodes as StartRunner");
+    };
+    assert_eq!(runner.pool, RunnerPool::Private);
+}
+
+#[test]
 fn stop_runner_targets_one_idle_runner() {
     snapshot(
         "control_stop_runner",
@@ -83,6 +119,23 @@ fn github_only_preparation_carries_organization_without_inventing_facts() {
             job_id: fixtures::job_id(),
             outcome: JobPreparationOutcome::GitHubOnly {
                 organization_id: fixtures::organization_id(),
+            },
+        },
+    );
+}
+
+#[test]
+fn refused_preparation_carries_organization_and_reason_without_facts() {
+    snapshot(
+        "control_job_preparation_refused",
+        "job_preparation",
+        ControlMessage::JobPreparation {
+            command_id: fixtures::command_id(),
+            runner_id: fixtures::runner_id(),
+            job_id: fixtures::job_id(),
+            outcome: JobPreparationOutcome::Refused {
+                organization_id: fixtures::organization_id(),
+                reason: RefusalReason::Fork,
             },
         },
     );

@@ -61,6 +61,7 @@ const detailPaths: Readonly<Record<JobDetailState, CataloguePath>> = {
   "unknown-facts": paths.jobUnknownFacts,
   "current-own": paths.jobCurrentOwn,
   "current-boat": paths.jobCurrentBoat,
+  refused: paths.jobRefused,
 };
 
 /**

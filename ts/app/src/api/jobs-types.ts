@@ -13,6 +13,7 @@ export type JobDetailPage = Schemas["JobDetailPage"];
 export type JobLabel = Schemas["JobLabel"];
 export type JobLocation = Schemas["JobLocation"];
 export type JobOverflow = Schemas["JobOverflow"];
+export type JobRefusal = Schemas["JobRefusal"];
 export type JobStatus = Schemas["JobStatus"];
 export type JobView = Schemas["JobView"];
 export type JobVisibility = Schemas["JobVisibility"];

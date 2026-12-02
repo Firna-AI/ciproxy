@@ -70,6 +70,7 @@ impl Fixture {
                 repositories: RepositoryAccess::AllPrivate,
                 removed_at: None,
                 delete_after: None,
+                public_repositories: Default::default(),
             })
             .unwrap();
         let label = Label {
@@ -92,6 +93,7 @@ impl Fixture {
             label_id: label.id,
             github_id: 44,
             runner_group_id: 45,
+            pool: Default::default(),
         };
         store.create_scale_set(workspace, &scale_set).unwrap();
         store

@@ -1,4 +1,4 @@
-//! HTTP response decoding shared by the real-store integration tests.
+//! HTTP response decoding and seed values shared by the real-store integration tests.
 
 use axum::Router;
 use axum::body::Body;

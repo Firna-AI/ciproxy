@@ -16,6 +16,8 @@ mod settings_tests;
 mod fixture_io;
 mod membership_tests;
 mod organization_tests;
+mod public_jobs_tests;
+mod public_settings_tests;
 mod recovery_tests;
 
 mod adapter_server;

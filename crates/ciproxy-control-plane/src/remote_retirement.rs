@@ -5,7 +5,7 @@ use ciproxy_github::registrations::RegistrationRetirement;
 use ciproxy_store_interface::own_runners::{OwnRunner, RoutingSnapshot};
 use ciproxy_store_interface::runners::RunnerState;
 use ciproxy_store_interface::runtime_results::{BoatRunnerResult, OwnRunnerGuard, OwnRunnerResult};
-use ciproxy_store_interface::scale_sets::RegistrationTarget;
+use ciproxy_store_interface::scale_sets::{RegistrationTarget, RunnerPool};
 use uuid::Uuid;
 
 use crate::error::{Error, ErrorResultExt, Result};
@@ -118,13 +118,14 @@ impl MachineRuntime {
         let Some(github_id) = runner.runner.github_id else {
             return Ok(());
         };
-        let Some(scale_set_github_id) = runner.registration_scale_set_id.or_else(|| {
-            input
-                .scale_sets
-                .iter()
-                .find(|set| set.id == runner.runner.scale_set_id)
-                .map(|set| set.github_id)
-        }) else {
+        let binding = input
+            .scale_sets
+            .iter()
+            .find(|set| set.id == runner.runner.scale_set_id);
+        let Some(scale_set_github_id) = runner
+            .registration_scale_set_id
+            .or_else(|| binding.map(|set| set.github_id))
+        else {
             return Ok(());
         };
         let target = RegistrationTarget {
@@ -132,6 +133,8 @@ impl MachineRuntime {
             label_id: runner.runner.label_id,
             scale_set_id: runner.runner.scale_set_id,
             github_id: scale_set_github_id,
+            // A binding that is gone keeps the private pool, as `pool_of` does.
+            pool: binding.map_or(RunnerPool::Private, |set| set.pool),
         };
         self.cleanup_late_registration(input.workspace_id, runner.runner.id, target, github_id)
     }

@@ -4,16 +4,20 @@ use ciproxy_schema::installation_links::organization_activation;
 use ciproxy_schema::labels::labels;
 use ciproxy_schema::machines::machines;
 use ciproxy_schema::organizations::organizations;
+use ciproxy_schema::scale_sets::scale_sets;
 use ciproxy_schema::workspaces::workspaces;
 use ciproxy_store_interface::error::{Error, Result};
+use ciproxy_store_interface::organizations::PublicPlacement;
 use ciproxy_store_interface::own_runners::OwnRunner;
 use ciproxy_store_interface::runners::{RunnerPlace, RunnerState};
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use diesel::prelude::*;
 use uuid::Uuid;
 
 use crate::error::QueryResultExt;
 use crate::labels::LabelRow;
 use crate::platform_text::parse_platform;
+use crate::runner_pool::pool_text;
 
 pub(crate) fn require_authority(
     connection: &mut PgConnection,
@@ -45,16 +49,34 @@ pub(crate) fn require_authority(
     else {
         return Err(Error::InvalidReference);
     };
-    let organization = organizations::table
+    let Some((public_allowed, public_placement)) = organizations::table
         .find(intent.runner.organization_id)
         .filter(organizations::workspace_id.eq(workspace_id))
         .filter(organizations::app_state.eq("active"))
-        .select(organizations::id)
+        .select((
+            organizations::public_repositories,
+            organizations::public_placement,
+        ))
         .for_update()
-        .first::<Uuid>(connection)
+        .first::<(bool, String)>(connection)
         .optional()
-        .store()?;
-    if organization.is_none() {
+        .store()?
+    else {
+        return Err(Error::InvalidReference);
+    };
+    let pool = scale_sets::table
+        .find(intent.runner.scale_set_id)
+        .filter(scale_sets::workspace_id.eq(workspace_id))
+        .filter(scale_sets::organization_id.eq(intent.runner.organization_id))
+        .select(scale_sets::pool)
+        .first::<String>(connection)
+        .optional()
+        .store()?
+        .ok_or(Error::InvalidReference)?;
+    // A public-pool binding drains while the public switch is off, and
+    // "Boat only" starts no public runner on an own machine.
+    let machines: &str = PublicPlacement::Machines.into();
+    if pool != pool_text(RunnerPool::Private) && !(public_allowed && public_placement == machines) {
         return Err(Error::InvalidReference);
     }
     let admitted = organization_activation::table

@@ -13,6 +13,15 @@ states the job data and how long ciproxy keeps each kind of data.
 - **runner right:** the GitHub right to manage the self-hosted runners of
   an [organization](workspaces.md#terms). Every owner of the organization
   has it.
+- **public repository:** a GitHub repository that every GitHub user can
+  read and fork.
+- **head repository:** the repository that the code of a workflow run comes
+  from, as the workflow-run API of GitHub gives it.
+- **fork job:** a job of a public repository whose run has a head
+  repository other than the repository of the run.
+- **trusted job:** a job of a public repository that is not a fork job.
+- **public placement:** where the trusted jobs of the public repositories
+  of an organization run: "Your machines and Boat" or "Boat only".
 
 ## Sign-in and access
 
@@ -139,8 +148,9 @@ states the job data and how long ciproxy keeps each kind of data.
 - The app asks for "Actions", read, to read the event and the head
   repository of the run of each job from the GitHub API.
 - ciproxy needs these facts for
-  [trusted write-back](cache.md#trusted-write-back) and for the
-  [Docker disks](cache.md#docker-disks).
+  [trusted write-back](cache.md#trusted-write-back), for the
+  [Docker disks](cache.md#docker-disks), and for the
+  [fork rule](#the-fork-rule).
 - The "Actions" permission also lets the app read the logs and the
   artifacts of each run. The control plane never reads them.
 - The app asks for no other permission.
@@ -159,12 +169,11 @@ states the job data and how long ciproxy keeps each kind of data.
 
 ## Repository access
 
-- ciproxy runs the jobs of private repositories only.
-- A job of a public repository never reaches a ciproxy runner, and the
-  repository keeps its current runners.
-- GitHub runner groups exclude public repositories by default, so a job
-  from a fork of a public repository never reaches an
-  [own machine](agent.md#terms).
+- ciproxy runs the jobs of the private repositories that the customer
+  allows.
+- An organization can also allow its public repositories. ciproxy then
+  runs their trusted jobs and refuses their fork jobs, as
+  [The fork rule](#the-fork-rule) says.
 - Each organization of a workspace keeps its own repository access.
 - In Settings under Organizations, the customer allows all private
   repositories or selected repositories of each organization.
@@ -174,6 +183,97 @@ states the job data and how long ciproxy keeps each kind of data.
   GitHub keeps it queued.
 - GitHub decides which repositories ciproxy can see.
 - The customer changes these repositories on GitHub.
+
+### Public repositories
+
+- Each organization has the switch "Also allow public repositories". It is
+  off by default.
+- While the switch is off, a job of a public repository never reaches a
+  ciproxy runner, and the repository keeps its current runners.
+- The switch shows this risk text: "Anyone on GitHub can open a pull
+  request on a public repository. ciproxy refuses the jobs of pull requests
+  from forks, so their code never runs on your runners."
+- While the switch is on, the public repositories follow the choice of the
+  organization. All repositories includes every public repository that
+  ciproxy can see, also a new one. Selected repositories lists the public
+  repositories beside the private ones.
+- Each organization also chooses its public placement. "Boat only" is the
+  default.
+- With "Boat only", no job of a public repository runs on an own machine.
+- A public macOS job needs "Your machines and Boat", because Boat has no
+  macOS sandboxes.
+- [Public placement](job-routing.md#public-placement) gives the routing.
+- **Decision:** an organization allows its public repositories with a
+  separate switch, off by default, beside the risk text. Rejected: public
+  repositories in the same list as private ones with no switch, because
+  the risk then needs no explicit choice.
+- **Decision:** each organization chooses the public placement, with "Boat
+  only" as the default. Rejected: the same runners for every repository,
+  because an own machine is then open to every public repository by
+  default. Rejected: Boat only for every organization, because public
+  macOS jobs then cannot run.
+- **Decision:** the public repositories follow the choice of all or
+  selected repositories. Rejected: a switch that always allows every public
+  repository, because a customer could then not allow one public
+  repository alone. Reason: one choice for each organization.
+
+### Runner groups
+
+- Each organization has a private runner group and a public runner group
+  on GitHub.
+- The private runner group holds the allowed private repositories, and
+  does not allow public repositories.
+- The public runner group holds only the allowed public repositories, and
+  allows public repositories.
+- ciproxy keeps scale sets in the public runner group only while the switch
+  is on. When the switch turns off, the group stays on GitHub with no scale
+  set, so no runner takes a job through it.
+- When a repository turns public, GitHub stops giving its jobs to the
+  runners of the private runner group, because that group does not allow
+  public repositories.
+- ciproxy reads the visibility of each repository at the
+  [repository refresh](../../crates/ciproxy-github/scale-sets.md#repository-access),
+  and moves the repository to the group of its visibility.
+- **Decision:** two runner groups for each organization. Rejected: one
+  runner group that allows public repositories, because one wrong refresh
+  then opens every runner to every public repository. Reason: GitHub
+  itself keeps public repositories out of the private runner group.
+
+### The fork rule
+
+- ciproxy refuses each fork job, with every event, also
+  `pull_request_target`.
+- ciproxy also refuses a job of the public runner group when GitHub gives
+  no head repository for its run.
+- ciproxy also refuses a job of the public runner group when it cannot read
+  the run facts of the job.
+- ciproxy reads the head repository from the workflow-run API of GitHub,
+  never from the job VM or the sandbox.
+- ciproxy applies the fork rule to every job of the public runner group.
+- ciproxy refuses the job before its first step, as
+  [Refused jobs](job-routing.md#refused-jobs) says.
+- The fork rule does not apply to the jobs of private repositories.
+  GitHub runs no workflow from a fork of a private repository unless the
+  organization allows it, and only a person who can read the repository can
+  fork it.
+- ciproxy cannot see which code a trusted job checks out.
+- A trusted workflow that checks out the code of a fork, for example after
+  an `issue_comment` event, runs that code on a ciproxy runner. The
+  customer is responsible for such a workflow, as on GitHub-hosted runners.
+- **Decision:** ciproxy runs trusted jobs only, and refuses fork jobs.
+  Rejected: fork jobs on Boat only, because their code then runs on the Boat
+  bill of the customer with internet access. Rejected: fork jobs on every
+  runner with a warning, because the code of a stranger then runs on the
+  machines of the customer. Rejected: private repositories only, because
+  public macOS jobs can wait a long time for a GitHub-hosted runner.
+- **Decision:** the fork rule covers every event. Rejected: a rule for
+  `pull_request` only, because a `pull_request_target` workflow has the
+  secrets and often checks out the code of the fork.
+- **Decision:** missing facts refuse the job. Reason: the code of an unknown
+  source is not trusted.
+- **Decision:** the fork rule applies to every job of the public runner
+  group. Rejected: a rule for each repository by its saved visibility,
+  because a repository can turn public between two refreshes.
 
 ## Key custody
 

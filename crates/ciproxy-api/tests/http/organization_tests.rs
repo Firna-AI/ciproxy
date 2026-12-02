@@ -99,7 +99,10 @@ async fn repositories_remain_per_organization_and_takeout_recovers_without_reten
                 Some(&admin),
                 "PUT",
                 &repositories,
-                Some(json!({"mode":"selected","ids":["301"]}))
+                Some(json!({
+                    "access": {"mode":"selected","ids":["301"]},
+                    "public_repositories": {"allowed": false, "placement": "boat"},
+                }))
             )
             .await
             .status(),

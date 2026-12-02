@@ -1,11 +1,14 @@
 //! Apply existing warm targets before checking capacity for new warm starts.
+//!
+//! Warm runners serve the private runner group only.
 
 use ciproxy_protocol::identifiers::OrganizationId;
+use ciproxy_protocol::runners::RunnerPool;
 
 use crate::actions::{Action, Destination, StartReason, StopReason};
 use crate::capacity::eligible;
 use crate::snapshot::{Machine, RunnerState, Snapshot, WaitingJob, warm_label};
-use crate::state::{Plan, warm_candidate};
+use crate::state::{Plan, private, warm_candidate};
 
 pub(crate) fn reconcile(snapshot: &Snapshot, plan: &mut Plan) {
     for machine in snapshot
@@ -44,6 +47,7 @@ pub(crate) fn replenish(snapshot: &Snapshot, plan: &mut Plan, pending: &[&Waitin
         let mut occupied = 0;
         for runner in &machine.runners {
             if runner.label == label.name
+                && private(runner)
                 && matches!(
                     runner.state,
                     RunnerState::Starting | RunnerState::Ready | RunnerState::Retiring
@@ -58,6 +62,7 @@ pub(crate) fn replenish(snapshot: &Snapshot, plan: &mut Plan, pending: &[&Waitin
         for action in &plan.actions {
             if let Action::StartRunner(start) = action
                 && start.label == label.name
+                && start.target.pool == RunnerPool::Private
                 && start.destination == Destination::Machine(machine.id.clone())
             {
                 occupied += 1;
@@ -77,11 +82,9 @@ pub(crate) fn replenish(snapshot: &Snapshot, plan: &mut Plan, pending: &[&Waitin
             .into_iter()
             .take(machine.warm_count.saturating_sub(occupied))
         {
-            let Some(target) = label
-                .targets
-                .iter()
-                .find(|target| target.organization_id == organization_id)
-            else {
+            let Some(target) = label.targets.iter().find(|target| {
+                target.organization_id == organization_id && target.pool == RunnerPool::Private
+            }) else {
                 continue;
             };
             if !plan.usage[index].fits(machine, size) {

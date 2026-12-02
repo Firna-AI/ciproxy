@@ -9,6 +9,7 @@ mod assignment;
 pub mod billing;
 pub mod boat_authority;
 pub mod boat_callback;
+pub mod boat_job_start;
 mod boat_jobs;
 mod boat_retirement;
 mod boat_runtime;

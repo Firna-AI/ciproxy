@@ -109,6 +109,7 @@ export const parseSavings = parser((value): SavingsPage => {
     until: date(fields.until),
     machines: runtime(fields.machines),
     boat: runtime(fields.boat),
+    public_jobs_left_out: decimal(fields.public_jobs_left_out),
     days: array(fields.days, day),
     known_machine_cents: decimal(fields.known_machine_cents),
     boat_cents: decimal(fields.boat_cents),

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use ciproxy_github::error::Error;
-use ciproxy_store_interface::organizations::RepositoryAccess;
+use ciproxy_store_interface::organizations::{PublicRepositories, RepositoryAccess};
 use diesel::prelude::*;
 use diesel::sql_types::Bool;
 use tokio::time::timeout;
@@ -48,7 +48,11 @@ async fn organization_lease_orders_access_restrictions_and_overlapping_repositor
         let mut second = tokio::spawn(async move {
             if restrict {
                 second_app
-                    .set_repository_access(19, RepositoryAccess::Selected(vec![23]))
+                    .set_repository_access(
+                        19,
+                        RepositoryAccess::Selected(vec![23]),
+                        PublicRepositories::default(),
+                    )
                     .await
             } else {
                 second_app.refresh_repositories(19).await
@@ -142,7 +146,11 @@ async fn refused_label_keeps_repository_access_saved_while_validation_waits_for_
     let (entered, release) = fixture.remote.hold_next_read();
     let mut edit = tokio::spawn(async move {
         editor
-            .set_repository_access(19, RepositoryAccess::Selected(vec![23]))
+            .set_repository_access(
+                19,
+                RepositoryAccess::Selected(vec![23]),
+                PublicRepositories::default(),
+            )
             .await
     });
     entered.await.unwrap();

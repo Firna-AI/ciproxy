@@ -2,13 +2,16 @@
 // gave, and the details of its label, its VM, its wait, its cache, and its
 // start. A request that the API did not keep says so and never takes the
 // current size of the label. A job that no runner took names no VM, no wait,
-// no cache, and no start, because it is not a start.
+// no cache, and no start, because it is not a start. A job that the fork rule
+// refused ended before its first step: it shows no cache, counts as no start,
+// and gives the runs-on line that sends fork jobs to a GitHub-hosted runner.
 
 import type { JobView } from "../api/jobs-types.ts";
 import { formatCount } from "./exact-format.ts";
 import {
   boatText,
   durationText,
+  isRefused,
   jobLook,
   placeOf,
   requestText,
@@ -44,7 +47,16 @@ export type JobDetailModel = {
   reason: string;
   timeline: readonly TimelineEvent[];
   rows: readonly DetailRowModel[];
+  /** The fork rule refused the job, so the page shows the runs-on line. */
+  refused: boolean;
 };
+
+/** The runs-on line that sends the jobs of fork pull requests to GitHub. */
+export const forkRunsOn =
+  "runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ciproxy' }}";
+
+export const forkReason =
+  "The code of this job comes from a fork, so ciproxy ended it before its first step.";
 
 export const unavailableReason = "Why the job ran here is not available.";
 
@@ -167,7 +179,11 @@ function timeline(job: JobView, place: Place, timeZone?: string) {
   else if (place.kind === "boat")
     add(job.started_at, "Taken by a runner on Boat");
   else add(job.started_at, "Taken by a runner");
-  if (job.status === "completed") add(job.completed_at, jobLook(job).label);
+  if (isRefused(job)) {
+    add(job.completed_at, "Refused: the code comes from a fork");
+  } else if (job.status === "completed") {
+    add(job.completed_at, jobLook(job).label);
+  }
   return events;
 }
 
@@ -175,8 +191,9 @@ export function jobDetailModel(
   job: JobView,
   timeZone?: string,
 ): JobDetailModel {
-  const place = placeOf(job.location, job.counts_as_start);
+  const place = placeOf(job);
   const ran = place.kind !== "none";
+  const refused = isRefused(job);
   const rows: DetailRowModel[] = [labelRow(job)];
   if (ran) {
     rows.push(vmRow(job, place));
@@ -190,9 +207,21 @@ export function jobDetailModel(
       value: durationText(job.runtime_seconds),
       caption: null,
     });
-    rows.push(...cacheRows(job, place));
-    if (job.counts_as_start) {
-      rows.push({ label: "Starts", value: "Counts as 1 start", caption: null });
+    if (refused) {
+      rows.push({
+        label: "Starts",
+        value: "Counts as no start",
+        caption: null,
+      });
+    } else {
+      rows.push(...cacheRows(job, place));
+      if (job.counts_as_start) {
+        rows.push({
+          label: "Starts",
+          value: "Counts as 1 start",
+          caption: null,
+        });
+      }
     }
   }
   return {
@@ -202,8 +231,13 @@ export function jobDetailModel(
     githubUrl: job.github_url ?? null,
     place,
     placeTitle: placeTitle(place),
-    reason: ran ? (job.routing_reason ?? unavailableReason) : noRunnerReason,
+    reason: refused
+      ? forkReason
+      : ran
+        ? (job.routing_reason ?? unavailableReason)
+        : noRunnerReason,
     timeline: timeline(job, place, timeZone),
     rows,
+    refused,
   };
 }

@@ -21,6 +21,7 @@ const jobStates: Readonly<Record<JobState, StateLook>> = {
   passed: { label: "Passed", tone: "ok" },
   failed: { label: "Failed", tone: "err" },
   cancelled: { label: "Cancelled", tone: "idle" },
+  refused: { label: "Refused: fork", tone: "err" },
 };
 
 const machineStates: Readonly<Record<MachineStatus, StateLook>> = {

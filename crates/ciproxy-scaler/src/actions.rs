@@ -76,6 +76,10 @@ pub enum StartReason {
     NoEligibleMachine,
     /// Neither destination fits and the label allows a smaller Boat VM.
     LargestBoatSize,
+    /// The job is in the public pool of an organization with the public
+    /// placement "Boat only". It starts on Boat at once, with no overflow
+    /// wait.
+    PublicBoatOnly,
 }
 
 /// Why an idle runner or sandbox must retire.

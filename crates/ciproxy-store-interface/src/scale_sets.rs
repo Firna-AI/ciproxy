@@ -1,11 +1,38 @@
 //! Scale set records and session ownership.
 
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::Result;
 
-/// A GitHub scale set for one organization label.
+/// The managed runner group of a scale set.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Deserialize,
+    Eq,
+    Hash,
+    PartialEq,
+    Serialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum RunnerPool {
+    /// The private runner group, which does not allow public repositories.
+    #[default]
+    Private,
+    /// The public runner group, which holds only allowed public repositories.
+    ///
+    /// The fork rule applies to every job of this group.
+    Public,
+}
+
+/// A GitHub scale set for one organization label and runner group.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScaleSet {
     /// The internal scale set identifier.
@@ -18,6 +45,8 @@ pub struct ScaleSet {
     pub github_id: i64,
     /// The GitHub runner group that restricts repository access.
     pub runner_group_id: i64,
+    /// The managed runner group of this scale set.
+    pub pool: RunnerPool,
 }
 
 /// Immutable identities captured from the context used to register one runner.
@@ -31,6 +60,8 @@ pub struct RegistrationTarget {
     pub scale_set_id: Uuid,
     /// The exact remote scale-set ID passed to GitHub registration.
     pub github_id: i64,
+    /// The managed runner group of the original scale set.
+    pub pool: RunnerPool,
 }
 
 impl From<&ScaleSet> for RegistrationTarget {
@@ -40,6 +71,7 @@ impl From<&ScaleSet> for RegistrationTarget {
             label_id: binding.label_id,
             scale_set_id: binding.id,
             github_id: binding.github_id,
+            pool: binding.pool,
         }
     }
 }
@@ -50,6 +82,9 @@ pub enum ScaleSetState {
     /// The label can acquire new work and register runners.
     Active,
     /// The deleted label retains its remote resource for completion tracking.
+    ///
+    /// A binding of the public pool also drains while the public switch of
+    /// its organization is off.
     Draining,
     /// Remote deletion succeeded and its confirmation is durable.
     Removed,

@@ -65,6 +65,8 @@ export const paths = {
   jobUnknownFacts: "app/jobs/job-states/unknown-facts",
   jobCurrentOwn: "app/jobs/current-contract/own-job",
   jobCurrentBoat: "app/jobs/current-contract/boat-job",
+  jobRefused: "app/jobs/refused/job",
+  jobsHistoryRefused: "app/jobs/refused/history",
   jobsViewer: "app/jobs/roles/viewer",
   jobsBilling: "app/jobs/roles/billing",
   jobsLoading: "app/jobs/loading-error/loading",

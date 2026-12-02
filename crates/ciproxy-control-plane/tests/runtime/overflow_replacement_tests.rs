@@ -33,6 +33,7 @@ async fn replacement_label_gets_new_supply_for_ready_starting_and_running_old_bi
             label_id: label.id,
             github_id: 60,
             runner_group_id: 45,
+            pool: Default::default(),
         };
         store.create_scale_set(workspace, &binding).unwrap();
         let mut old_job = harness.queued_for(label.id, binding.id);

@@ -62,7 +62,7 @@ def main():
         if run([str(worker)], env=environment):
             raise SystemExit(f"FAIL: the {kind} Worker did not load the overlay packages")
         print(f"PASS: the {kind} Worker loads the overlay packages")
-    if run([str(worker), "ciproxy-handoff-protocol-2"]):
+    if run([str(worker), "ciproxy-handoff-protocol-3"]):
         raise SystemExit("FAIL: the own Worker format probe")
     print("PASS: the own Worker starts with the overlay deps file")
     if run([str(runner / "bin/Runner.Listener"), "--version"]):

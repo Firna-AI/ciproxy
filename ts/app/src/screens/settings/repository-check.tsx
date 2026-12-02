@@ -1,8 +1,10 @@
-// One private repository in the list of selected repositories: a check box
-// with the full name of the repository as its accessible name. It is the
+// One repository in the list of selected repositories: a check box with the
+// full name of the repository as its accessible name, and a Public tag on a
+// public repository. It is the
 // Firna button in the checkbox role, so it keeps the shared focus glow.
 
 import { StyleSheet, Text, View } from "react-native";
+import { Badge } from "@firna/ui/badge";
 import { Button } from "@firna/ui/button";
 
 import { colors, radii } from "@ciproxy/tokens";
@@ -12,12 +14,14 @@ import { text } from "../../components/text.ts";
 
 export function RepositoryCheck({
   name,
+  isPublic,
   checked,
   first,
   disabled,
   onToggle,
 }: {
   name: string;
+  isPublic: boolean;
   checked: boolean;
   /** The first row has no hairline above it. */
   first: boolean;
@@ -42,6 +46,11 @@ export function RepositoryCheck({
               ) : null}
             </View>
             <Text style={[text.small, styles.name]}>{name}</Text>
+            {isPublic ? (
+              <Badge tone="neutral" variant="outline" size="sm">
+                Public
+              </Badge>
+            ) : null}
           </View>
         }
       />

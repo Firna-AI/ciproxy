@@ -132,11 +132,15 @@ pub struct SavingsPage {
     pub machines: SavingsRuntime,
     /// Boat starts and minutes.
     pub boat: SavingsRuntime,
+    /// Jobs of public repositories in the range, as a decimal string. The
+    /// report leaves them out of its starts, minutes, and costs.
+    pub public_jobs_left_out: String,
     /// Every UTC date in the range, including dates with zero starts.
     pub days: Vec<SavingsDay>,
     /// Known own-machine registered-day costs in integer US cents.
     pub known_machine_cents: Cents,
     /// Measured Boat cost in integer US cents, including idle sandboxes.
+    /// It leaves out the sandboxes of public repositories.
     pub boat_cents: Cents,
     /// Known plan and add-on date costs in integer US cents.
     pub known_plan_cents: Cents,

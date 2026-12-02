@@ -27,8 +27,9 @@ overflow wait.
 ## Before a check
 
 1. Use a dedicated test workspace and a dedicated private GitHub repository.
-   ciproxy runs only the jobs of
-   [private repositories](../../docs/protocol/security.md#repository-access).
+   A private repository needs no
+   [public repository](../../docs/protocol/security.md#public-repositories)
+   setting.
 2. Run no other job in that workspace during a check. The cleanup deletes
    each Boat sandbox that the workspace starts during the check.
 3. Install the test GitHub App for the owner of the repository. Give it

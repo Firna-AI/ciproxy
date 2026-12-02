@@ -10,7 +10,7 @@ use ciproxy_protocol::agent::{AgentMessage, ControlMessage};
 use ciproxy_protocol::identifiers::{CommandId, LabelName, OrganizationId, RunnerId};
 use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{GIGABYTE, VmSize};
-use ciproxy_protocol::runners::RunnerSpec;
+use ciproxy_protocol::runners::{RunnerPool, RunnerSpec};
 use ciproxy_protocol::secret::Secret;
 use ciproxy_store_interface::gateway::GatewayStore;
 use ciproxy_store_interface::store::StoreFactory;
@@ -78,6 +78,7 @@ async fn closes_stale_socket_before_a_queued_runner_start_can_reach_it() {
                 disk_bytes: 20 * GIGABYTE,
             },
             registration: Secret::new("dummy-stale-registration"),
+            pool: RunnerPool::Private,
         },
     };
     assert_eq!(

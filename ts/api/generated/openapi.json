@@ -10658,7 +10658,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RepositorySelection"
+                "$ref": "#/components/schemas/RepositoryPolicy"
               }
             }
           },
@@ -14335,6 +14335,13 @@
           }
         }
       },
+      "JobRefusal": {
+        "type": "string",
+        "description": "Why ciproxy refuses a job before its first step.",
+        "enum": [
+          "fork"
+        ]
+      },
       "JobStatus": {
         "type": "string",
         "description": "The visible lifecycle, including terminal jobs with unknown finish times.",
@@ -14402,7 +14409,7 @@
           },
           "counts_as_start": {
             "type": "boolean",
-            "description": "True for a job taken by an identified ciproxy runner, even with unknown time."
+            "description": "True for a job taken by an identified ciproxy runner, even with unknown\ntime. False for a refused job."
           },
           "git_ref": {
             "type": [
@@ -14463,6 +14470,17 @@
             ],
             "format": "date-time",
             "description": "Queue time supplied by GitHub."
+          },
+          "refusal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobRefusal",
+                "description": "The refusal of the fork rule, absent for a job that ciproxy runs.\nA waiting job can already have it: the runner refuses the job when it\ntakes it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "repository": {
             "type": "string",
@@ -15464,12 +15482,18 @@
           "visible",
           "private",
           "allowed_private",
+          "public",
+          "allowed_public",
           "observed_at"
         ],
         "properties": {
           "allowed_private": {
             "type": "string",
             "description": "Visible private repositories permitted by the saved access policy."
+          },
+          "allowed_public": {
+            "type": "string",
+            "description": "Visible public repositories permitted by the saved access policy and\nthe public switch. Zero while the switch is off."
           },
           "observed_at": {
             "type": "string",
@@ -15479,6 +15503,10 @@
           "private": {
             "type": "string",
             "description": "Visible private repositories."
+          },
+          "public": {
+            "type": "string",
+            "description": "Visible public repositories."
           },
           "visible": {
             "type": "string",
@@ -15523,12 +15551,13 @@
           "installation_id",
           "state",
           "access",
+          "public_repositories",
           "manage_url"
         ],
         "properties": {
           "access": {
             "$ref": "#/components/schemas/RepositorySelection",
-            "description": "This organization's allowed private repositories."
+            "description": "This organization's repository choice: all repositories or the selected ones."
           },
           "activation": {
             "$ref": "#/components/schemas/ActivationView",
@@ -15580,6 +15609,10 @@
           "manage_url": {
             "type": "string",
             "description": "GitHub URL for installation visibility changes."
+          },
+          "public_repositories": {
+            "$ref": "#/components/schemas/PublicRepositoryChoice",
+            "description": "The switch \"Also allow public repositories\" and the public placement."
           },
           "removed_at": {
             "type": [
@@ -16341,6 +16374,32 @@
           "method_not_allowed"
         ]
       },
+      "PublicPlacement": {
+        "type": "string",
+        "description": "Where the trusted jobs of public repositories run.",
+        "enum": [
+          "boat",
+          "machines"
+        ]
+      },
+      "PublicRepositoryChoice": {
+        "type": "object",
+        "description": "The public-repository choice of one organization.",
+        "required": [
+          "allowed",
+          "placement"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "The switch \"Also allow public repositories\", off by default."
+          },
+          "placement": {
+            "$ref": "#/components/schemas/PublicPlacement",
+            "description": "Where the trusted jobs of public repositories run, Boat by default."
+          }
+        }
+      },
       "RemovedOrganization": {
         "type": "object",
         "description": "Organization removal metadata verified through this person's GitHub membership.",
@@ -16365,11 +16424,29 @@
           }
         }
       },
+      "RepositoryPolicy": {
+        "type": "object",
+        "description": "An Admin's repository policy for one organization.\n\nciproxy saves both values only after GitHub accepts the runner groups and\nthe scale sets. When GitHub refuses, the saved values stay unchanged.",
+        "required": [
+          "access",
+          "public_repositories"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/RepositorySelection",
+            "description": "All repositories or the selected ones."
+          },
+          "public_repositories": {
+            "$ref": "#/components/schemas/PublicRepositoryChoice",
+            "description": "The public switch and the public placement."
+          }
+        }
+      },
       "RepositorySelection": {
         "oneOf": [
           {
             "type": "object",
-            "description": "Allow every visible private repository, including future ones.",
+            "description": "Allow every visible repository of an allowed visibility, including\nfuture ones: every private repository, and every public repository\nwhile the public switch is on.",
             "required": [
               "mode"
             ],
@@ -16384,7 +16461,7 @@
           },
           {
             "type": "object",
-            "description": "Allow only the supplied stable GitHub repository identities.",
+            "description": "Allow only the supplied stable GitHub repository identities.\n\nAn identity can name a public repository. While the public switch is\noff, ciproxy keeps such an identity but gives it no runner.",
             "required": [
               "ids",
               "mode"
@@ -16406,11 +16483,11 @@
             }
           }
         ],
-        "description": "Private repository policy, independent for each organization."
+        "description": "Repository choice, independent for each organization.\n\nPublic repositories count only while the public switch is on."
       },
       "RepositoryView": {
         "type": "object",
-        "description": "One installation-visible repository. Public repositories cannot get a runner.",
+        "description": "One installation-visible repository.\n\nA public repository can get a runner only while the public switch is on.",
         "required": [
           "id",
           "full_name",
@@ -16420,7 +16497,7 @@
         "properties": {
           "allowed": {
             "type": "boolean",
-            "description": "Whether this private repository currently has access."
+            "description": "Whether this repository currently has access: a private repository\nthat the choice allows, or a public repository that the choice allows\nwhile the public switch is on."
           },
           "full_name": {
             "type": "string",
@@ -16432,7 +16509,7 @@
           },
           "private": {
             "type": "boolean",
-            "description": "Whether the repository is private and can be selected."
+            "description": "Whether GitHub identifies the repository as private."
           }
         }
       },
@@ -16626,6 +16703,7 @@
           "until",
           "machines",
           "boat",
+          "public_jobs_left_out",
           "days",
           "known_machine_cents",
           "boat_cents",
@@ -16653,7 +16731,7 @@
           },
           "boat_cents": {
             "$ref": "#/components/schemas/Cents",
-            "description": "Measured Boat cost in integer US cents, including idle sandboxes."
+            "description": "Measured Boat cost in integer US cents, including idle sandboxes.\nIt leaves out the sandboxes of public repositories."
           },
           "can_add_machine_costs": {
             "type": "boolean",
@@ -16707,6 +16785,10 @@
               "$ref": "#/components/schemas/SavingsCostGap"
             },
             "description": "Missing facts that prevent a complete ciproxy total."
+          },
+          "public_jobs_left_out": {
+            "type": "string",
+            "description": "Jobs of public repositories in the range, as a decimal string. The\nreport leaves them out of its starts, minutes, and costs."
           },
           "range": {
             "$ref": "#/components/schemas/SavingsRange",

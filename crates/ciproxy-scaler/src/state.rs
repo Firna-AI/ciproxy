@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use ciproxy_protocol::identifiers::RunnerId;
 use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::VmSize;
+use ciproxy_protocol::runners::RunnerPool;
 
 use crate::actions::{Action, Destination, StartReason, StartRunner, StopReason};
 use crate::boat::{Sandbox, SandboxId};
@@ -79,10 +80,22 @@ pub(crate) fn idle(runner: &Runner) -> bool {
     matches!(runner.state, RunnerState::Starting | RunnerState::Ready)
 }
 
+/// Warm runners serve the private runner group only.
+///
+/// A runner with an older unrecorded target predates the public pool, so it
+/// counts as private.
+pub(crate) fn private(runner: &Runner) -> bool {
+    runner
+        .target
+        .as_ref()
+        .is_none_or(|target| target.pool == RunnerPool::Private)
+}
+
 pub(crate) fn warm_candidate(runner: &Runner) -> bool {
     (runner.label.0 == warm_label(Platform::LinuxX64)
         || runner.label.0 == warm_label(Platform::MacosArm64))
         && idle(runner)
+        && private(runner)
 }
 
 pub(crate) fn label_for<'a>(snapshot: &'a Snapshot, runner: &Runner) -> Option<&'a Label> {

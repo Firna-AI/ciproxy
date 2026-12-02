@@ -24,6 +24,7 @@ fn full_month_fixture_matches_hand_worked_costs_and_savings() {
                     minutes: usd("8640"),
                 },
                 boat: LocationTotals::default(),
+                public_starts: 0,
             }],
         })
         .collect();
@@ -91,6 +92,7 @@ fn negative_savings_keep_their_sign_and_unknown_comparison_hides_lead() {
                 starts: 1,
                 minutes: usd("5"),
             },
+            public_starts: 0,
         }],
     }];
     let costs = free_history();
@@ -148,6 +150,7 @@ fn missing_machine_price_hides_both_savings_and_keeps_known_costs() {
                 starts: 1,
                 minutes: usd("5"),
             },
+            public_starts: 0,
         }],
     }];
     let machine = MachineRegistration {

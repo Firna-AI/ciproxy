@@ -25,7 +25,7 @@ Send `Hello`, then wait for `ConfigureRunner` or `Shutdown`.
 `Hello` carries `configuration_received`. It is true after receipt, also in
 the Hello that follows an agent reconnect.
 `Hello` also carries `handoff_protocol_version`. The agent configures a
-runner only for format 2.
+runner only for format 3.
 Send `RunnerConfigured` to confirm receipt before the runner process starts.
 Start the listener with the JIT environment value and `--once`.
 Report `RunnerReady` after its `Listening for Jobs` message.
@@ -76,6 +76,16 @@ Use the file's HTTPS URL and its sandbox-scoped bearer token.
 Disable HTTP redirects to keep that token at its intended endpoint.
 The control plane must validate the token and delete the sandbox.
 If the report fails, the Boat lifetime remains the backstop.
+A file of the public pool also has `job_start_url`. Only then does the
+guest open the assignment socket, so the entry selects the own Worker and
+the source hook holds the job. The guest then POSTs a
+`ciproxy_protocol::boat::BoatJobStart` with the runner ID and the Worker
+job ID to that URL, with the same token, client, and redirect rules. It
+never sends the runtime values. The answer `pending`, or a failed request,
+makes it ask again after two seconds, with no limit of its own. The answer
+`github_only` or `refused` becomes the matching `JobDecision` of the
+socket, as on an own machine. A file with no `job_start_url` comes from
+the private pool, and its runner keeps the stock Worker with no wait.
 A missing file ends the guest with exit code 1 and the error
 `registration file is missing`. The error names no path.
 The guest then starts no runner and sends no report.
@@ -95,13 +105,19 @@ The assignment socket is `/run/ciproxy/assignment.sock` on Linux and
 `/var/run/ciproxy/assignment.sock` on macOS.
 The pinned runner source hook reads the original assignment before action
 setup. It sends the job UUID, original runtime credentials, and effective
-cache rights over a private Unix socket, in handoff format 2.
+cache rights over a private Unix socket, in handoff format 3.
 A separate task owns that read, and the inbox keeps receiving when the hook
 connects again. Cancelling a supervisor wait cannot discard the assignment.
 The guest keeps the first original handoff for each retry.
 The guest passes these values over vsock only.
-The host answers with a `JobDecision`: `GitHubOnly`, or `MachineCache` with
-the cache session and any checked Docker attachment.
+The host answers with a `JobDecision`: `GitHubOnly`, `MachineCache` with
+the cache session and any checked Docker attachment, or `Refused` with a
+reason. For `Refused`, the guest sends the socket decision `refused` with
+the reason, and prepares nothing. A refusal is final. A later decision of
+the host, also `GitHubOnly`, replays the refusal and never releases the
+steps. The Worker then writes the refusal text into the job log and
+completes the job as failed before its first step. The ephemeral runner
+then exits, the guest reports the exit, and the job VM powers off.
 The guest and worker exchange a preparation acknowledgement before local
 setup begins. The worker waits for the host's decision with no time limit.
 A failed local preparation reports the failure to the host, which then
@@ -118,8 +134,11 @@ A `GitHubOnly` decision stays in force for the whole job.
 The guest warns and ignores preparation before configuration or for a job
 that is not running in this guest.
 
-The entry mode selects the byte-identical stock Worker assembly for Boat.
-Its original cache and results endpoints therefore remain unchanged.
+The entry mode selects the byte-identical stock Worker assembly for a
+private-pool Boat sandbox. Its original cache and results endpoints
+therefore remain unchanged. A public-pool sandbox gets the own Worker,
+which keeps those endpoints too, because its decision is never
+`MachineCache`.
 The direct shutdown path can still race an assignment before this handoff.
 [Drain and remove](../../docs/protocol/agent.md#drain-and-remove) says which
 stops use this path, and which stops wait until GitHub removes the runner.
@@ -181,7 +200,8 @@ Live vsock, Docker, GitHub, and Boat checks need external infrastructure.
   interfaces.
 - [src/service.rs](src/service.rs) supervises the single runner lifecycle.
 - [src/vsock.rs](src/vsock.rs) carries cancellation-safe JSON lines.
-- [src/boat.rs](src/boat.rs) consumes the private file and sends exit reports.
+- [src/boat.rs](src/boat.rs) consumes the private file, asks for the job
+  decision in the public pool, and sends exit reports.
 - [src/assignment.rs](src/assignment.rs) owns the cancellation-safe handoff.
 - [src/guest_setup.rs](src/guest_setup.rs) measures the preloaded Docker
   facts before the runner can take its job.
@@ -199,6 +219,8 @@ Live vsock, Docker, GitHub, and Boat checks need external infrastructure.
 - [src/cli.rs](src/cli.rs) composes the runtime of the build platform.
 - [src/_tests_/service_tests.rs](src/_tests_/service_tests.rs) protects the
   lifecycle requirements.
+- [src/_tests_/boat_tests.rs](src/_tests_/boat_tests.rs) protects the job
+  decision of a public-pool Boat sandbox and the private-pool path.
 - [tests/assignment_socket.rs](tests/assignment_socket.rs)
   checks the source-hook wire contract through the production socket path.
 - [tests/boat_registration.rs](tests/boat_registration.rs) checks the safe
@@ -211,6 +233,8 @@ Live vsock, Docker, GitHub, and Boat checks need external infrastructure.
 - [Agent protocol](../../docs/protocol/agent.md) defines job VMs and images.
 - [Sandbox end](../../docs/protocol/overflow-sandbox-end.md) defines the exit
   report and sandbox cleanup.
+- [Overflow protocol](../../docs/protocol/overflow.md) defines the job
+  decision of the public pool.
 - [Architecture](../../docs/architecture.md) defines the open-source boundary.
 
 [shutdown]: https://github.com/firecracker-microvm/firecracker/blob/v1.17.0/FAQ.md#how-can-i-gracefully-reboot-the-guest-how-can-i-gracefully-poweroff-the-guest

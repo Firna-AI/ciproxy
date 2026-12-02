@@ -4,6 +4,7 @@ use chrono::Duration;
 use ciproxy_store_interface::github_lifecycle::GithubLifecycleTarget;
 use ciproxy_store_interface::github_lifecycle::{LifecycleEvent, RemovalCause};
 use ciproxy_store_interface::organizations::AppState;
+use ciproxy_store_interface::scale_sets::RunnerPool;
 use unimock::{MockFn, Unimock, matching};
 
 use crate::app::webhook::InstallationAction;
@@ -187,7 +188,7 @@ async fn unsuspend_reconciles_access_and_resumes_organization_capacity() {
             .some_call(matching!(19))
             .returns(Ok(repositories())),
         GitHubRestMock::restrict_runner_group
-            .some_call(matching!(_, _, _, _, _))
+            .some_call(matching!(_, _, _, RunnerPool::Private, _, _))
             .returns(Ok(47)),
         InstallationStoreMock::scale_sets
             .some_call(matching!(_))

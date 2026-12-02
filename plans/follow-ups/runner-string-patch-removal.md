@@ -120,7 +120,7 @@ Otherwise it selects the stock Worker. Boat uses that stock Worker.
 
 The source hook reads the original runtime token, cache URL, results URL,
 and cache rights before action setup. It sends them to `ciproxy-guest`
-over `/run/ciproxy/assignment.sock`, in handoff format 2. The guest measures
+over `/run/ciproxy/assignment.sock`, in handoff format 3. The guest measures
 the proxy URL on the actual Docker bridge before the job arrives.
 The hook waits for the host decision with no time limit of its own.
 

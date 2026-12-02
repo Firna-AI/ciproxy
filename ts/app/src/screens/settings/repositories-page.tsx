@@ -1,5 +1,6 @@
 // The repository access of one organization, which the Organizations tab
-// opens: all private repositories, also new ones, or the selected ones.
+// opens: all repositories, also new ones, or the selected ones, and whether
+// and where public repositories may use ciproxy runners.
 // GitHub decides which repositories ciproxy can see, so the page links to
 // the install on GitHub. A removed organization has no access to show.
 
@@ -56,7 +57,10 @@ function Repositories({
           />
         ) : (
           <AccessForm
-            key={JSON.stringify(organization.access)}
+            key={JSON.stringify([
+              organization.access,
+              organization.public_repositories,
+            ])}
             store={store}
             organization={organization}
             repositories={snapshot.repositories}

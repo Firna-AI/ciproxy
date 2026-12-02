@@ -11,6 +11,8 @@ Routing reads one repeatable-read workspace snapshot.
 A dedicated PostgreSQL session lease serializes execution decisions.
 The snapshot gives the pure scaler machine capacity, durable demand,
 current labels, and the last 24 hours of default-label job history.
+The history counts only the jobs of private-pool bindings, because warm
+runners serve the private runner group only.
 It also gives the Boat account, its deliveries, the saved Boat
 registrations, and the saved Boat runner states. The
 [overflow guide](overflow.md) gives the Boat runtime.
@@ -18,6 +20,16 @@ The snapshot also reads active saved scale-set bindings. Labels, waiting
 jobs, and start actions retain their exact registration target. Idle
 supply counts only for the same organization, label, binding, and remote
 scale-set ID. This applies to own machines and Boat.
+
+Each target also holds the runner pool of its binding. A label has one
+binding in each pool of an organization. The snapshot gives the scaler the
+organizations whose public placement is "Your machines and Boat". The
+scaler starts a public-pool job of each other organization on Boat only, at
+once, and starts no own-machine runner for it. A public-pool binding drains
+while the public switch of its organization is off, as a binding of a
+deleted label does. The snapshot then leaves it out, so it gets no new
+runner. The own-machine reservation and the Boat registration identity
+check the pool, the switch, and the placement again when they are saved.
 
 Warm shares follow proportional counts and the documented leftover order.
 Docker spare uses a conservative upper bound on feasible root allocations.

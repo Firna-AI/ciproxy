@@ -1,6 +1,7 @@
 //! Shared wire types for the ciproxy agent and control plane.
 
 pub mod agent;
+pub mod boat;
 pub mod cache;
 pub mod cache_metadata;
 pub mod guest;

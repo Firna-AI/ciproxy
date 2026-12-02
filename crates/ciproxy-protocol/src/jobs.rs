@@ -36,6 +36,18 @@ pub struct JobFacts {
     pub sticky_docker: bool,
 }
 
+/// The reason that ciproxy refuses a job before its first step.
+///
+/// A refused job fails on GitHub. It never moves to another runner.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefusalReason {
+    /// The job is in the public runner group, and its code can come from a
+    /// fork: the run has no head repository, the head repository is not the
+    /// repository of the run, or ciproxy cannot read the run facts.
+    Fork,
+}
+
 /// Job UUIDs of the exact one-job runner registered with GitHub.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct JobIdBinding {

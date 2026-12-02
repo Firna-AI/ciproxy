@@ -76,11 +76,14 @@ export function organization(
     login: "northstar-labs",
     manage_url:
       "https://github.com/organizations/northstar-labs/settings/installations/9001",
+    public_repositories: { allowed: false, placement: "boat" },
     removed_at: null,
     repositories: {
       visible: "3",
       private: "2",
       allowed_private: "1",
+      public: "1",
+      allowed_public: "0",
       observed_at: fixtureTime,
     },
     state: "active",

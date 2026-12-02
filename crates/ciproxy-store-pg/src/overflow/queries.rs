@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 use ciproxy_schema::overflow::{overflow_locks, overflow_starts};
-use ciproxy_store_interface::error::Result;
+use ciproxy_store_interface::error::{Result, ResultExt};
 use ciproxy_store_interface::overflow::record::StartRecord;
 use ciproxy_store_interface::overflow::store::{OverflowSession, OverflowStore};
 use ciproxy_store_interface::secrets::TokenHash;
@@ -57,6 +57,27 @@ impl OverflowStore for PgStore {
             .first::<Uuid>(&mut *self.connection()?)
             .optional()
             .store()
+    }
+
+    fn overflow_token_start(
+        &self,
+        hash: &TokenHash,
+        runner_id: Uuid,
+    ) -> Result<Option<(Uuid, StartRecord)>> {
+        let row = overflow_starts::table
+            .filter(overflow_starts::token_hash.eq(hash.as_bytes()))
+            .filter(overflow_starts::runner_id.eq(runner_id))
+            .filter(overflow_starts::reported_at.is_null())
+            .filter(overflow_starts::ends_at.is_null())
+            .select((overflow_starts::workspace_id, overflow_starts::record_json))
+            .first::<(Uuid, String)>(&mut *self.connection()?)
+            .optional()
+            .store()?;
+        row.map(|(workspace_id, json)| {
+            let record: StartRecord = serde_json::from_str(&json).internal()?;
+            Ok((workspace_id, record))
+        })
+        .transpose()
     }
 
     fn accept_end(

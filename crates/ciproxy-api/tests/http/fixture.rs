@@ -89,6 +89,7 @@ impl Fixture {
             fail_delete: AtomicBool::new(false),
             fail_ensure: AtomicBool::new(false),
             fail_lifecycle: AtomicBool::new(false),
+            refuse_public_group: AtomicBool::new(false),
             pending_lifecycle: AtomicBool::new(false),
         });
         let factory = Arc::new(Factory(remote.clone()));
@@ -143,6 +144,7 @@ impl Fixture {
             repositories: RepositoryAccess::AllPrivate,
             removed_at: None,
             delete_after: None,
+            public_repositories: Default::default(),
         };
         database.store.install_organization(&organization).unwrap();
         remote
@@ -162,6 +164,7 @@ impl Fixture {
                     label_id: label.id,
                     github_id: 501,
                     runner_group_id: 47,
+                    pool: Default::default(),
                 },
             )
             .unwrap();

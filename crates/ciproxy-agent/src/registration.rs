@@ -91,6 +91,7 @@ impl Controller {
             || vm.report.label != runner.label
             || vm.report.requested_size != runner.size
             || runner.slot_indices != vm.report.slot_indices
+            || runner.pool != vm.pool
         {
             return Err(Error::RunnerMismatch);
         }

@@ -95,6 +95,12 @@ impl Controller {
                         JobPreparationOutcome::TrustedFacts { facts } => {
                             self.prepare_job(&vm, *facts).await
                         }
+                        JobPreparationOutcome::GitHubOnly { .. } if vm.holds_github_release() => {
+                            tracing::warn!(
+                                "GitHub-only outcome ignored; the held job keeps waiting"
+                            );
+                            Ok(())
+                        }
                         JobPreparationOutcome::GitHubOnly { .. }
                             if vm.job_facts.is_none()
                                 && vm.preparation == PreparationState::Waiting =>
@@ -102,6 +108,9 @@ impl Controller {
                             self.release_github(&vm).await
                         }
                         JobPreparationOutcome::GitHubOnly { .. } => Ok(()),
+                        JobPreparationOutcome::Refused { reason, .. } => {
+                            self.refuse_job(&vm, reason).await
+                        }
                     },
                     None => Err(Error::RunnerMismatch),
                 };

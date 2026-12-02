@@ -1085,6 +1085,11 @@ export interface components {
             retry_at?: string | null;
         };
         /**
+         * @description Why ciproxy refuses a job before its first step.
+         * @enum {string}
+         */
+        JobRefusal: "fork";
+        /**
          * @description The visible lifecycle, including terminal jobs with unknown finish times.
          * @enum {string}
          */
@@ -1099,7 +1104,10 @@ export interface components {
              * @description Actual finish supplied by GitHub, absent for terminal unknown timing.
              */
             completed_at?: string | null;
-            /** @description True for a job taken by an identified ciproxy runner, even with unknown time. */
+            /**
+             * @description True for a job taken by an identified ciproxy runner, even with unknown
+             *     time. False for a refused job.
+             */
             counts_as_start: boolean;
             /** @description Trusted full ref, when supplied by the source. */
             git_ref?: string | null;
@@ -1123,6 +1131,7 @@ export interface components {
              * @description Queue time supplied by GitHub.
              */
             queued_at?: string | null;
+            refusal?: components["schemas"]["JobRefusal"] | null;
             /** @description Trusted owner and repository. */
             repository: string;
             /**
@@ -1522,12 +1531,19 @@ export interface components {
             /** @description Visible private repositories permitted by the saved access policy. */
             allowed_private: string;
             /**
+             * @description Visible public repositories permitted by the saved access policy and
+             *     the public switch. Zero while the switch is off.
+             */
+            allowed_public: string;
+            /**
              * Format: date-time
              * @description Database observation of the complete snapshot.
              */
             observed_at: string;
             /** @description Visible private repositories. */
             private: string;
+            /** @description Visible public repositories. */
+            public: string;
             /** @description All repositories visible to the installation, including public ones. */
             visible: string;
         };
@@ -1548,7 +1564,7 @@ export interface components {
         };
         /** @description One GitHub organization registration and its own repository policy. */
         OrganizationView: {
-            /** @description This organization's allowed private repositories. */
+            /** @description This organization's repository choice: all repositories or the selected ones. */
             access: components["schemas"]["RepositorySelection"];
             /** @description Local admission, independent of GitHub's App state. */
             activation: components["schemas"]["ActivationView"];
@@ -1573,6 +1589,8 @@ export interface components {
             login: string;
             /** @description GitHub URL for installation visibility changes. */
             manage_url: string;
+            /** @description The switch "Also allow public repositories" and the public placement. */
+            public_repositories: components["schemas"]["PublicRepositoryChoice"];
             /**
              * Format: date-time
              * @description Trusted owner-removal time, absent for an intentional take-out.
@@ -1870,6 +1888,18 @@ export interface components {
          * @enum {string}
          */
         ProblemCode: "boat_key_rejected" | "sign_in_required" | "access_denied" | "not_found" | "conflict" | "review_required" | "invalid_request" | "github_label_refused" | "unavailable" | "internal" | "method_not_allowed";
+        /**
+         * @description Where the trusted jobs of public repositories run.
+         * @enum {string}
+         */
+        PublicPlacement: "boat" | "machines";
+        /** @description The public-repository choice of one organization. */
+        PublicRepositoryChoice: {
+            /** @description The switch "Also allow public repositories", off by default. */
+            allowed: boolean;
+            /** @description Where the trusted jobs of public repositories run, Boat by default. */
+            placement: components["schemas"]["PublicPlacement"];
+        };
         /** @description Organization removal metadata verified through this person's GitHub membership. */
         RemovedOrganization: {
             /**
@@ -1882,7 +1912,23 @@ export interface components {
             /** @description Organization name shown on the removed-App page. */
             login: string;
         };
-        /** @description Private repository policy, independent for each organization. */
+        /**
+         * @description An Admin's repository policy for one organization.
+         *
+         *     ciproxy saves both values only after GitHub accepts the runner groups and
+         *     the scale sets. When GitHub refuses, the saved values stay unchanged.
+         */
+        RepositoryPolicy: {
+            /** @description All repositories or the selected ones. */
+            access: components["schemas"]["RepositorySelection"];
+            /** @description The public switch and the public placement. */
+            public_repositories: components["schemas"]["PublicRepositoryChoice"];
+        };
+        /**
+         * @description Repository choice, independent for each organization.
+         *
+         *     Public repositories count only while the public switch is on.
+         */
         RepositorySelection: {
             /** @enum {string} */
             mode: "all_private";
@@ -1892,15 +1938,23 @@ export interface components {
             /** @enum {string} */
             mode: "selected";
         };
-        /** @description One installation-visible repository. Public repositories cannot get a runner. */
+        /**
+         * @description One installation-visible repository.
+         *
+         *     A public repository can get a runner only while the public switch is on.
+         */
         RepositoryView: {
-            /** @description Whether this private repository currently has access. */
+            /**
+             * @description Whether this repository currently has access: a private repository
+             *     that the choice allows, or a public repository that the choice allows
+             *     while the public switch is on.
+             */
             allowed: boolean;
             /** @description Owner and repository name returned by GitHub. */
             full_name: string;
             /** @description Stable GitHub repository identity as a string. */
             id: string;
-            /** @description Whether the repository is private and can be selected. */
+            /** @description Whether GitHub identifies the repository as private. */
             private: boolean;
         };
         /** @description A role grant or change. The Admin trust notice precedes this request. */
@@ -1972,7 +2026,10 @@ export interface components {
             banner?: components["schemas"]["PageBanner"] | null;
             /** @description Boat starts and minutes. */
             boat: components["schemas"]["SavingsRuntime"];
-            /** @description Measured Boat cost in integer US cents, including idle sandboxes. */
+            /**
+             * @description Measured Boat cost in integer US cents, including idle sandboxes.
+             *     It leaves out the sandboxes of public repositories.
+             */
             boat_cents: components["schemas"]["Cents"];
             /** @description Current caller may enter a machine's monthly cost. */
             can_add_machine_costs: boolean;
@@ -1994,6 +2051,11 @@ export interface components {
             machines: components["schemas"]["SavingsRuntime"];
             /** @description Missing facts that prevent a complete ciproxy total. */
             missing_costs: components["schemas"]["SavingsCostGap"][];
+            /**
+             * @description Jobs of public repositories in the range, as a decimal string. The
+             *     report leaves them out of its starts, minutes, and costs.
+             */
+            public_jobs_left_out: string;
             /** @description Selected range. */
             range: components["schemas"]["SavingsRange"];
             /** @description False when another refresh raced and the client should read again. */
@@ -8307,7 +8369,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RepositorySelection"];
+                "application/json": components["schemas"]["RepositoryPolicy"];
             };
         };
         responses: {

@@ -5,7 +5,7 @@ use ciproxy_schema::organizations::organizations;
 use ciproxy_schema::workspaces::workspaces;
 use ciproxy_store_interface::error::Result;
 use ciproxy_store_interface::organizations::{
-    AppState, Organization, OrganizationStore, RepositoryAccess,
+    AppState, Organization, OrganizationStore, PublicRepositories, RepositoryAccess,
 };
 use diesel::prelude::*;
 use diesel::query_dsl::methods;
@@ -15,11 +15,12 @@ use crate::connection::PgStore;
 use crate::error::{QueryResultExt, require_record};
 use crate::installation_links::activation;
 use crate::organization_lifecycle::{mark_app_removed, purge_retained_organizations};
-use crate::organization_rows::{OrganizationRow, repository_columns};
+use crate::organization_rows::{OrganizationRow, public_columns, repository_columns};
 
 impl OrganizationStore for PgStore {
     fn install_organization(&self, record: &Organization) -> Result<()> {
         let (mode, ids) = repository_columns(&record.repositories);
+        let (public, placement) = public_columns(record.public_repositories);
         let count = self
             .connection()?
             .transaction(|connection| {
@@ -39,6 +40,8 @@ impl OrganizationStore for PgStore {
                             organizations::app_state.eq("active"),
                             organizations::repository_mode.eq(mode),
                             organizations::allowed_repository_ids.eq(ids),
+                            organizations::public_repositories.eq(public),
+                            organizations::public_placement.eq(placement),
                         ))
                         .on_conflict(organizations::id)
                         .do_update()
@@ -146,8 +149,10 @@ impl OrganizationStore for PgStore {
         workspace_id: Uuid,
         organization_id: Uuid,
         repositories: &RepositoryAccess,
+        public: PublicRepositories,
     ) -> Result<()> {
         let (mode, ids) = repository_columns(repositories);
+        let (allowed, placement) = public_columns(public);
         let count = diesel::update(
             organizations::table
                 .filter(organizations::workspace_id.eq(workspace_id))
@@ -156,6 +161,8 @@ impl OrganizationStore for PgStore {
         .set((
             organizations::repository_mode.eq(mode),
             organizations::allowed_repository_ids.eq(ids),
+            organizations::public_repositories.eq(allowed),
+            organizations::public_placement.eq(placement),
         ))
         .execute(&mut *self.connection()?)
         .store()?;

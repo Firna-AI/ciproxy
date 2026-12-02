@@ -52,6 +52,9 @@ decides how many runners start and where, not which job a runner takes.
 - On a Linux machine, warm runners serve the label `ciproxy`. On a Mac,
   they serve the label `ciproxy-macos`. A job of another label gets a new
   runner in a fresh VM.
+- Warm runners serve private repositories only. A job of a
+  [public repository](/docs/guides/public-repositories/) always gets a new
+  runner.
 - A warm runner never keeps a waiting job from your machines. ciproxy stops
   warm runners to free the slots and the disk that a waiting job needs.
 - A draining machine keeps no warm runners.

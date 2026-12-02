@@ -37,6 +37,7 @@ pub(super) fn populate(fixture: &mut Fixture) -> (Organization, OwnRunner, OwnRu
         label_id: fixture.intent.runner.label_id,
         github_id: 92,
         runner_group_id: 93,
+        pool: Default::default(),
     };
     fixture
         .store

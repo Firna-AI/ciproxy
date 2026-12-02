@@ -24,6 +24,25 @@ pub struct RunnerSpec {
     pub size: VmSize,
     /// Just-in-time registration valid for one runner only.
     pub registration: Secret,
+    /// Managed runner group of the scale set that registered this runner.
+    ///
+    /// An older control plane omits it, and the runner is then private.
+    #[serde(default)]
+    pub pool: RunnerPool,
+}
+
+/// The managed runner group of a runner.
+///
+/// The agent never releases a job of the public pool to GitHub by itself.
+/// Such a job waits before its first step until the control plane decides.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunnerPool {
+    /// The private runner group, which does not allow public repositories.
+    #[default]
+    Private,
+    /// The public runner group. The fork rule applies to each of its jobs.
+    Public,
 }
 
 /// A runner that the agent still owns, also after a reconnect.

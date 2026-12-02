@@ -123,6 +123,23 @@ backend must give ciproxy.
 - A new image's larger disk floor does not invalidate that held runner.
 - The ciproxy program in each sandbox tells the control plane when its
   runner exits, with a token that works only for that sandbox.
+- A sandbox of the public runner group also asks the control plane for the
+  decision on its job, with the same token. The runner holds the job before
+  its first step until the answer comes.
+- The control plane applies the
+  [fork rule](security.md#the-fork-rule) to the facts that GitHub gives.
+  It never uses facts from the sandbox. It answers "wait", "run", or
+  "refuse".
+- The sandbox asks again after "wait", and after a failed request. Only
+  GitHub's cancellation of the job ends this wait.
+- A refused job fails before its first step, as
+  [Refused jobs](job-routing.md#refused-jobs) says. The runner then exits,
+  and its exit report deletes the sandbox.
+- A sandbox of the private runner group asks nothing. Its job starts at
+  once.
+- **Decision:** only a sandbox of the public pool waits for a decision.
+  Rejected: a wait in every sandbox. Reason: a private job on Boat then
+  does not wait for the control plane.
 - [Sandbox end](overflow-sandbox-end.md) states when ciproxy stops and
   deletes each sandbox, what the control plane does with that exit report,
   and the ready deadline and the lifetime of each sandbox.

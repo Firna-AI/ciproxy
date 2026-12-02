@@ -234,6 +234,22 @@ current role's grant date. Repeated identical grants preserve the date.
 Legacy metadata stays unavailable. Retained reinstall preserves the first
 registration date. Profile retention follows the existing role/request rule.
 
+Each organization view has `access`, all repositories or the selected ones,
+and `public_repositories`: the switch `allowed` and the `placement`, `boat`
+or `machines`. The repository counts give `private` and `allowed_private`,
+and also `public` and `allowed_public`. A private repository has access when
+the access allows it. A public repository has access only when the access
+allows it and the switch is on. `all_private` then allows every visible
+repository of an allowed visibility.
+
+The PUT body of an organization's repositories has the same `access` and
+`public_repositories` values. ciproxy saves both only after GitHub accepts
+the private group, the public group, and each scale set. When GitHub
+refuses, the PUT fails, the saved values stay, and ciproxy puts the saved
+access back on GitHub. So the private runners keep working. Selected IDs can
+name public repositories also while the switch is off. ciproxy keeps such an
+ID, but gives the repository no runner until the switch turns on.
+
 ## Development
 
 Run commands from the repository root. Set up PostgreSQL as

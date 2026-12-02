@@ -42,6 +42,7 @@ facts of the process.
 | `/hooks/github`             | GitHub App webhooks, up to GitHub's 25 MiB payload limit. |
 | `/hooks/stripe`             | Raw signed Stripe billing webhooks.                       |
 | `/hooks/boat/runner-exit`   | Boat sandbox exit reports, while Boat is configured.      |
+| `/hooks/boat/job-start`     | Job decisions of public-pool Boat sandboxes.              |
 | `/api`                      | The dashboard API.                                        |
 | `/api/auth/github/callback` | The GitHub sign-in callback.                              |
 | `/api/github/setup`         | The GitHub App setup URL.                                 |
@@ -298,6 +299,8 @@ GitHub, and database access, so they stay operator work.
   Boat runners.
 - [src/boat_callback.rs](src/boat_callback.rs) mounts the sandbox exit
   callback.
+- [src/boat_job_start.rs](src/boat_job_start.rs) mounts the job-start
+  callback, which gives a public-pool sandbox its job decision.
 - [scripts/overflow-smoke.py](scripts/overflow-smoke.py) runs the live Boat
   checks.
 - [tests/runtime](tests/runtime) checks durable runtime behavior.

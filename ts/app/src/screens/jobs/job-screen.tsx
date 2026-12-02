@@ -1,5 +1,6 @@
 // One job of a workspace, opened from History: where it ran and why, the
-// times that GitHub gave, and its details. The page lives in the shell with
+// times that GitHub gave, and its details. A refused job also shows how to
+// run fork pull requests on GitHub. The page lives in the shell with
 // Jobs active, and its breadcrumb leads back to History. A job that the
 // history of the plan does not hold has its own state.
 
@@ -20,7 +21,7 @@ import { useRedirect } from "../../services/hooks.ts";
 import { jobDetailModel } from "../../view/jobs-detail.ts";
 import { jobsHref } from "../../view/jobs-links.ts";
 import { WorkspacePageView } from "../workspace-page.tsx";
-import { DetailsPanel, PlacePanel } from "./job-panels.tsx";
+import { DetailsPanel, ForkPanel, PlacePanel } from "./job-panels.tsx";
 import { useJob } from "./jobs-hooks.ts";
 
 function Skeleton() {
@@ -119,6 +120,7 @@ function JobPage({
           <DetailsPanel model={model} />
         </View>
       </View>
+      {model.refused ? <ForkPanel /> : null}
     </>
   );
 }

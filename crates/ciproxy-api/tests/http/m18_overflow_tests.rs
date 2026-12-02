@@ -62,6 +62,7 @@ async fn m18_live_exposes_saved_provider_refusals_without_keys_or_starting_sandb
             shared_snapshot: "test-image".into(),
             root_sizing: Default::default(),
             exit_report_url: Secret::new("https://app.ciproxy.example/overflow/end"),
+            job_start_url: Secret::new("https://app.ciproxy.example/overflow/job-start"),
         },
         OverflowDependencies {
             store: pages.fixture.database.store.clone(),

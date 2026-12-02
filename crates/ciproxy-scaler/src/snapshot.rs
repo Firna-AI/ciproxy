@@ -9,6 +9,7 @@ use ciproxy_protocol::identifiers::{
 use ciproxy_protocol::images::ImageMetadata;
 use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{Slots, VmSize};
+use ciproxy_protocol::runners::RunnerPool;
 
 use crate::boat::{BoatAccount, Sandbox};
 use crate::registration::RegistrationTarget;
@@ -26,6 +27,11 @@ pub struct Snapshot {
     pub control_plane_available: bool,
     /// Organizations that may receive new runners in this workspace.
     pub organizations: Vec<OrganizationId>,
+    /// Organizations whose public placement is "Your machines and Boat".
+    ///
+    /// The public-pool jobs of each other organization run on Boat only.
+    /// So a missing organization gets the safe default, "Boat only".
+    pub public_on_machines: Vec<OrganizationId>,
     /// Current workspace labels.
     pub labels: Vec<Label>,
     /// Waiting jobs in caller order, excluding jobs already running.
@@ -40,6 +46,18 @@ pub struct Snapshot {
     pub overflow_wait: Duration,
 }
 
+impl Snapshot {
+    /// Whether a runner of this target can start on an own machine.
+    ///
+    /// A private-pool target can. A public-pool target can only when its
+    /// organization uses the public placement "Your machines and Boat".
+    /// The label destinations apply separately.
+    pub fn allows_own_machines(&self, target: &RegistrationTarget) -> bool {
+        target.pool == RunnerPool::Private
+            || self.public_on_machines.contains(&target.organization_id)
+    }
+}
+
 /// The one label that warm runners serve on a machine of this platform.
 pub fn warm_label(platform: Platform) -> &'static str {
     match platform {
@@ -52,6 +70,8 @@ pub fn warm_label(platform: Platform) -> &'static str {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Label {
     /// Saved active bindings that can serve this label in each organization.
+    ///
+    /// An organization can have one target in each runner pool.
     pub targets: Vec<RegistrationTarget>,
     /// GitHub scale set label.
     pub name: LabelName,

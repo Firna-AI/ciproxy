@@ -21,6 +21,7 @@ fn reinstall_into_another_workspace_keeps_old_history_with_its_tenant() {
             previous_workspace.id,
             previous.id,
             &RepositoryAccess::Selected(vec![23]),
+            Default::default(),
         )
         .unwrap();
     previous.repositories = RepositoryAccess::Selected(vec![23]);
