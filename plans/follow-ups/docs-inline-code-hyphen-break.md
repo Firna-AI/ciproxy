@@ -36,6 +36,9 @@
 - **Wider fix:** None. The `mockups` skill already requires the site and the
   mockups to agree.
 - **Previous examples:** None found.
+- **Related:** `plans/follow-ups/mockup-docs-code-wrap.md`: the same mockup
+  rule makes a long host name overflow the mobile docs page. One change can
+  settle both.
 - **Recommendation:** A. It follows the mockup, which is the spec.
 - **Action:** fix after merge, apply A, because the rule covers every docs
   page.

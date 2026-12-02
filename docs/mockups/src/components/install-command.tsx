@@ -2,12 +2,13 @@
 // workspace, shared by setup and Add machine, and the lines that follow it:
 // the wait for the machine, the machine that connected, a machine that cannot
 // start VMs, a machine whose disk holds fewer jobs than its slots, and the
-// command after Revoke token. The same command installs the agent on both
-// platforms. The command is one line: the install script of get.ciproxy.dev
-// installs the agent, then runs it with the arguments after "--", as design
-// call 30 says. A machine that connected gets its first job image before it
-// takes a job. Every page that shows such a machine says so, and no text
-// promises a time, because a slow link makes the download long.
+// command after Revoke token. The same command installs the agent on every
+// platform: Linux x64, Linux arm64, and macOS. The command is one line: the
+// install script of get.ciproxy.dev installs the agent, then runs it with the
+// arguments after "--", as design call 30 says. A machine that connected gets
+// its first job image before it takes a job. Every page that shows such a
+// machine says so, and no text promises a time, because a slow link makes the
+// download long.
 
 import type { ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
@@ -16,11 +17,17 @@ import { dotJoin, unbroken } from "../fixtures/format.ts";
 import {
   hardwareSize,
   jobDiskBytes,
+  linuxMinimum,
   machineSlots,
   type Hardware,
 } from "../fixtures/hardware.ts";
-import { macosVmLimit, minimumMacos } from "../fixtures/platform.ts";
-import { defaultLabelJobs, labelNamed } from "../fixtures/settings.ts";
+import {
+  macosVmLimit,
+  minimumMacos,
+  platformName,
+  type Platform,
+} from "../fixtures/platform.ts";
+import { defaultLabelJobs, defaultLabelOf } from "../fixtures/settings.ts";
 import { diskText, vmDiskBytes } from "../fixtures/vm-disk.ts";
 import { Action, LinkAction } from "./actions.tsx";
 import { Busy, Notice } from "./feedback.tsx";
@@ -52,13 +59,14 @@ export function InstallCommand({
       <div className="install-note">
         <p className="caption">
           The token adds any number of machines for one hour. A Linux machine
-          needs x64 Linux with systemd, {unbroken("cgroup v2")}, and KVM, on
-          Debian, Ubuntu, Fedora, RHEL, CentOS Stream, Rocky Linux, AlmaLinux,
-          openSUSE, or Arch Linux. It also needs {unbroken("4 cores")},{" "}
-          {unbroken("16 GB")} of memory, and {unbroken("250 GB")} of disk or
-          more. A Mac needs Apple Silicon, {unbroken(minimumMacos)} or later,{" "}
-          {unbroken("16 GB")} of memory, and about {unbroken("176 GB")} of free
-          disk.
+          needs x64 or arm64 Linux with systemd, {unbroken("cgroup v2")}, and
+          KVM, on Debian, Ubuntu, Fedora, RHEL, CentOS Stream, Rocky Linux,
+          AlmaLinux, openSUSE, Arch Linux, or {unbroken("64-bit")} Raspberry Pi
+          OS. It also needs {unbroken(`${linuxMinimum.cores} cores`)},{" "}
+          {unbroken(`${linuxMinimum.memoryGb} GB`)} of memory, and{" "}
+          {unbroken(`${linuxMinimum.diskGb} GB`)} of disk or more. A Mac needs
+          Apple Silicon, {unbroken(minimumMacos)} or later, {unbroken("16 GB")}{" "}
+          of memory, and about {unbroken("176 GB")} of free disk.
         </p>
         {revokeTo ? (
           <LinkAction to={revokeTo} size="sm" tone="ghost">
@@ -102,6 +110,21 @@ export function WaitingLine({ children }: { children: string }) {
 }
 
 /**
+ * The jobs that a machine runs, for a platform whose machines the reader
+ * could take for Linux x64 machines, or null.
+ */
+function platformJobs(platform: Platform): string | null {
+  switch (platform) {
+    case "linux-x64":
+      return null;
+    case "linux-arm64":
+      return `It runs the jobs of ${platformName[platform]} labels.`;
+    case "macos":
+      return `It runs the jobs of macOS labels, at most ${macosVmLimit} at a time.`;
+  }
+}
+
+/**
  * A machine that the agent just connected, with what it reported. While it
  * gets its first job image, a line under the facts says so.
  */
@@ -118,6 +141,7 @@ export function ConnectedMachine({
   const { bySlots, atOnce } = defaultLabelJobs(hardware);
   const mac = hardware.platform === "macos";
   const slots = machineSlots(hardware);
+  const jobs = platformJobs(hardware.platform);
   return (
     <div className="connected-machine">
       <CircleCheck size={18} className="icon-ok" />
@@ -132,14 +156,11 @@ export function ConnectedMachine({
             unbroken(`${slots} ${slots === 1 ? "slot" : "slots"}`),
           )}
         </p>
-        {mac ? (
-          <p className="caption">
-            It runs the jobs of macOS labels, at most {macosVmLimit} at a time.
-          </p>
-        ) : null}
+        {jobs ? <p className="caption">{jobs}</p> : null}
         {!mac && atOnce < bySlots ? (
           <p className="caption">
-            Its disk holds {atOnce} jobs of ciproxy at a time.
+            Its disk holds {atOnce} jobs of{" "}
+            {defaultLabelOf(hardware.platform).name} at a time.
           </p>
         ) : null}
         {preparing ? (
@@ -172,9 +193,10 @@ export function ImageNotice({
 }
 
 /**
- * A machine whose disk holds fewer jobs of the label ciproxy than its slots:
- * each running job holds its VM disk, the image with the free disk of its
- * size, after the VM images and the host reserve.
+ * A machine whose disk holds fewer jobs of the default label of its platform
+ * than its slots, such as the label ciproxy: each running job holds its VM
+ * disk, the image with the free disk of its size, after the VM images and
+ * the host reserve.
  */
 export function DiskLimitNotice({
   name,
@@ -183,14 +205,14 @@ export function DiskLimitNotice({
   name: string;
   hardware: Hardware;
 }) {
-  const label = labelNamed("ciproxy");
+  const label = defaultLabelOf(hardware.platform);
   const { atOnce } = defaultLabelJobs(hardware);
   return (
     <Notice
       tone="warning"
-      title={`Disk limits ${name} to ${atOnce} jobs of ciproxy at a time`}
+      title={`Disk limits ${name} to ${atOnce} jobs of ${label.name} at a time`}
     >
-      With the current image, a job of ciproxy holds{" "}
+      With the current image, a job of {label.name} holds{" "}
       {diskText(vmDiskBytes(label))} of disk. The machine has{" "}
       {diskText(jobDiskBytes(hardware))} for jobs after the VM images and the
       host reserve. Add disk to run more jobs at once.

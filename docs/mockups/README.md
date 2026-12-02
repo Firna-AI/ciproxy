@@ -79,6 +79,13 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   with the free disk of its label, as `vm-disk.ts` gives it. In
   `job-details.ts`, ciproxy has no saved request for two jobs of the history, so
   their pages show an unknown request and the VM that ran each job.
+- The what-ifs of the other platforms are in `macs.ts` and
+  `arm64-machines.ts`: a Mac, mac-studio-1 or mac-mini-1, or a Raspberry Pi 5,
+  office-pi-1 with 16 GB or office-pi-2 with 8 GB, joins as the fourth machine.
+  The Labels tab then shows the default labels of its platform, from
+  `platform-labels.ts`. Boat runs Linux x64 jobs only, so a Linux arm64 or a
+  macOS label has no Boat switch, and its jobs wait for a free machine of its
+  platform.
 - A machine that gets its first job image takes no job until the image is
   ready. Every page that shows such a machine says so: the machine list and
   the machine page show it as Preparing, and Setup and Add a machine show it
@@ -194,6 +201,10 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   write "team" for it, because Team is a tier.
 - "Machine" is the customer's own hardware, on every screen and in the
   pricing. Never write "node" or "server", and never call a VM a machine.
+- "Linux x64", "Linux arm64", and "macOS" name the platforms, on every screen
+  that names one. A Linux machine is a machine of either Linux platform. Write
+  "arm64 machine" where only Linux arm64 fits, and "Mac" for a machine of
+  macOS.
 - "Size" is what a label gives a job: its vCPU, memory, and free disk. Write
   "VM size" where the word needs a qualifier. Never write "shape" or "machine
   size". Code names use the same words, such as `sizeText` and `LabelDialog`.
@@ -314,6 +325,11 @@ npm --prefix ts run mockups:format   # format the mockup sources with Prettier
   and the disk rule: the VM images keep 140 GB, the host keeps a quarter of
   the rest, each running job holds its VM disk, and the machine cache uses
   the rest.
+- `src/fixtures/platform.ts`: the platforms in the order of the label list,
+  their names, the platforms that Boat runs, and the words for the machines of
+  each platform. `platform-labels.ts` holds the default labels of Linux arm64
+  and macOS, `macs.ts` the Macs of the what-ifs, and `arm64-machines.ts` the
+  Raspberry Pis.
 - `src/fixtures/org.ts`: the workspace and its two GitHub organizations.
   `github-app.ts` holds the permissions of the GitHub App, and `access.ts` the
   sign-in length and the what-ifs of a suspended or removed App, also its

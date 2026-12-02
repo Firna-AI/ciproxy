@@ -133,7 +133,9 @@ export function MachineCache({
           <DetailRow label="Docker disks">
             {dockerDisks.status === "measured" ? (
               dotJoin(
-                unbroken(`${dockerDisks.repositories} repositories`),
+                unbroken(
+                  `${dockerDisks.repositories} ${dockerDisks.repositories === 1 ? "repository" : "repositories"}`,
+                ),
                 unbroken(`${dockerDisks.sizeGb} GB`),
               )
             ) : (

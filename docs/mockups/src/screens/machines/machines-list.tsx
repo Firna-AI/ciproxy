@@ -22,6 +22,7 @@ import {
   offlineFor,
   type Machine,
 } from "../../fixtures/machines.ts";
+import { arm64Scene } from "../../fixtures/arm64-machines.ts";
 import type { Role } from "../../fixtures/members.ts";
 import { macScene } from "../../fixtures/macs.ts";
 import { newMachineScene } from "../../fixtures/new-machine.ts";
@@ -46,6 +47,7 @@ export const machinesStates = [
   "error",
   "overflow-refresh",
   "macs",
+  "arm64",
 ] as const;
 export type MachinesState = (typeof machinesStates)[number];
 
@@ -61,11 +63,20 @@ const machinesOf: Record<MachinesState, readonly Machine[]> = {
   error: machineScenes.steady,
   "overflow-refresh": machineScenes.steady,
   macs: macScene,
+  arm64: arm64Scene,
 };
 
-/** A fourth machine, also a Mac, passes the three machines of Team. */
+/**
+ * A fourth machine, also a Mac or a Raspberry Pi, passes the three machines
+ * of Team.
+ */
 function overMachines(state: MachinesState): boolean {
-  return state === "over-limit" || state === "new-machine" || state === "macs";
+  return (
+    state === "over-limit" ||
+    state === "new-machine" ||
+    state === "macs" ||
+    state === "arm64"
+  );
 }
 
 export function MachinesScreen({
@@ -163,7 +174,7 @@ function MachinesBody({
           }
         >
           Run one command on a Linux machine or a Mac. Jobs start there first.
-          When it is busy, Linux jobs run on Boat.
+          When it is busy, Linux x64 jobs run on Boat.
         </StateBlock>
       </Panel>
     );

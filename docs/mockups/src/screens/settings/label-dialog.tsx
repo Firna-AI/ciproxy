@@ -8,20 +8,26 @@
 // 33 says: the add dialog refuses a name that breaks the rules, and the edit
 // dialog shows the name with a lock, beside Delete label, which a rename uses.
 // A label keeps its platform too: the add dialog asks for it, and the edit
-// dialog shows it with a lock. A macOS label runs on the Macs only.
+// dialog shows it with a lock. A Linux arm64 label runs on the arm64
+// machines only, and a macOS label on the Macs only.
 
 import { Action, LinkAction } from "../../components/actions.tsx";
 import { Dialog } from "../../components/dialog.tsx";
 import { TextField } from "../../components/fields.tsx";
 import { paths, type CataloguePath } from "../../components/paths.ts";
+import { arm64Scene } from "../../fixtures/arm64-machines.ts";
 import { unbroken } from "../../fixtures/format.ts";
 import { macScene } from "../../fixtures/macs.ts";
 import { machineScenes, type Machine } from "../../fixtures/machines.ts";
 import {
-  boatOnlyLabel,
-  labelNamed,
+  arm64DockerLabel,
+  arm64MediumLabel,
   largerMacosLabel,
   macosLabel,
+} from "../../fixtures/platform-labels.ts";
+import {
+  boatOnlyLabel,
+  labelNamed,
   nothingFitsLabel,
   refusedLabel,
   type Label,
@@ -39,7 +45,9 @@ export type LabelDialogMode =
   | "refused-name"
   | "no-boat"
   | "add-macos"
-  | "edit-macos";
+  | "edit-macos"
+  | "add-arm64"
+  | "edit-arm64";
 
 type DialogCopy = {
   label: Label;
@@ -113,6 +121,18 @@ const dialogs: Record<LabelDialogMode, DialogCopy> = {
     edits: true,
     list: paths.labelsMacos,
     machines: macScene,
+  },
+  "add-arm64": {
+    label: arm64DockerLabel,
+    edits: false,
+    list: paths.labelsArm64,
+    machines: arm64Scene,
+  },
+  "edit-arm64": {
+    label: arm64MediumLabel,
+    edits: true,
+    list: paths.labelsArm64,
+    machines: arm64Scene,
   },
 };
 

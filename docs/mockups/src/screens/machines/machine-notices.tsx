@@ -1,7 +1,10 @@
 // The notices of the machine page: a drain, a lost contact, a machine that
 // cannot start VMs, a machine without room for a slot, a machine whose disk
 // holds fewer jobs than its slots, a Mac with room for 1 job only, and a
-// machine that gets its first job image.
+// machine that gets its first job image. A machine without room for a slot
+// names what leaves no room, its threads or its memory, and the least of it
+// that a machine needs, so that a Raspberry Pi with 8 GB learns that memory
+// is the cause.
 // Each names what happens to the jobs, and the fix when one exists; only an
 // Admin gets the install command of a fix.
 // After Clear cache, or a change that the machine gets when it connects
@@ -15,9 +18,15 @@ import {
   NoVirtualizationNotice,
 } from "../../components/install-command.tsx";
 import { paths } from "../../components/paths.ts";
-import { slotLimitOf } from "../../fixtures/hardware.ts";
+import { unbroken } from "../../fixtures/format.ts";
+import {
+  linuxMinimum,
+  slotLimitOf,
+  slotSize,
+} from "../../fixtures/hardware.ts";
 import { offlineFor, type Machine } from "../../fixtures/machines.ts";
-import { macosVmLimit } from "../../fixtures/platform.ts";
+import { machineWords, macosVmLimit } from "../../fixtures/platform.ts";
+import { sizePhrase } from "../../fixtures/sizes.ts";
 
 /** The states of the machine page that lead with a notice. */
 export type NoticeState =
@@ -45,6 +54,28 @@ function MacSlotNotice({ machine }: { machine: Machine }) {
       Its {memory ? "memory leaves" : "cores leave"} room for {slots}{" "}
       {slots === 1 ? "slot" : "slots"} after the host reserve. A Mac with more{" "}
       {memory ? "memory" : "cores"} runs up to {macosVmLimit} jobs at a time.
+    </Notice>
+  );
+}
+
+/**
+ * A machine whose threads or memory leave no room for one slot after the host
+ * reserve. The fix names the least memory or cores of a machine.
+ */
+function NoRoomNotice({ machine }: { machine: Machine }) {
+  const { hardware } = machine;
+  const memory = slotLimitOf(hardware) === "memory";
+  const another = machineWords[hardware.platform].a;
+  const cause = memory
+    ? `its ${unbroken(`${hardware.memoryGb} GB`)} of memory leaves`
+    : `its ${unbroken(`${hardware.threads} threads`)} leave`;
+  const need = memory
+    ? `${unbroken(`${linuxMinimum.memoryGb} GB`)} of memory`
+    : unbroken(`${linuxMinimum.cores} cores`);
+  return (
+    <Notice tone="danger" title={`${machine.name} has no slots`}>
+      After the host reserve, {cause} no room for a slot of{" "}
+      {sizePhrase(slotSize)}. Use {another} with {need} or more.
     </Notice>
   );
 }
@@ -90,12 +121,7 @@ export function MachineNotice({
         <Notice tone="info" title={`${machine.name} is clearing its cache`} />
       );
     case "no-room":
-      return (
-        <Notice tone="danger" title={`${machine.name} has no slots`}>
-          Its threads and memory leave no room for a job after the host reserve.
-          Use a machine with more threads and memory.
-        </Notice>
-      );
+      return <NoRoomNotice machine={machine} />;
     case "offline":
       return (
         <Notice tone="danger" title={`${machine.name} is offline`}>

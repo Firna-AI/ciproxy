@@ -3,8 +3,10 @@
 // and disk, overflow to Boat, the cache, and the job image. The picture under
 // the intro shows the parts and the path of one job, and its numbers are the
 // steps of "A job on your machines". The text follows the page of the site
-// sentence by sentence. On a Linux machine, warm runners serve the label
+// sentence by sentence. On an x64 Linux machine, warm runners serve the label
 // ciproxy, and on a Mac the label ciproxy-macos, as the job routing doc says.
+// On an arm64 machine, they serve ciproxy-arm64, as the plan of the Linux
+// arm64 platform proposes.
 
 import type { Viewport } from "@mokly/mokly";
 
@@ -13,7 +15,7 @@ import { paths } from "../../components/paths.ts";
 import { unbroken } from "../../fixtures/format.ts";
 import { defaultWarmRunners } from "../../fixtures/machines.ts";
 import { host } from "../../fixtures/org.ts";
-import { macosLabel } from "../../fixtures/settings.ts";
+import { arm64Label, macosLabel } from "../../fixtures/platform-labels.ts";
 import { DocsShell, type TocItem } from "./docs-shell.tsx";
 import { DocsH2, DocsTitle } from "./docs-parts.tsx";
 import {
@@ -77,7 +79,8 @@ function JobSteps() {
       </li>
       <li>
         A ready warm runner takes a job of the label{" "}
-        <span className="inline-code">ciproxy</span> or{" "}
+        <span className="inline-code">ciproxy</span>,{" "}
+        <span className="inline-code">{arm64Label.name}</span>, or{" "}
         <span className="inline-code">{macosLabel.name}</span> at once. For a
         job of another label, ciproxy starts a runner in free slots of one of
         your machines.
@@ -100,10 +103,12 @@ function WarmRunners() {
         disk that no waiting job needs.
       </li>
       <li>
-        On a Linux machine, warm runners serve the label{" "}
-        <span className="inline-code">ciproxy</span>. On a Mac, they serve the
-        label <span className="inline-code">{macosLabel.name}</span>. A job of
-        another label gets a new runner in a fresh VM.
+        On an x64 Linux machine, warm runners serve the label{" "}
+        <span className="inline-code">ciproxy</span>. On an arm64 machine, they
+        serve the label <span className="inline-code">{arm64Label.name}</span>,
+        and on a Mac, the label{" "}
+        <span className="inline-code">{macosLabel.name}</span>. A job of another
+        label gets a new runner in a fresh VM.
       </li>
       <li>
         A warm runner never keeps a waiting job from your machines. ciproxy

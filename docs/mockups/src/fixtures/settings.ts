@@ -1,11 +1,12 @@
-// The labels of mokly-ai with their sizes, and its repositories. A label
-// runs on the own machines first and on Boat when they are busy. A size that
-// fits no machine runs on Boat only, and a size that fits nothing follows the
-// label setting "When nothing fits". The disk of a label is the free disk of
-// each of its jobs, and the fit counts the whole VM disk of vm-disk.ts. A
-// label keeps its platform, and its jobs run only on machines of that
-// platform. A macOS label runs on the Macs only and never on Boat, so its
-// jobs wait when no Mac fits them.
+// The Linux x64 labels of mokly-ai with their sizes, and its repositories. A
+// label runs on the own machines first and on Boat when they are busy. A size
+// that fits no machine runs on Boat only, and a size that fits nothing
+// follows the label setting "When nothing fits". The disk of a label is the
+// free disk of each of its jobs, and the fit counts the whole VM disk of
+// vm-disk.ts. A label keeps its platform, and its jobs run only on machines
+// of that platform. Boat runs Linux x64 jobs only, so a Linux arm64 or a
+// macOS label, of platform-labels.ts, runs on the machines of its platform
+// only, and its jobs wait when none of them fits.
 
 import {
   jobsAtOnce,
@@ -15,10 +16,10 @@ import {
 } from "./hardware.ts";
 import { machineScenes, type Machine } from "./machines.ts";
 import { labsOrg, org, type Organization } from "./org.ts";
-import type { Platform } from "./platform.ts";
+import { boatServes, type Platform } from "./platform.ts";
+import { arm64Label, macosLabel } from "./platform-labels.ts";
 import {
   defaultLabelSize,
-  defaultMacosLabelSize,
   fitsBoat,
   largestBoatSizeHoldsImage,
   type Size,
@@ -39,14 +40,14 @@ export type Label = Size & {
 export const labels: readonly Label[] = [
   {
     name: "ciproxy",
-    platform: "linux",
+    platform: "linux-x64",
     ...defaultLabelSize,
     jobs: 14_371,
     whenNothingFits: "wait",
   },
   {
     name: "ciproxy-medium",
-    platform: "linux",
+    platform: "linux-x64",
     vcpu: 4,
     memoryGb: 16,
     freeDiskGb: 20,
@@ -55,7 +56,7 @@ export const labels: readonly Label[] = [
   },
   {
     name: "ciproxy-large",
-    platform: "linux",
+    platform: "linux-x64",
     vcpu: 8,
     memoryGb: 32,
     freeDiskGb: 60,
@@ -74,7 +75,7 @@ export function labelNamed(name: string): Label {
 /** A new label that no own machine fits, but a Boat size does. */
 export const boatOnlyLabel: Label = {
   name: "ciproxy-16vcpu",
-  platform: "linux",
+  platform: "linux-x64",
   vcpu: 16,
   memoryGb: 32,
   freeDiskGb: 120,
@@ -85,7 +86,7 @@ export const boatOnlyLabel: Label = {
 /** A new label for load tests that no machine and no Boat size fits. */
 export const nothingFitsLabel: Label = {
   name: "ciproxy-32vcpu",
-  platform: "linux",
+  platform: "linux-x64",
   vcpu: 32,
   memoryGb: 128,
   freeDiskGb: 200,
@@ -96,48 +97,10 @@ export const nothingFitsLabel: Label = {
 /** A label named in the add dialog that the GitHub label rules refuse. */
 export const refusedLabel: Label = {
   name: "load tests",
-  platform: "linux",
+  platform: "linux-x64",
   vcpu: 4,
   memoryGb: 16,
   freeDiskGb: 100,
-  jobs: 0,
-  whenNothingFits: "wait",
-};
-
-/** The default macOS label ciproxy-macos. */
-export const macosLabel: Label = {
-  name: "ciproxy-macos",
-  platform: "macos",
-  ...defaultMacosLabelSize,
-  jobs: 1_204,
-  whenNothingFits: "wait",
-};
-
-/**
- * The default macOS labels, which every workspace has beside the Linux
- * labels. Their jobs run on the Macs of macs.ts in the what-ifs of macOS
- * jobs. The sizes are placeholders until the protocol docs set them.
- */
-export const macosLabels: readonly Label[] = [
-  macosLabel,
-  {
-    name: "ciproxy-macos-medium",
-    platform: "macos",
-    vcpu: 4,
-    memoryGb: 16,
-    freeDiskGb: 20,
-    jobs: 318,
-    whenNothingFits: "wait",
-  },
-];
-
-/** A new macOS label for Xcode builds, which the add dialog adds. */
-export const largerMacosLabel: Label = {
-  name: "ciproxy-macos-xcode",
-  platform: "macos",
-  vcpu: 8,
-  memoryGb: 32,
-  freeDiskGb: 60,
   jobs: 0,
   whenNothingFits: "wait",
 };
@@ -176,9 +139,20 @@ export function jobsPerMachine(
   return { fewest: Math.min(...counts), most: Math.max(...counts) };
 }
 
-/** The default label of a platform: ciproxy, or ciproxy-macos on a Mac. */
+/**
+ * The default label of each platform, which the warm runners of its machines
+ * serve: ciproxy, ciproxy-arm64 on an arm64 machine, or ciproxy-macos on a
+ * Mac.
+ */
+const defaultLabels: Readonly<Record<Platform, Label>> = {
+  "linux-x64": labelNamed("ciproxy"),
+  "linux-arm64": arm64Label,
+  macos: macosLabel,
+};
+
+/** The default label of a platform. */
 export function defaultLabelOf(platform: Platform): Label {
-  return platform === "macos" ? macosLabel : labelNamed("ciproxy");
+  return defaultLabels[platform];
 }
 
 /**
@@ -198,25 +172,30 @@ export function defaultLabelJobs(hardware: Hardware): {
   };
 }
 
-/** Where the jobs of a label run now. */
+/**
+ * Where the jobs of a label run now. "machines-only" means the machines of
+ * the platform of the label.
+ */
 export type Placement =
-  "machines-then-boat" | "machines-only" | "macs-only" | "boat-only" | "waits";
+  "machines-then-boat" | "machines-only" | "boat-only" | "waits";
 
 /**
- * Where the jobs of a label run now. Without a Boat account, as after a setup
- * that skipped Boat, they run on the machines only, and a size that fits no
- * machine waits; no Boat size is checked.
+ * Where the jobs of a label run now. A label of a platform that Boat does not
+ * run, Linux arm64 or macOS, runs on the machines of its platform only.
+ * Without a Boat account, as after a setup that skipped Boat, a Linux x64
+ * label does too. A size that fits none of those machines then waits; no
+ * Boat size is checked.
  */
 export function placementOf(
   label: Label,
   boatConnected = true,
   machines: readonly Machine[] = steadyMachines,
 ): Placement {
-  if (label.platform === "macos") {
-    return fitsOwnMachine(label, machines) ? "macs-only" : "waits";
+  const fitsMachine = fitsOwnMachine(label, machines);
+  if (!boatServes(label.platform) || !boatConnected) {
+    return fitsMachine ? "machines-only" : "waits";
   }
-  if (!boatConnected) return fitsOwnMachine(label) ? "machines-only" : "waits";
-  if (fitsOwnMachine(label)) return "machines-then-boat";
+  if (fitsMachine) return "machines-then-boat";
   if (fitsBoat(label)) return "boat-only";
   if (
     label.whenNothingFits === "largest-boat-size" &&

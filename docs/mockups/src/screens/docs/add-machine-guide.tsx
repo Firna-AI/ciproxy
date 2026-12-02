@@ -1,9 +1,10 @@
 // The guide Add a machine, ciproxy.dev/docs/guides/add-a-machine: what a
-// Linux machine and a Mac need, the install command with its token, the
-// machines that run fewer jobs, what follows the connection, and a repeat
-// install. The same command connects a Linux machine and a Mac. The step that
-// shows the connected machine says that a new machine first downloads the job
-// image. No text promises a time, because a slow link makes the download long.
+// Linux machine, x64 or arm64, an arm64 machine such as a Raspberry Pi 5, and
+// a Mac need, the install command with its token, the machines that run
+// fewer jobs, what follows the connection, and a repeat install. The same
+// command connects a machine of each platform. The step that shows the
+// connected machine says that a new machine first downloads the job image. No
+// text promises a time, because a slow link makes the download long.
 
 import type { Viewport } from "@mokly/mokly";
 
@@ -12,16 +13,21 @@ import { Notice } from "../../components/feedback.tsx";
 import { CodeBlock } from "../../components/figures.tsx";
 import { docsInstallCommand } from "../../components/install-command.tsx";
 import { paths } from "../../components/paths.ts";
+import { pi5EightGb } from "../../fixtures/arm64-machines.ts";
 import { unbroken } from "../../fixtures/format.ts";
-import { machineSlots } from "../../fixtures/hardware.ts";
-import { macMini } from "../../fixtures/macs.ts";
 import { defaultWarmRunners } from "../../fixtures/machines.ts";
-import { macosVmLimit, minimumMacos } from "../../fixtures/platform.ts";
+import { minimumMacos } from "../../fixtures/platform.ts";
+import {
+  Arm64Section,
+  LinuxNeeds,
+  MacSection,
+} from "./add-machine-platforms.tsx";
 import { DocsShell, type TocItem } from "./docs-shell.tsx";
 import { DocsH2, DocsTitle } from "./docs-parts.tsx";
 
 const toc: readonly TocItem[] = [
   { id: "what-the-machine-needs", label: "What the machine needs" },
+  { id: "add-an-arm64-machine", label: "Add an arm64 machine" },
   { id: "add-a-mac", label: "Add a Mac" },
   { id: "run-the-install-command", label: "Run the install command" },
   {
@@ -31,55 +37,6 @@ const toc: readonly TocItem[] = [
   { id: "after-the-machine-connects", label: "After the machine connects" },
   { id: "run-the-command-again", label: "Run the command again" },
 ];
-
-const network = (
-  <li>
-    Outbound HTTPS to ciproxy, to GitHub, and to{" "}
-    <span className="inline-code">get.ciproxy.dev</span>. The machine opens no
-    inbound port.
-  </li>
-);
-
-function MacNeeds() {
-  return (
-    <ul className="docs-list">
-      <li>A Mac with Apple Silicon, M1 or later.</li>
-      <li>
-        {unbroken(minimumMacos)} or later. A macOS VM cannot run a newer macOS
-        than its Mac, so the Mac needs the macOS of the job image.
-      </li>
-      <li>
-        {unbroken("16 GB")} of memory, and about {unbroken("176 GB")} of free
-        disk for the macOS image and the jobs.
-      </li>
-      <li>
-        Outbound HTTPS to ciproxy, to GitHub, to{" "}
-        <span className="inline-code">get.ciproxy.dev</span>, and to{" "}
-        <span className="inline-code">
-          785233830ca9dfa2eb7c3561dd52f675.r2.cloudflarestorage.com
-        </span>
-        , which serves the macOS image. The Mac opens no inbound port.
-      </li>
-    </ul>
-  );
-}
-
-function Needs() {
-  return (
-    <ul className="docs-list">
-      <li>x64 Linux with systemd, {unbroken("cgroup v2")}, and KVM.</li>
-      <li>
-        A supported distribution: Debian, Ubuntu, Fedora, RHEL, CentOS Stream,
-        Rocky Linux, AlmaLinux, openSUSE, or Arch Linux.
-      </li>
-      <li>
-        {unbroken("4 cores")}, {unbroken("16 GB")} of memory, and{" "}
-        {unbroken("250 GB")} of disk or more.
-      </li>
-      {network}
-    </ul>
-  );
-}
 
 function InstallSteps() {
   return (
@@ -124,13 +81,14 @@ function FewerJobs() {
       </li>
       <li>
         <strong>Too little CPU or memory:</strong> a machine without room for
-        one slot after the host reserve connects and gets no slots. ciproxy says
+        one slot after the host reserve connects and gets no slots, such as a
+        Raspberry Pi with {unbroken(`${pi5EightGb.memoryGb} GB`)}. ciproxy says
         why.
       </li>
       <li>
         <strong>Too little disk:</strong> each job also holds disk, so a machine
-        can run fewer jobs of the label{" "}
-        <span className="inline-code">ciproxy</span> at a time than its slots
+        can run fewer jobs of the default label of its platform, such as{" "}
+        <span className="inline-code">ciproxy</span>, at a time than its slots
         hold. ciproxy then says how many such jobs the machine runs at a time.
         Add disk to run more.
       </li>
@@ -178,8 +136,8 @@ export function AddMachineGuideScreen({ viewport }: { viewport: Viewport }) {
           the open-source agent, which starts a fresh VM for each job.
         </p>
         <DocsH2 id="what-the-machine-needs">What the machine needs</DocsH2>
-        <p>A Linux machine needs:</p>
-        <Needs />
+        <p>A Linux machine, x64 or arm64, needs:</p>
+        <LinuxNeeds />
         <p>
           A machine with more threads and memory has more slots, so it runs more
           jobs at a time.{" "}
@@ -193,26 +151,8 @@ export function AddMachineGuideScreen({ viewport }: { viewport: Viewport }) {
           for example with RAID0 or one LVM volume. Its jobs, its machine cache,
           and its Docker disks are disposable.
         </Notice>
-        <DocsH2 id="add-a-mac">Add a Mac</DocsH2>
-        <p>
-          A Mac runs the jobs of macOS labels, each in a fresh macOS VM with
-          Xcode. A Mac needs:
-        </p>
-        <MacNeeds />
-        <p>
-          A Mac uses the same slots as a Linux machine, but it runs at most{" "}
-          {macosVmLimit} jobs at a time, because Apple allows at most{" "}
-          {macosVmLimit} macOS VMs on one Mac. A Mac with{" "}
-          {unbroken(`${macMini.memoryGb} GB`)} of memory has room for{" "}
-          {machineSlots(macMini)} slot, so it runs {machineSlots(macMini)} job
-          at a time. Jobs of a macOS label never run on Boat. They wait for a
-          free Mac. A Mac counts as one machine of your plan, as a Linux machine
-          does.
-        </p>
-        <p>
-          Run the same install command in Terminal on the Mac. The agent runs as
-          a launchd service.
-        </p>
+        <Arm64Section />
+        <MacSection />
         <DocsH2 id="run-the-install-command">Run the install command</DocsH2>
         <p>Only an Admin of the workspace sees the install command.</p>
         <InstallSteps />

@@ -1,10 +1,11 @@
-// One own machine: its platform, slots and warm runners, health, cache, and
-// the monthly cost that the savings report uses. A machine that cannot start
-// VMs connects with no slots, so it cannot run jobs, and the page names the
-// fix: KVM on a Linux machine, a newer macOS on a Mac. A Mac runs at most 2
-// job VMs at a time, so its free slots past that limit take no job, and a Mac
-// with room for 1 slot says why. A machine without
-// room for a slot says why too. A machine whose disk holds fewer jobs than
+// One own machine: its platform, processor, slots and warm runners, health,
+// cache, and the monthly cost that the savings report uses. A machine that
+// cannot start VMs connects with no slots, so it cannot run jobs, and the
+// page names the fix: KVM on a Linux machine, a newer macOS on a Mac. A Mac
+// runs at most 2 job VMs at a time, so its free slots past that limit take no
+// job, and a Mac with room for 1 slot says why. A machine without room for a
+// slot, such as a Raspberry Pi with 8 GB, names the threads or the memory
+// that leave no room. A machine whose disk holds fewer jobs than
 // its slots says so, as design call 34 says. After Clear cache, or a drain
 // that waits for the machine to connect again, a notice says so. A part of
 // the cache that the machine did not measure shows Unknown, with no notice.
@@ -20,7 +21,7 @@ import { Pencil } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
 
 import { Action, TextLink } from "../../components/actions.tsx";
-import { Quantity, SlotStrip } from "../../components/figures.tsx";
+import { Quantity } from "../../components/figures.tsx";
 import { PageHeader, Panel } from "../../components/page.tsx";
 import { paths } from "../../components/paths.ts";
 import { canPay } from "../../components/role-actions.tsx";
@@ -28,27 +29,27 @@ import { AppShell } from "../../components/shell/app-shell.tsx";
 import { MachineStatusLabel } from "../../components/status.tsx";
 import { usageBanner } from "../../components/usage-banner.tsx";
 import { dotJoin, monthly } from "../../fixtures/format.ts";
-import { hardwareSize, slotSize } from "../../fixtures/hardware.ts";
-import type { Machine } from "../../fixtures/machines.ts";
+import { hardwareSize } from "../../fixtures/hardware.ts";
 import type { Role } from "../../fixtures/members.ts";
-import { macosVmLimit, platformName } from "../../fixtures/platform.ts";
-import { defaultLabelJobs } from "../../fixtures/settings.ts";
-import { sizePhrase } from "../../fixtures/sizes.ts";
-import { ax42OneSlotJobs, macSlotJobs } from "../../fixtures/slots.ts";
+import { platformName } from "../../fixtures/platform.ts";
 import { MachineCache } from "./machine-cache.tsx";
 import { MachineHealth } from "./machine-health.tsx";
 import { MachineNotice, type NoticeState } from "./machine-notices.tsx";
 import { machineScene, type MachineState } from "./machine-scenes.tsx";
-import { MachineSlots } from "./machine-slots.tsx";
+import { SlotsBody, SlotsCaption } from "./machine-slots.tsx";
 import "./machines.css";
 
-/** A fourth machine, also a Mac, passes the three machines of Team. */
+/**
+ * A fourth machine, also a Mac or a Raspberry Pi, passes the three machines
+ * of Team.
+ */
 function overMachines(state: MachineState): boolean {
   return (
     state === "disk-limit" ||
     state === "no-room" ||
     state === "preparing" ||
-    state.startsWith("mac")
+    state.startsWith("mac") ||
+    state.startsWith("arm64")
   );
 }
 
@@ -65,7 +66,10 @@ function noticeOf(state: MachineState): NoticeState | null {
     case "clear-docker-unknown":
     case "clear-both-unknown":
     case "mac":
+    case "arm64":
       return null;
+    case "arm64-no-room":
+      return "no-room";
     default:
       return state;
   }
@@ -79,7 +83,8 @@ function HeaderActions({ state }: { state: MachineState }) {
   if (
     state === "no-slots" ||
     state === "no-room" ||
-    state === "mac-no-virtualization"
+    state === "mac-no-virtualization" ||
+    state === "arm64-no-room"
   ) {
     return <Action tone="danger">Remove</Action>;
   }
@@ -174,54 +179,5 @@ export function MachineDetailScreen({
       </div>
       {scene.overlay}
     </AppShell>
-  );
-}
-
-/** The slots, their size, and on a Mac the limit of its VMs. */
-function SlotsCaption({ machine }: { machine: Machine }) {
-  const count = machine.slots.length;
-  const slots = `${count} ${count === 1 ? "slot" : "slots"}`;
-  const mac = machine.hardware.platform === "macos";
-  return (
-    <p className="caption">
-      {slots} of {sizePhrase(slotSize)}
-      {mac ? `, and at most ${macosVmLimit} VMs at once` : ""}. A larger VM size
-      takes several slots.
-    </p>
-  );
-}
-
-/** The slot bar and what each slot runs, or why the machine shows none. */
-function SlotsBody({ machine }: { machine: Machine }) {
-  if (machine.status === "offline") {
-    return (
-      <p className="small muted">Slots show again when the machine is back.</p>
-    );
-  }
-  if (machine.status === "preparing") {
-    return (
-      <p className="small muted">Slots take jobs when the machine is ready.</p>
-    );
-  }
-  const mac = machine.hardware.platform === "macos";
-  if (machine.slots.length === 0) {
-    return (
-      <p className="small muted">
-        {mac
-          ? "No slots. Jobs of macOS labels wait until a Mac has a free slot."
-          : "No slots. Jobs run on your other machines and on Boat."}
-      </p>
-    );
-  }
-  return (
-    <>
-      <SlotStrip slots={machine.slots} />
-      <MachineSlots
-        slots={machine.slots}
-        usable={defaultLabelJobs(machine.hardware).atOnce}
-        jobs={mac ? macSlotJobs : ax42OneSlotJobs}
-        vmLimit={mac ? macosVmLimit : undefined}
-      />
-    </>
   );
 }

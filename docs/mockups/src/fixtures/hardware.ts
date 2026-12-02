@@ -5,9 +5,9 @@
 // host reserve keeps a quarter of the rest. A size fits a machine when the
 // machine has enough free slots and enough free disk for it: each running
 // job holds its VM disk, the image with the free disk of its size, as the
-// answer to item 77 says, and the machine cache uses the rest. A Mac uses the
-// same rule, and it runs at most 2 job VMs at a time, because Apple allows at
-// most 2 macOS VMs at a time on one Mac.
+// answer to item 77 says, and the machine cache uses the rest. An arm64
+// machine and a Mac use the same rule, and a Mac runs at most 2 job VMs at a
+// time, because Apple allows at most 2 macOS VMs at a time on one Mac.
 
 import { dotJoin, unbroken } from "./format.ts";
 import { macosVmLimit, type Platform } from "./platform.ts";
@@ -23,9 +23,16 @@ const jobShare = 3 / 4;
 /** The disk for two VM images and one download, apart from the job disk. */
 export const imageBudgetGb = 140;
 
+/**
+ * What a Linux machine needs at least, on x64 and on arm64. The disk holds
+ * the image budget and the VM disk of one job of the default label. On
+ * arm64, it is a placeholder until the image build measures the arm64 image.
+ */
+export const linuxMinimum = { cores: 4, memoryGb: 16, diskGb: 250 } as const;
+
 /** What the agent reports about a machine, and the cost that mokly-ai set. */
 export type Hardware = {
-  /** Linux on x64, or macOS on Apple Silicon. */
+  /** Linux on x64 or arm64, or macOS on Apple Silicon. */
   platform: Platform;
   cpu: string;
   threads: number;
@@ -97,7 +104,7 @@ export function slotLimitOf(hardware: Hardware): "threads" | "memory" {
  * auction.
  */
 export const ax42: Hardware = {
-  platform: "linux",
+  platform: "linux-x64",
   cpu: "AMD Ryzen 7 PRO 8700GE",
   threads: 16,
   memoryGb: 64,
@@ -108,7 +115,7 @@ export const ax42: Hardware = {
 
 /** office-mini-1, a mini PC in the office of mokly-ai, with one small disk. */
 export const miniPc: Hardware = {
-  platform: "linux",
+  platform: "linux-x64",
   cpu: "AMD Ryzen 9 7940HS",
   threads: 16,
   memoryGb: 64,
@@ -123,7 +130,7 @@ export const miniPc: Hardware = {
  * with no slots. The monthly cost is the power that mokly-ai entered.
  */
 export const oldPc: Hardware = {
-  platform: "linux",
+  platform: "linux-x64",
   cpu: "Intel Core i5-6500T",
   threads: 4,
   memoryGb: 8,
@@ -133,8 +140,9 @@ export const oldPc: Hardware = {
 };
 
 /**
- * "16 threads · 64 GB", the line under a machine name. Apple Silicon runs
- * one thread on each core, so a Mac names its cores.
+ * "16 threads · 64 GB", the line under a machine name. A Linux machine, x64
+ * or arm64, names the hardware threads that the slot rule counts. Apple
+ * Silicon runs one thread on each core, so a Mac names its cores.
  */
 export function hardwareSize(hardware: Hardware): string {
   const unit = hardware.platform === "macos" ? "cores" : "threads";

@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 
 import { paths, type CataloguePath } from "../../components/paths.ts";
+import { officePi, officePiNoRoom } from "../../fixtures/arm64-machines.ts";
 import {
   macMiniMachine,
   macMiniOldMacos,
@@ -44,6 +45,8 @@ export const machineStates = [
   "mac",
   "mac-one-slot",
   "mac-no-virtualization",
+  "arm64",
+  "arm64-no-room",
 ] as const;
 export type MachineState = (typeof machineStates)[number];
 
@@ -174,5 +177,9 @@ export function machineScene(state: MachineState): MachineDetailScene {
       return { machine: macMiniMachine };
     case "mac-no-virtualization":
       return { machine: macMiniOldMacos };
+    case "arm64":
+      return { machine: officePi };
+    case "arm64-no-room":
+      return { machine: officePiNoRoom };
   }
 }

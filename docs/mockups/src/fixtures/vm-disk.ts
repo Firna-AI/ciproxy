@@ -8,7 +8,8 @@
 // disk of each job VM, and a Boat size fits a label when its disk holds that
 // VM disk. Disks use decimal GB, and the rule whole bytes. Until the
 // protocol docs give a rule of their own, a macOS VM grows the root disk of
-// the macOS image by the same rule.
+// the macOS image by the same rule. A Linux arm64 VM grows the root disk of
+// the arm64 image by the rule of Linux.
 
 import { formatCount, unbroken } from "./format.ts";
 import type { Platform } from "./platform.ts";
@@ -20,6 +21,12 @@ export const gigabyte = 1_000_000_000;
 export const currentImageRootBytes = 60_263_759_872;
 
 /**
+ * The root disk of the current Linux arm64 image, in bytes. A placeholder
+ * until the image build measures it: the root disk of the x64 image.
+ */
+export const currentArm64ImageRootBytes = currentImageRootBytes;
+
+/**
  * The root disk of the current macOS image, with Xcode, in bytes. A
  * placeholder until the image build measures it.
  */
@@ -28,10 +35,15 @@ export const currentMacosImageRootBytes = 120_000_000_000;
 /** The free disk of a job, and the platform of its image. */
 type DiskSize = { freeDiskGb: number; platform?: Platform };
 
-function imageRootBytes(platform: Platform = "linux"): number {
-  return platform === "macos"
-    ? currentMacosImageRootBytes
-    : currentImageRootBytes;
+/** The root disk of the current image of each platform, in bytes. */
+const imageRoots: Readonly<Record<Platform, number>> = {
+  "linux-x64": currentImageRootBytes,
+  "linux-arm64": currentArm64ImageRootBytes,
+  macos: currentMacosImageRootBytes,
+};
+
+function imageRootBytes(platform: Platform = "linux-x64"): number {
+  return imageRoots[platform];
 }
 
 /** The most that the kernel keeps back on ext4: 4,096 blocks of 4,096 bytes. */

@@ -1,6 +1,10 @@
 import { defineScreen } from "@mokly/mokly";
 
-import { related, relatedMvp } from "../../../../components/related-docs.ts";
+import {
+  related,
+  relatedArm64,
+  relatedMvp,
+} from "../../../../components/related-docs.ts";
 import { orgAddress } from "../../../../fixtures/org.ts";
 import { MachinesScreen } from "../../../../screens/machines/machines-list.tsx";
 
@@ -10,8 +14,8 @@ export const empty = defineScreen({
   slug: "empty",
   title: "No machines yet",
   description:
-    "An organization that skipped the machine step of setup. Add machine opens the install command.",
-  relatedDocs: related("agent", "metering"),
+    "An organization that skipped the machine step of setup. Add machine opens the install command. The text says that Linux x64 jobs run on Boat when the machine is busy, because Boat runs no other platform.",
+  relatedDocs: relatedArm64("agent", "metering", "overflow"),
   address,
   render: (_props, context) => (
     <MachinesScreen viewport={context.viewport} state="empty" />

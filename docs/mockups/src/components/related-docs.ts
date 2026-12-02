@@ -31,6 +31,12 @@ const planDoc = "plans/ciproxy-mvp-foundation.md";
 /** The MVP plan, which holds the design calls from item 30 on. */
 const mvpPlanDoc = "plans/ciproxy-mvp.md";
 
+/**
+ * The plan of the Linux arm64 platform, which holds its decisions and design
+ * calls until the protocol docs state them.
+ */
+const arm64PlanDoc = "plans/linux-arm64-own-machines.md";
+
 /** The `relatedDocs` of an entry: its protocol docs, then the plan. */
 export function related(...keys: readonly DocKey[]): readonly string[] {
   return [...keys.map((key) => docs[key]), planDoc];
@@ -42,4 +48,13 @@ export function related(...keys: readonly DocKey[]): readonly string[] {
  */
 export function relatedMvp(...keys: readonly DocKey[]): readonly string[] {
   return [...keys.map((key) => docs[key]), mvpPlanDoc, planDoc];
+}
+
+/**
+ * The `relatedDocs` of an entry that shows the Linux arm64 platform: its
+ * protocol docs, then the plan of that platform, the MVP plan, and the plan
+ * of the foundation.
+ */
+export function relatedArm64(...keys: readonly DocKey[]): readonly string[] {
+  return [...keys.map((key) => docs[key]), arm64PlanDoc, mvpPlanDoc, planDoc];
 }

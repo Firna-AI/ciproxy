@@ -5,11 +5,13 @@
 // the full request of the size with "fits", as the live queue does, and not
 // the largest job that a machine or a Boat size takes, which the API does not
 // give. Without a Boat account, the line keeps the fit of the machines and
-// says that Boat is not connected; it checks no Boat size. A macOS label
-// counts the Macs only, and checks no Boat size either.
+// says that Boat is not connected; it checks no Boat size. A Linux arm64
+// label counts the arm64 machines only, and a macOS label the Macs only.
+// Boat runs neither, so their line checks no Boat size either.
 
 import { Notice } from "../../components/feedback.tsx";
 import type { Machine } from "../../fixtures/machines.ts";
+import { boatServes, machineWords } from "../../fixtures/platform.ts";
 import {
   fitsOwnMachine,
   jobsPerMachine,
@@ -34,24 +36,25 @@ export function FitNote({
   /** The workspace has a Boat account. */
   boat?: boolean;
 }) {
-  const macos = label.platform === "macos";
+  const words = machineWords[label.platform];
+  const overflows = boatServes(label.platform);
   if (fitsOwnMachine(label, machines)) {
     const { fewest, most } = jobsPerMachine(label, machines);
     return (
       <p className="caption">
-        Each of your {macos ? "Macs" : "machines"} runs {jobsText(fewest, most)}{" "}
-        of this size at a time.
-        {boat || macos ? null : " Boat is not connected."}
+        Each of your {words.many} runs {jobsText(fewest, most)} of this size at
+        a time.
+        {boat || !overflows ? null : " Boat is not connected."}
       </p>
     );
   }
-  if (macos) {
+  if (!overflows) {
     return (
       <Notice
         tone="warning"
-        title={`No Mac of yours fits a job of ${requestPhrase(label)}`}
+        title={`No ${words.one} of yours fits a job of ${requestPhrase(label)}`}
       >
-        Jobs with this label wait until a Mac that fits connects.
+        Jobs with this label wait until {words.a} that fits connects.
       </Notice>
     );
   }

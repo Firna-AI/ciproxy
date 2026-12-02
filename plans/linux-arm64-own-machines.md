@@ -115,6 +115,59 @@ Design calls, mine, 22 November 2026:
   is needed.
 - Work that needs no arm64 hardware goes first.
 
+Design calls, mine, 2 December 2026, from the mockups of Milestone 1:
+
+- The product names the platforms "Linux x64", "Linux arm64", and "macOS"
+  on each screen that names a platform. Reason: GitHub names its runner
+  downloads with the same words, `linux-x64` and `linux-arm64`, and each
+  Linux platform needs its own name. Every Mac is Apple Silicon, so "macOS"
+  needs no processor word. "Linux machine" still means a machine of either
+  Linux platform. "arm64 machine" names a machine of Linux arm64 where only
+  that platform fits.
+- An arm64 machine shows its hardware threads, as an x64 machine does: "Arm
+  Cortex-A76 · 4 threads · 16 GB" on a Raspberry Pi 5. Reason: the slot rule
+  counts threads, and some arm64 processors run more than one thread on each
+  core. Only a Mac shows its cores.
+- The processor of an arm64 machine shows as its designer and its core, such
+  as "Arm Cortex-A76". Reason: an x64 machine shows the vendor and the
+  model, such as "AMD Ryzen 7 PRO 8700GE".
+- Until Milestone 7 measures the arm64 image, the mockups give it the root
+  disk and the image budget of the x64 image. So an arm64 machine shows the
+  minimum of an x64 machine: 4 cores, 16 GB of memory, and 250 GB of disk.
+  Reason: GitHub's arm64 image is smaller than its x64 image, so the x64
+  values are safe, and 250 GB fits a 256 GB SSD.
+- When no arm64 machine fits an arm64 label, the label list says "Waits: no
+  arm64 machine fits". A macOS label says "Waits: no Mac fits", as the
+  dashboard says now. A Linux x64 label keeps "Waits: nothing fits". Reason:
+  "nothing" tells the reader that ciproxy also checked Boat.
+- The machine page of a machine with no room for a slot names the resource
+  that leaves no room, and the minimum of that resource: "After the host
+  reserve, its 8 GB of memory leaves no room for a slot of 2 vCPU and 8 GB.
+  Use an arm64 machine with 16 GB of memory or more." This replaces "Its
+  threads and memory leave no room for a job after the host reserve. Use a
+  machine with more threads and memory." on every platform. Reason: a
+  Raspberry Pi 5 with 16 GB has the same 4 cores as one with 8 GB, so the
+  old text asked a Pi owner for more threads that the Pi does not need.
+- The intro of the Labels tab says "on your machines first. When they are
+  busy, Boat runs the jobs of Linux x64 labels." The empty Machines page
+  says "Linux x64 jobs run on Boat". Reason: every workspace gets the arm64
+  labels, and the old text sent all Linux jobs to Boat.
+- A connected arm64 machine shows the line "It runs the jobs of Linux arm64
+  labels.", as a Mac shows its line. Reason: an x64 machine and an arm64
+  machine show the same facts otherwise.
+- The note under the install command and the docs name 64-bit Raspberry Pi
+  OS with the supported distributions. Reason: it takes the Debian path, and
+  a Pi owner looks for its name. The SSD advice stays in the docs, as the
+  design call of 22 November 2026 says.
+- The docs tell a Pi owner to use `ciproxy-arm64`, and the quickstart says
+  that a job for an arm64 machine names `ciproxy-arm64` in place of
+  `ciproxy`. Reason: the jobs of `ciproxy-arm64-medium` wait on a Pi, and
+  the jobs of `ciproxy` never run on an arm64 machine.
+- An arm64 machine shows its machine cache and its Docker disks, as an x64
+  machine does. Reason: Milestone 7 builds the cache sidecar for arm64, and
+  Docker disks apply to every Linux machine, as
+  `docs/protocol/docker-disks.md` says.
+
 ### 1. No approach chosen for jobs on a Pi
 
 - **Severity:** High. **Effort:** Large.
@@ -342,20 +395,43 @@ Depends on: none
 Show Linux arm64 labels and arm64 machines on each screen that shows a
 platform, as the macOS mockups do.
 
-- [ ] Name the platforms so that a reader can tell Linux x64 from Linux
+- [x] Name the platforms so that a reader can tell Linux x64 from Linux
       arm64, on each screen that names a platform.
-- [ ] Add Linux arm64 to the platform choice of the label dialog. Boat
+- [x] Add Linux arm64 to the platform choice of the label dialog. Boat
       serves Linux x64 only, so an arm64 label has no Boat switch and
       always waits, as a macOS label does. This is decision 3 = C.
-- [ ] Show the two default arm64 labels in the labels list of Settings.
-- [ ] Show an arm64 machine, a Raspberry Pi 5, on the Machines page and the
+- [x] Show the two default arm64 labels in the labels list of Settings.
+- [x] Show an arm64 machine, a Raspberry Pi 5, on the Machines page and the
       machine page, with its platform, processor, and slots.
-- [ ] Show an arm64 machine with 8 GB and no slots, with the reason.
-- [ ] Add arm64 Linux and the Raspberry Pi to the add-machine guide and the
+- [x] Show an arm64 machine with 8 GB and no slots, with the reason.
+- [x] Add arm64 Linux and the Raspberry Pi to the add-machine guide and the
       labels reference of the docs mockups.
-- [ ] Run `npm --prefix ts run mockups:check`. Smoke-test the changed pages.
-- [ ] Update the design and the TODOs of this plan for each problem that the
+- [x] Run `npm --prefix ts run mockups:check`. Smoke-test the changed pages.
+      Evidence: `.context/linux-arm64-own-machines/mockups/`.
+- [x] Update the design and the TODOs of this plan for each problem that the
       mockups show.
+
+The mockups showed these problems. The design calls of 2 December 2026 and
+the TODOs of Milestones 2, 5, and 8 take them up:
+
+- The product said "Linux" for x64 machines, and the protocol docs say so.
+  Two Linux platforms need two names.
+- The no-slots notice asked a Raspberry Pi owner for more threads, but only
+  memory leaves a Pi with 8 GB without a slot.
+- The intro of the Labels tab, the empty Machines page, and the docs said
+  that Linux jobs run on Boat. arm64 jobs never do.
+- The docs said that warm runners serve `ciproxy` on every Linux machine.
+  On an arm64 machine they serve `ciproxy-arm64`, and no protocol TODO said
+  so.
+- The quickstart changes `runs-on` to `ciproxy`, whose jobs never reach a
+  Pi. The docs now tell a Pi owner to use `ciproxy-arm64`.
+- A Pi with 1 slot counts as one own machine, as an AX42 with 6 slots does.
+  So a Pi as the fourth machine on Team brings the banner of the extra
+  machine. This follows the design call of 22 November 2026, and the plan
+  keeps it.
+- In a workspace whose arm64 machines are all Pis, the list shows
+  `ciproxy-arm64-medium` as waiting. The design call of 22 November 2026
+  keeps the label, because it fits larger arm64 machines.
 
 ## Milestone 2: Documentation and protocol
 
@@ -367,18 +443,22 @@ protocol docs and the architecture doc.
 - [ ] `docs/protocol/agent.md`: the Linux arm64 platform, its Firecracker
       job VMs, and its virtualization check.
 - [ ] `docs/protocol/agent-install.md`: what an arm64 machine needs, the
-      placeholder disk minimum, and the SSD advice.
+      placeholder disk minimum, and the SSD advice. Name 64-bit Raspberry Pi
+      OS with the supported distributions.
 - [ ] `docs/protocol/agent-images.md`: the arm64 machine image from
       GitHub's open arm64 recipe, as decision 1 = B says, and no Boat
       snapshot for arm64.
 - [ ] `docs/protocol/labels.md`: the Linux arm64 platform and the two
       default arm64 labels. A label may use Boat only when Boat serves its
-      platform.
+      platform. The product names the platforms "Linux x64", "Linux arm64",
+      and "macOS", and the label list shows them in that order. The
+      customer can delete `ciproxy-arm64`.
 - [ ] `docs/protocol/overflow.md`: replace "Only the jobs of Linux labels
       overflow to Boat" with the rule of decision 3 = C. The backend
       contract names the platforms of each backend. Boat serves Linux x64.
       `docs/protocol/job-routing.md`: an arm64 job waits for an arm64
-      machine.
+      machine. On an arm64 machine, warm runners serve `ciproxy-arm64`.
+      Without that label, the arm64 machines keep no warm runners.
 - [ ] `docs/protocol/billing.md`: arm64 machines in the tier features, at
       the price of any own machine.
 - [ ] `docs/protocol/security.md`: the job isolation of arm64 job VMs, the
@@ -436,7 +516,8 @@ Depends on: 3
 - [ ] Read the processor name of an arm64 machine from a source that a
       64-bit arm64 kernel fills. Its `/proc/cpuinfo` has no `model name`
       line, so `crates/ciproxy-agent/src/hardware.rs` reports "Unknown
-      processor" today.
+      processor" today. Report the designer and the core, such as "Arm
+      Cortex-A76" on a Raspberry Pi 5, as the mockups show.
 - [ ] Pin the aarch64 Firecracker and jailer files of the pinned version
       with their SHA-256 values. Pick the pair of the host architecture.
 - [ ] Give the VM configuration the boot arguments and the kernel file of
@@ -492,16 +573,29 @@ Tags: ui
 Depends on: 1, 4
 
 - [ ] Add Linux arm64 to the platform choice, the platform names, and the
-      label form rules of `ts/app`, as the mockups show.
+      label form rules of `ts/app`, as the mockups show. Name the platforms
+      "Linux x64", "Linux arm64", and "macOS". The wait of an arm64 label
+      says "Waits: no arm64 machine fits".
 - [ ] Show arm64 machines on the machine pages, as the mockups show. Give
       an arm64 machine `ciproxy-arm64` as its default label. Today
       `defaultLabelName` in `ts/app/src/view/platform.ts` gives `ciproxy`
       to each machine that is not a Mac.
+- [ ] Name the resource that leaves no room for a slot in the no-slots
+      notice of the machine page, with the minimum of that resource, as
+      the mockups show. Today `noticeCopy.noSlots` in
+      `ts/app/src/view/machines-copy.ts` asks for more threads and memory.
+- [ ] Say that Boat runs the jobs of Linux x64 labels in the intro of the
+      Labels tab and on the empty Machines page. Show "It runs the jobs of
+      Linux arm64 labels." under a connected arm64 machine. Name x64 or
+      arm64 Linux and 64-bit Raspberry Pi OS in the note under the install
+      command. Do each as the mockups show.
 - [ ] Show the Boat switch only for the platforms that the API says Boat
       serves, as decision 3 = C says. Today the dashboard tests for a
       macOS label instead.
 - [ ] Add arm64 Linux and the Raspberry Pi to the install guide, the
-      requirements, and the labels reference of `ts/site`.
+      requirements, and the labels reference of `ts/site`. Add them also to
+      the overview, the quickstart, and How ciproxy works, as the docs
+      mockups show.
 - [ ] Run `npm --prefix ts run app:typecheck`, `npm --prefix ts run
       app:lint`, the app tests, and `npm --prefix ts run site:build`.
       Smoke-test the changed pages.

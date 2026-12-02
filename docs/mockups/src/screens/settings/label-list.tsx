@@ -2,9 +2,12 @@
 // each with its platform and size, where its jobs run now, and its jobs of 30
 // days. As in the machine table, the platform and size are a caption under
 // the name. Without a Boat account, the labels that fit a machine run on the
-// machines only. A macOS label runs on the Macs only, with or without Boat.
-// The list shows the Linux labels first, then the macOS labels, each from the
-// smallest size to the largest.
+// machines only. Boat runs Linux x64 jobs only, so a Linux arm64 label runs
+// on the arm64 machines only, and a macOS label on the Macs only, with or
+// without Boat. When none of those machines fits, the list names them as the
+// reason of the wait. The list shows the Linux x64 labels first, then the
+// Linux arm64 labels, then the macOS labels, each from the smallest size to
+// the largest.
 
 import { Pencil } from "lucide-react";
 import type { Viewport } from "@mokly/mokly";
@@ -19,9 +22,17 @@ import { paths, type CataloguePath } from "../../components/paths.ts";
 import { DotLabel, Tag } from "../../components/status.tsx";
 import { dotJoin, formatCount } from "../../fixtures/format.ts";
 import type { Machine } from "../../fixtures/machines.ts";
-import { platformName, type Platform } from "../../fixtures/platform.ts";
 import {
+  boatServes,
+  machineWords,
+  platformName,
+  platforms,
+} from "../../fixtures/platform.ts";
+import {
+  arm64MediumLabel,
   macosLabel,
+} from "../../fixtures/platform-labels.ts";
+import {
   nothingFitsLabel,
   placementOf,
   type Label,
@@ -36,28 +47,32 @@ const columns: readonly Column[] = [
   { key: "edit", label: "", width: 90, align: "right" },
 ];
 
-const placementText: Record<Placement, string> = {
-  "machines-then-boat": "Your machines, then Boat",
-  "machines-only": "Your machines only",
-  "macs-only": "Your Macs only",
-  "boat-only": "Boat only",
-  waits: "Waits: nothing fits",
-};
+/** Where the jobs of a label run now, in the words of the list. */
+function placementText(label: Label, placement: Placement): string {
+  const machines = machineWords[label.platform];
+  switch (placement) {
+    case "machines-then-boat":
+      return "Your machines, then Boat";
+    case "machines-only":
+      return `Your ${machines.many} only`;
+    case "boat-only":
+      return "Boat only";
+    case "waits":
+      return boatServes(label.platform)
+        ? "Waits: nothing fits"
+        : `Waits: no ${machines.one} fits`;
+  }
+}
 
 /** The labels whose dialog has a screen of its own, with and without Boat. */
 const editPaths: Readonly<Record<string, CataloguePath>> = {
   "ciproxy-large": paths.editLabel,
   [nothingFitsLabel.name]: paths.nothingFits,
   [macosLabel.name]: paths.editMacosLabel,
+  [arm64MediumLabel.name]: paths.editArm64Label,
 };
 const editPathsNoBoat: Readonly<Record<string, CataloguePath>> = {
   "ciproxy-large": paths.editLabelNoBoat,
-};
-
-/** Linux labels come before macOS labels in the list. */
-const platformRank: Readonly<Record<Platform, number>> = {
-  linux: 0,
-  macos: 1,
 };
 
 /** Two names by character code, so the order is the same in every locale. */
@@ -72,7 +87,7 @@ function byCharacterCode(a: string, b: string): number {
  */
 function listOrder(a: Label, b: Label): number {
   return (
-    platformRank[a.platform] - platformRank[b.platform] ||
+    platforms.indexOf(a.platform) - platforms.indexOf(b.platform) ||
     a.vcpu - b.vcpu ||
     a.memoryGb - b.memoryGb ||
     a.freeDiskGb - b.freeDiskGb ||
@@ -89,7 +104,9 @@ function LabelName({ label }: { label: Label }) {
   );
 }
 
-/** "Linux · 2 vCPU · 8 GB · 20 GB free disk": the platform and the size. */
+/**
+ * "Linux x64 · 2 vCPU · 8 GB · 20 GB free disk": the platform and the size.
+ */
 function labelText(label: Label): string {
   return dotJoin(platformName[label.platform], sizeText(label));
 }
@@ -109,10 +126,11 @@ type Where = { boat: boolean; machines?: readonly Machine[] };
 
 function Placed({ label, where }: { label: Label; where: Where }) {
   const placement = placementOf(label, where.boat, where.machines);
+  const text = placementText(label, placement);
   return placement === "waits" ? (
-    <DotLabel tone="warn">{placementText.waits}</DotLabel>
+    <DotLabel tone="warn">{text}</DotLabel>
   ) : (
-    <span>{placementText[placement]}</span>
+    <span>{text}</span>
   );
 }
 

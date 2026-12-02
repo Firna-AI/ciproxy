@@ -1,7 +1,10 @@
 import { defineScreen } from "@mokly/mokly";
 
 import { paths } from "../../../../components/paths.ts";
-import { relatedMvp } from "../../../../components/related-docs.ts";
+import {
+  relatedArm64,
+  relatedMvp,
+} from "../../../../components/related-docs.ts";
 import { stateSchema } from "../../../../components/state-schema.ts";
 import { orgAddress } from "../../../../fixtures/org.ts";
 import {
@@ -12,10 +15,10 @@ import {
 export const addMachine = defineScreen({
   title: "Add a machine",
   description:
-    "The same install command as in setup, for another machine. The page waits for the machine to connect. Revoke token ends the token before its hour ends.",
+    "The same install command as in setup, for another machine. The page waits for the machine to connect. Revoke token ends the token before its hour ends. The note under the command names what a Linux machine needs, x64 or arm64, with 64-bit Raspberry Pi OS among the distributions, and what a Mac needs.",
   rationale:
     "Design call 30: the command stays one line. The install script of get.ciproxy.dev installs the agent, then runs it with the arguments after the two dashes: install and the token. The answer C to item 93: the note under the command names the hosts that the installer supports, so a person learns them before preparing a machine.",
-  relatedDocs: relatedMvp("agent", "security", "metering"),
+  relatedDocs: relatedArm64("agent", "agentInstall", "security", "metering"),
   address: orgAddress("machines/new"),
   useCasePaths: [paths.flowNewMachineImage],
   propSchema: stateSchema(addMachineStates),

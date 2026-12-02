@@ -7,6 +7,7 @@ import type { Viewport } from "@mokly/mokly";
 import { TextLink } from "../../components/actions.tsx";
 import { paths } from "../../components/paths.ts";
 import { unbroken } from "../../fixtures/format.ts";
+import { linuxMinimum } from "../../fixtures/hardware.ts";
 import { boat } from "../../fixtures/machines.ts";
 import { freePlanNote } from "../../fixtures/tiers.ts";
 import { DocsShell, type TocItem } from "./docs-shell.tsx";
@@ -91,17 +92,20 @@ export function DocsHomeScreen({
         <ul className="docs-list">
           <li>A GitHub organization with private repositories.</li>
           <li>
-            One or more x64 Linux machines with systemd, {unbroken("cgroup v2")}
-            , KVM, {unbroken("4 cores")}, {unbroken("16 GB")} of memory, and{" "}
-            {unbroken("250 GB")} of disk or more, or Macs with Apple Silicon for
-            macOS jobs.{" "}
+            One or more x64 or arm64 Linux machines with systemd,{" "}
+            {unbroken("cgroup v2")}, KVM,{" "}
+            {unbroken(`${linuxMinimum.cores} cores`)},{" "}
+            {unbroken(`${linuxMinimum.memoryGb} GB`)} of memory, and{" "}
+            {unbroken(`${linuxMinimum.diskGb} GB`)} of disk or more, or Macs
+            with Apple Silicon for macOS jobs.{" "}
             <TextLink
               to={paths.addMachineGuide}
               fragment="what-the-machine-needs"
             >
               Add a machine
             </TextLink>{" "}
-            lists the supported distributions and what a Mac needs.
+            lists the supported distributions, and what a Raspberry Pi and a Mac
+            need.
           </li>
           <li>A Boat account for overflow. You can connect it later.</li>
         </ul>

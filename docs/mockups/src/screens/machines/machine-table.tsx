@@ -1,7 +1,8 @@
 // The own machines as a table on desktop and as a dense list on mobile. An
 // offline machine and a machine that gets its first job image show no slot
 // bar: no job can start in their slots, and the caption says why. The
-// caption under each name gives the platform with the threads and memory.
+// caption under each name gives the platform with the threads and memory:
+// Linux x64, Linux arm64, or macOS.
 
 import type { Viewport } from "@mokly/mokly";
 import { MockLink } from "@mokly/mokly";
@@ -14,6 +15,7 @@ import {
 import { SlotLegend, SlotStrip } from "../../components/figures.tsx";
 import { paths, type CataloguePath } from "../../components/paths.ts";
 import { MachineStatusLabel } from "../../components/status.tsx";
+import { officePi } from "../../fixtures/arm64-machines.ts";
 import { dotJoin, unbroken } from "../../fixtures/format.ts";
 import { hardwareSize } from "../../fixtures/hardware.ts";
 import { macStudioMachine } from "../../fixtures/macs.ts";
@@ -24,8 +26,9 @@ import { UnknownFigure } from "./machine-cache.tsx";
 /**
  * The detail screens that exist: hetzner-ax42-1, also while its cache is
  * unknown, the offline machine, office-mini-1, whose disk limits its slots,
- * hetzner-ax42-4 while it gets its first job image, and the Mac mac-studio-1. A person who cannot
- * change machines opens the read-only machine page.
+ * hetzner-ax42-4 while it gets its first job image, the Mac mac-studio-1,
+ * and the Raspberry Pi office-pi-1. A person who cannot change machines
+ * opens the read-only machine page.
  */
 function detailPath(
   machine: Machine,
@@ -37,6 +40,7 @@ function detailPath(
   if (machine.status === "preparing") return paths.machinePreparing;
   if (machine.name === officeMini.name) return paths.machineDiskLimit;
   if (machine.name === macStudioMachine.name) return paths.machineMac;
+  if (machine.name === officePi.name) return paths.machineArm64;
   if (!first) return undefined;
   return machine.cache.status === "measured"
     ? paths.machine

@@ -1,10 +1,11 @@
 // The platform of a label in the label dialog, and where its jobs may run. The
-// add dialog offers Linux and macOS, and says that the choice cannot change
-// later. The edit dialog shows the platform with a lock, as it shows the
-// name. A Linux label runs on the Linux machines first and on Boat when they
-// are busy. A macOS label runs on the Macs only, because a cloud Mac bills 24
-// hours at least, so its dialog has no Boat switch and no choice of "When
-// nothing fits": its jobs wait for a free Mac.
+// add dialog offers Linux x64, Linux arm64, and macOS, and says that the
+// choice cannot change later. The edit dialog shows the platform with a lock,
+// as it shows the name. A Linux x64 label runs on the x64 machines first and
+// on Boat when they are busy. Boat runs Linux x64 jobs only, so a Linux arm64
+// label runs on the arm64 machines only, and a macOS label on the Macs only.
+// Their dialog has no Boat switch and no choice of "When nothing fits": their
+// jobs wait for a free machine of their platform.
 
 import { RadioCard, RadioCardGroup } from "@firna/ui/radio";
 import { SegmentedControl } from "@firna/ui/segmented";
@@ -12,10 +13,16 @@ import { Switch } from "@firna/ui/switch";
 
 import { noop } from "../../components/actions.tsx";
 import { TextField } from "../../components/fields.tsx";
-import { platformName, type Platform } from "../../fixtures/platform.ts";
+import {
+  boatServes,
+  machineWords,
+  platformName,
+  platforms,
+  type Platform,
+} from "../../fixtures/platform.ts";
 import type { Label } from "../../fixtures/settings.ts";
 
-const platformOptions = (["linux", "macos"] as const).map((value) => ({
+const platformOptions = platforms.map((value) => ({
   value,
   label: platformName[value],
 }));
@@ -63,11 +70,12 @@ function Toggle({ label, caption }: { label: string; caption: string }) {
 
 /** Where the jobs of the label may run, and what they do when nothing fits. */
 export function LabelPlaces({ label }: { label: Label }) {
-  if (label.platform === "macos") {
+  if (!boatServes(label.platform)) {
+    const machines = machineWords[label.platform];
     return (
       <p className="small">
-        Jobs run on your Macs only, never on Boat. When no Mac is free, they
-        wait.
+        Jobs run on your {machines.many} only, never on Boat. When no{" "}
+        {machines.one} is free, they wait.
       </p>
     );
   }

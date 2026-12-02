@@ -4,9 +4,10 @@
 // hetzner-ax42-4 shows that state. The fourth machine office-mini-1 runs jobs,
 // and it reports fewer jobs at a time than its slots, because of its disk.
 // After Revoke token, the command adds no machine, and a new command is one
-// click away. In a what-if, mac-studio-1 connects with the same command and
-// runs the jobs of macOS labels. The Admin role alone adds a machine, as the answer to item 50
-// says.
+// click away. In what-ifs, the Mac mac-studio-1 and the Raspberry Pi
+// office-pi-1 connect with the same command: the Mac runs the jobs of macOS
+// labels, and the Pi the jobs of Linux arm64 labels. The Admin role alone
+// adds a machine, as the answer to item 50 says.
 
 import type { Viewport } from "@mokly/mokly";
 
@@ -21,6 +22,7 @@ import { PageHeader, Panel } from "../../components/page.tsx";
 import { paths } from "../../components/paths.ts";
 import { AppShell } from "../../components/shell/app-shell.tsx";
 import { usageBanner } from "../../components/usage-banner.tsx";
+import { officePi } from "../../fixtures/arm64-machines.ts";
 import { macStudioMachine } from "../../fixtures/macs.ts";
 import { officeMini } from "../../fixtures/machines.ts";
 import { preparingAx42 } from "../../fixtures/new-machine.ts";
@@ -33,6 +35,7 @@ export const addMachineStates = [
   "connected",
   "revoked",
   "mac-connected",
+  "arm64-connected",
 ] as const;
 export type AddMachineState = (typeof addMachineStates)[number];
 
@@ -41,6 +44,7 @@ const joined = {
   preparing: preparingAx42,
   connected: officeMini,
   "mac-connected": macStudioMachine,
+  "arm64-connected": officePi,
 } as const;
 
 /** The Machines list that shows the machine that joined. */
@@ -48,6 +52,7 @@ const joinedList = {
   preparing: paths.machinesPreparing,
   connected: paths.machinesOverLimit,
   "mac-connected": paths.machinesMacs,
+  "arm64-connected": paths.machinesArm64,
 } as const;
 
 /** The machine that joined, and the Machines list that shows it. */

@@ -3,8 +3,10 @@
 // slots, or the office PC office-pc-1, whose memory leaves no room for a
 // slot. A slot holds one job VM of the smallest size; a larger VM size takes
 // several slots. A machine without KVM connects with no slots, so it cannot
-// run jobs. The Macs of macs.ts join in the what-ifs of macOS jobs. In some what-ifs, a machine did not measure its machine cache or
-// its Docker disks, so that part of its report has no figures.
+// run jobs. The Macs of macs.ts join in the what-ifs of macOS jobs, and the
+// Raspberry Pis of arm64-machines.ts in the what-ifs of Linux arm64 jobs. In
+// some what-ifs, a machine did not measure its machine cache or its Docker
+// disks, so that part of its report has no figures.
 
 import { unbroken } from "./format.ts";
 import {

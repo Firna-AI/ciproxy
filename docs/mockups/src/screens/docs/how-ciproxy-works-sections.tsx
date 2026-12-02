@@ -1,13 +1,16 @@
 // The last sections of the docs page How ciproxy works (how-ciproxy-works.tsx):
 // slots and disk, overflow to Boat, the cache, and the job image. A link to a
 // docs page that has no mockup yet, such as Connect Boat, shows as its plain
-// title. A job starts on Boat only when Boat can take it. A macOS job never
-// runs on Boat, and a job that Boat cannot take waits for your machines when
-// its label allows them, or else stays queued in GitHub, as the job routing
-// doc says. The software of ubuntu-latest, the container: key, and the sticky
-// Docker disks are for Linux jobs. A macOS job starts from an image with the
-// software of macos-latest, and a macOS job VM has no Docker, as the agent
-// images doc and the Docker disks doc say.
+// title. A job starts on Boat only when Boat can take it. Boat runs Linux x64
+// jobs only, so a Linux arm64 or a macOS job never runs on Boat, and a job
+// that Boat cannot take waits for your machines when its label allows them,
+// or else stays queued in GitHub, as the job routing doc says. The software
+// of ubuntu-latest is for Linux x64 jobs, and a Linux arm64 job starts from
+// an image with the software of ubuntu-24.04-arm, the GitHub runner image of
+// the same Ubuntu release. The container: key and the sticky Docker disks are
+// for Linux jobs. A macOS job starts from an image with the software of
+// macos-latest, and a macOS job VM has no Docker, as the agent images doc and
+// the Docker disks doc say.
 
 import { TextLink } from "../../components/actions.tsx";
 import { paths } from "../../components/paths.ts";
@@ -64,7 +67,12 @@ export function OverflowSection() {
           fits none of your machines, or whose label allows only Boat.
         </li>
         <li>
-          A job of a macOS label never runs on Boat. It waits for a free Mac, as{" "}
+          Boat runs the jobs of Linux x64 labels only. A job of a Linux arm64
+          label waits for a free arm64 machine, as{" "}
+          <TextLink to={paths.labelsReference} fragment="arm64-labels">
+            Linux arm64 labels
+          </TextLink>{" "}
+          says. A job of a macOS label waits for a free Mac, as{" "}
           <TextLink to={paths.labelsReference} fragment="macos-labels">
             macOS labels
           </TextLink>{" "}
@@ -135,12 +143,15 @@ export function JobImageSection() {
     <>
       <DocsH2 id="the-job-image">The job image</DocsH2>
       <p>
-        Every Linux job starts from one image with the software of the GitHub
-        runner image of <span className="inline-code">ubuntu-latest</span>, on
-        your machines and on Boat. A macOS job starts from an image with the
-        software of <span className="inline-code">macos-latest</span>. So a
-        workflow keeps its steps, and only its{" "}
-        <span className="inline-code">runs-on</span> line changes.
+        Every Linux x64 job starts from one image with the software of the
+        GitHub runner image of{" "}
+        <span className="inline-code">ubuntu-latest</span>, on your machines and
+        on Boat. A Linux arm64 job starts from an image with the software of{" "}
+        <span className="inline-code">ubuntu-24.04-arm</span>, and a macOS job
+        from an image with the software of{" "}
+        <span className="inline-code">macos-latest</span>. So a workflow keeps
+        its steps, and only its <span className="inline-code">runs-on</span>{" "}
+        line changes.
       </p>
       <p>
         A Linux job can run its steps in any Docker image, with the{" "}
