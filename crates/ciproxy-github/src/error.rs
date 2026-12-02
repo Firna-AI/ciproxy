@@ -75,6 +75,26 @@ pub enum Error {
 /// A result from the GitHub integration.
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// A failure from creating a workspace label.
+#[derive(Debug, thiserror::Error)]
+pub enum CreateLabelError {
+    /// GitHub refused the name before the store write.
+    #[error("[github] GitHub refused the label name: {message}")]
+    Refused {
+        /// Validation message from GitHub.
+        message: String,
+    },
+    /// The name check failed before the store write.
+    #[error("[github] could not check the label name")]
+    Unchecked(#[source] Error),
+    /// The store could not save the label.
+    #[error("[github] could not save the label")]
+    NotSaved(#[source] ciproxy_store_interface::error::Error),
+    /// The store saved the label, but scale-set reconciliation failed.
+    #[error("[github] could not reconcile scale sets for the saved label")]
+    Unreconciled(#[source] Error),
+}
+
 /// An original error whose display never includes credentials or bodies.
 #[derive(thiserror::Error)]
 #[error("GitHub operation failed at {location}")]

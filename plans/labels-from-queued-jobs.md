@@ -294,9 +294,11 @@ Depends on: none
 
 This keeps the behaviour of the dashboard.
 
-- [ ] Move the create flow out of `crates/ciproxy-api/src/handlers/labels.rs`,
+- [x] Move the create flow out of `crates/ciproxy-api/src/handlers/labels.rs`,
       `create`, into one function that the API and the webhook call.
-- [ ] Keep the API tests green, and add a test of the moved function.
+      Branch: `calummoore/labels-from-jobs-m5-create-path-c9d4`.
+- [x] Keep the API tests green, and add a test of the moved function.
+      Branch: `calummoore/labels-from-jobs-m5-create-path-c9d4`.
 
 ## Milestone 6: The `workflow_job` webhook
 

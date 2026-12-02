@@ -262,7 +262,10 @@ commands, fixture contracts, and cleanup for the live probes.
 - [src/timing.rs](src/timing.rs) recovers real job times and completions.
 
 - [src/app/mod.rs](src/app/mod.rs) owns `GitHubApp` and its role and
-  lifecycle callbacks.
+  lifecycle callbacks. `GitHubApp::create_label` checks the name with GitHub,
+  saves the label, and reconciles the scale sets. It stops at the first
+  failed step. `CreateLabelError` names that step. The label stays saved when
+  the reconcile fails.
 - [src/hooks.rs](src/hooks.rs) verifies and dispatches webhook deliveries.
 - [src/auth](src/auth) signs App JWTs and rotates installation tokens.
 - [src/installation_state.rs](src/installation_state.rs) reads authoritative

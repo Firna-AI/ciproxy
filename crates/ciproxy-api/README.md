@@ -148,6 +148,11 @@ That time closes the prior interval and starts the replacement interval.
 The API supplies no historical price. Earlier unknown registered dates keep the
 savings figure unavailable. This API adds no effective-date policy.
 
+Label creation makes one App call, `GitHubApp::create_label`. A name that
+GitHub refuses returns 422 `github_label_refused` with the message of GitHub.
+Any other failed name check returns 503 `unavailable`. A taken name returns
+409 `conflict`. After a failed scale-set reconcile, the label stays saved.
+
 Label deletion stops new acquisition and runner registration immediately.
 Retired bindings keep their job results and completion sessions. Remote cleanup
 waits for tracked jobs, pending delivery, and the listener's session lease.

@@ -23,6 +23,8 @@ pub(super) struct ResourceHttp {
     pub(super) organization_login: Mutex<String>,
     pub(super) account_id: AtomicI64,
     pub(super) auth_failure: Mutex<Option<String>>,
+    /// Refusal message for a scale-set creation request.
+    pub(super) label_refusal: Mutex<Option<&'static str>>,
 }
 
 impl ResourceHttp {
@@ -42,6 +44,7 @@ impl ResourceHttp {
             organization_login: Mutex::new("customer".to_owned()),
             account_id: AtomicI64::new(17),
             auth_failure: Mutex::new(None),
+            label_refusal: Mutex::new(None),
         }
     }
 }
@@ -198,6 +201,15 @@ pub(super) fn respond(
         return Some(Json(json!({"count":value.len(),"value":value})).into_response());
     }
     if path.ends_with("/runnerscalesets") && *method == Method::POST {
+        if let Some(message) = *state.label_refusal.lock().unwrap() {
+            return Some(
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(json!({"typeName":"RunnerScaleSetValidationException","message":message})),
+                )
+                    .into_response(),
+            );
+        }
         state.set_id.store(83, Ordering::SeqCst);
         state
             .set_group
