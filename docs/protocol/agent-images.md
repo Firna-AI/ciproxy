@@ -1,33 +1,37 @@
 # Agent images
 
-This doc states the requirements for the job images: the Linux image with
-its software, its two builds, and its releases, and the macOS image.
-[Job VMs](agent.md#job-vms) on Linux boot the machine image. Boat
-[sandboxes](overflow.md#terms) start from the Boat snapshot. Job VMs on a
-Mac boot the macOS image.
+This doc states the requirements for the job images: the Linux x64 image,
+the Linux arm64 image, and the macOS image. It states the software, the
+builds, and the releases of each image. [Job VMs](agent.md#job-vms) on a
+Linux machine boot the machine image of its platform. Boat [sandboxes](overflow.md#terms)
+start from the Boat snapshot. Job VMs on a Mac boot the macOS image.
 
 ## Terms
 
 - **image definition:** the pinned recipe of the open-source GitHub runner
-  images, its version pins, and the parts that ciproxy adds, such as the
-  runner and the guest.
+  images for one platform, its version pins, and the parts that ciproxy
+  adds, such as the runner and the guest.
 - **guest:** the ciproxy program in the image that starts the runner of one
   job and reports the end of that runner.
-- **machine image:** the build of the image definition that job VMs boot.
-  It holds its own kernel.
-- **Boat snapshot:** the build of the image definition on Boat's own
-  Ubuntu system. Each sandbox starts from it.
+- **machine image:** the build of an image definition that job VMs on a
+  Linux machine boot. It holds its own kernel. Linux x64 and Linux arm64
+  each have their own machine image.
+- **arm64 image:** the machine image of Linux arm64.
+- **Boat snapshot:** the build of the Linux x64 image definition on Boat's
+  own Ubuntu system. Each sandbox starts from it.
 - **Boat's controller:** the service of Boat in each sandbox that runs the
   commands and the file transfers of the Boat API.
 - **macOS image:** the job image of macOS VMs. It holds macOS, Xcode, the
   software of the GitHub runner image that `macos-latest` names, the
   runner, and the guest.
-- Each image has one [platform](agent.md#platforms). The machine image and
-  the Boat snapshot are Linux x64. The macOS image is macOS arm64.
+- Each image has one [platform](agent.md#platforms). The x64 machine image
+  and the Boat snapshot are Linux x64. The arm64 image is Linux arm64. The
+  macOS image is macOS arm64.
 
 ## Software
 
-- This section and the next three sections state the Linux image.
+- This section and the next three sections state the Linux x64 image.
+  [The arm64 image](#the-arm64-image) states the Linux arm64 image.
 - The image builds on the open-source GitHub runner images.
 - The image has the software of the GitHub runner image that
   `ubuntu-latest` names, so a workflow keeps its YAML apart from the
@@ -146,6 +150,34 @@ Mac boot the macOS image.
   that the snapshot enables, because a Boat restore keeps the processes of
   Boat's base system and does not boot the saved system.
 
+## The arm64 image
+
+- The arm64 image has its own image definition. Its recipe is GitHub's open
+  recipe of its arm64 Ubuntu runner images, in `actions/runner-images`.
+- The arm64 image uses the Ubuntu release of the x64 machine image.
+- It has the software of the GitHub arm64 runner image of that release, now
+  `ubuntu-24.04-arm`.
+- So a workflow written for that GitHub runner keeps its YAML apart from
+  the `runs-on` line.
+- **Decision:** the arm64 image is a full image from GitHub's open arm64
+  recipe. Reason: workflows written for GitHub's arm64 runners then run
+  unchanged, as with the x64 and macOS images. The user chose this on
+  2 December 2026. Rejected: a small image with Ubuntu, Docker, the runner,
+  and the guest, because workflows would then differ from those on GitHub's
+  arm64 runners.
+- The other rules of [Software](#software) and of
+  [The machine image](#the-machine-image) hold for the arm64 image too.
+- The arm64 image has its own [image budget](job-routing-capacity.md#disk)
+  and [disk minimum](agent-install.md#arm64-linux).
+- The control plane offers the arm64 image only to machines of the
+  platform `linux_arm64`. An x64 machine never gets it, and an arm64
+  machine never gets the x64 machine image.
+- When no arm64 release is set, arm64 machines get no image. x64 machines,
+  Macs, and Boat jobs are not affected.
+- The arm64 image has no Boat snapshot, because a job of an
+  [arm64 label](labels.md#terms) never runs on Boat, as
+  [Overflow runners](overflow.md#overflow-runners) says.
+
 ## The macOS image
 
 - The macOS image has the software of the GitHub runner image that
@@ -169,7 +201,7 @@ Mac boot the macOS image.
   URL without a valid signature cannot read the store.
 - The control plane offers the macOS image only to machines of the
   [platform](agent.md#platforms) `macos_arm64`. A Linux machine never gets
-  it, and a Mac never gets the machine image.
+  it, and a Mac never gets a machine image.
 - For each download, the control plane gives the Mac a new URL.
 - That URL names one object of the release and allows only a read of it.
 - That URL expires 2 hours after the control plane makes it.

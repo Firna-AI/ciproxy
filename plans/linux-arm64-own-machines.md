@@ -29,8 +29,10 @@ Contract owners:
   [labels](../docs/protocol/labels.md),
   [job routing](../docs/protocol/job-routing.md),
   [overflow](../docs/protocol/overflow.md),
-  [billing](../docs/protocol/billing.md), and
-  [security](../docs/protocol/security.md).
+  [job routing capacity](../docs/protocol/job-routing-capacity.md),
+  [billing](../docs/protocol/billing.md),
+  [metering](../docs/protocol/metering.md), and
+  [security isolation](../docs/protocol/security-isolation.md).
 - The READMEs of [the agent](../crates/ciproxy-agent/README.md),
   [the protocol crate](../crates/ciproxy-protocol/README.md),
   [the image](../image/README.md), and [the gate](../xtask/README.md), and
@@ -440,31 +442,33 @@ Depends on: 1
 State the requirements and the decisions of the Linux arm64 platform in the
 protocol docs and the architecture doc.
 
-- [ ] `docs/protocol/agent.md`: the Linux arm64 platform, its Firecracker
+- [x] `docs/protocol/agent.md`: the Linux arm64 platform, its Firecracker
       job VMs, and its virtualization check.
-- [ ] `docs/protocol/agent-install.md`: what an arm64 machine needs, the
+- [x] `docs/protocol/agent-install.md`: what an arm64 machine needs, the
       placeholder disk minimum, and the SSD advice. Name 64-bit Raspberry Pi
       OS with the supported distributions.
-- [ ] `docs/protocol/agent-images.md`: the arm64 machine image from
+- [x] `docs/protocol/agent-images.md`: the arm64 machine image from
       GitHub's open arm64 recipe, as decision 1 = B says, and no Boat
       snapshot for arm64.
-- [ ] `docs/protocol/labels.md`: the Linux arm64 platform and the two
+- [x] `docs/protocol/labels.md`: the Linux arm64 platform and the two
       default arm64 labels. A label may use Boat only when Boat serves its
       platform. The product names the platforms "Linux x64", "Linux arm64",
       and "macOS", and the label list shows them in that order. The
       customer can delete `ciproxy-arm64`.
-- [ ] `docs/protocol/overflow.md`: replace "Only the jobs of Linux labels
+- [x] `docs/protocol/overflow.md`: replace "Only the jobs of Linux labels
       overflow to Boat" with the rule of decision 3 = C. The backend
       contract names the platforms of each backend. Boat serves Linux x64.
       `docs/protocol/job-routing.md`: an arm64 job waits for an arm64
       machine. On an arm64 machine, warm runners serve `ciproxy-arm64`.
       Without that label, the arm64 machines keep no warm runners.
-- [ ] `docs/protocol/billing.md`: arm64 machines in the tier features, at
-      the price of any own machine.
-- [ ] `docs/protocol/security.md`: the job isolation of arm64 job VMs, the
-      same as on x64.
-- [ ] `docs/architecture.md`: the third platform.
-- [ ] Run `cargo xtask check --include markdown`.
+- [x] `docs/protocol/billing.md`: arm64 machines in the tier features, at
+      the price of any own machine. `docs/protocol/metering.md` states the
+      machine count.
+- [x] `docs/protocol/security.md`: the job isolation of arm64 job VMs, the
+      same as on x64. The rule is in its split page
+      `docs/protocol/security-isolation.md`.
+- [x] `docs/architecture.md`: the third platform.
+- [x] Run `cargo xtask check --include markdown`.
 
 ## Milestone 3: The platform in the protocol crate
 
@@ -562,7 +566,9 @@ Depends on: 2, 5, and the Lima arm64 VM on the Mac mini of decision 5 = D
 - [ ] Add an aarch64 QEMU source for Packer, with UEFI firmware and KVM.
       Run the recipe that decision 1 chooses.
 - [ ] Measure the image. Set the arm64 image budget and the disk minimum in
-      `crates/ciproxy-protocol` and in the docs.
+      `crates/ciproxy-protocol` and in the docs. Replace the placeholders in
+      `docs/protocol/agent-install.md`, under "arm64 Linux", and in
+      `docs/protocol/job-routing-capacity.md`, under "Disk".
 - [ ] Publish the arm64 image release beside the x64 release. Update
       `image/README.md`.
 
@@ -596,6 +602,12 @@ Depends on: 1, 4
       requirements, and the labels reference of `ts/site`. Add them also to
       the overview, the quickstart, and How ciproxy works, as the docs
       mockups show.
+- [ ] In the guide Move your workflows of `ts/site`, say that a job of an
+      arm64 label starts from the software of `ubuntu-24.04-arm`, and that
+      its `runs-on` names `ciproxy-arm64`. Today the guide says that each
+      job starts from the software of `ubuntu-latest`, and
+      `docs/protocol/agent-images.md` now gives the arm64 image its own
+      software.
 - [ ] Run `npm --prefix ts run app:typecheck`, `npm --prefix ts run
       app:lint`, the app tests, and `npm --prefix ts run site:build`.
       Smoke-test the changed pages.
@@ -612,8 +624,11 @@ Depends on: 5, 6, 7
 - [ ] Run the ext4 and KVM host smoke and the checks of
       `crates/ciproxy-agent/smoke-checks.md` there.
 - [ ] Run a real GitHub job on `ciproxy-arm64`, with Docker and the cache.
-- [ ] Prove the job isolation rules of `docs/protocol/security.md` on
-      arm64.
+- [ ] Check that `install` takes the Arch path on Arch Linux ARM, whose
+      `os-release` gives `ID=archarm` and `ID_LIKE=arch`. Fix the
+      distribution match when it does not.
+- [ ] Prove the job isolation rules of
+      `docs/protocol/security-isolation.md` on arm64.
 
 ## Milestone 10: Raspberry Pi checks
 

@@ -33,9 +33,10 @@
 - **Root question:** How does the guide say which software and Docker
   features each platform gets?
 - **Options:**
-  - **A.** Say "Each Linux job" and "A Linux job" in the two sections, and
-    add that a macOS job starts from the software of `macos-latest`.
-    Effort: Small.
+  - **A.** Say "Each Linux x64 job" and "A Linux x64 job" in the two
+    sections. Add that a Linux arm64 job starts from the software of
+    `ubuntu-24.04-arm`, and a macOS job from the software of
+    `macos-latest`, as `docs/protocol/agent-images.md` says. Effort: Small.
   - **B.** Add a short section on macOS workflows to the guide. It adds a
     section for facts that fit in two sentences. Effort: Small.
 - **Left out:** Change nothing, because the guide contradicts the protocol.

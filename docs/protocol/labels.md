@@ -10,8 +10,15 @@ machine and where each job runs.
 - **label:** the value in `runs-on` that sends a job to ciproxy and picks
   the size of its VM.
 - **platform:** the operating system and architecture of the job VMs of a
-  label: Linux x64 or macOS arm64, as [Platforms](agent.md#platforms) says.
-  The product says "Linux" and "macOS".
+  label: Linux x64, Linux arm64, or macOS arm64, as
+  [Platforms](agent.md#platforms) says.
+- The product names the platforms "Linux x64", "Linux arm64", and "macOS",
+  in that order, on each page that names a platform.
+- **Decision:** the product uses these three names. Reason: GitHub names
+  its runner downloads `linux-x64` and `linux-arm64`, and every Mac has
+  Apple Silicon. Rejected: "Linux" for one platform, because two Linux
+  platforms need two names.
+- **arm64 label:** a label whose platform is Linux arm64.
 - **macOS label:** a label whose platform is macOS arm64.
 - **size:** the vCPU, memory, and free job disk that a label gives a job. The
   product says "VM size" where the word needs a qualifier.
@@ -36,9 +43,11 @@ machine and where each job runs.
 
 | Label | Platform | vCPU | Memory | Free job disk | Slots |
 | --- | --- | --- | --- | --- | --- |
-| `ciproxy` | Linux | 2 | 8 GB | 20 GB | 1 |
-| `ciproxy-medium` | Linux | 4 | 16 GB | 20 GB | 2 |
-| `ciproxy-large` | Linux | 8 | 32 GB | 60 GB | 4 |
+| `ciproxy` | Linux x64 | 2 | 8 GB | 20 GB | 1 |
+| `ciproxy-medium` | Linux x64 | 4 | 16 GB | 20 GB | 2 |
+| `ciproxy-large` | Linux x64 | 8 | 32 GB | 60 GB | 4 |
+| `ciproxy-arm64` | Linux arm64 | 2 | 8 GB | 20 GB | 1 |
+| `ciproxy-arm64-medium` | Linux arm64 | 4 | 16 GB | 20 GB | 2 |
 | `ciproxy-macos` | macOS | 2 | 8 GB | 20 GB | 1 |
 | `ciproxy-macos-medium` | macOS | 4 | 16 GB | 20 GB | 2 |
 
@@ -46,10 +55,16 @@ machine and where each job runs.
   the name stays true when the customer edits the size. Rejected: names
   with the vCPU count, such as `ciproxy-4vcpu`, because a label has no
   rename.
-- The sizes of the macOS labels are a proposal until the user decides them.
+- The sizes of the arm64 and macOS labels are a proposal until the user
+  decides them.
+- `ciproxy-arm64` takes 1 slot, so it fits a Raspberry Pi 5 with 16 GB of
+  memory. `ciproxy-arm64-medium` takes 2 slots, so it fits no Raspberry Pi.
+- **Decision:** the default arm64 labels mirror the two smaller Linux x64
+  labels, as the macOS labels do. Rejected: `ciproxy-arm64` alone, because
+  `ciproxy-arm64-medium` fits larger arm64 machines.
 - `ciproxy-macos` takes 1 slot, so it fits a Mac with 16 GB of memory.
   `ciproxy-macos-medium` takes 2 slots, so it needs a Mac with 24 GB or more.
-- **Decision:** the default macOS labels mirror the two smaller Linux
+- **Decision:** the default macOS labels mirror the two smaller Linux x64
   labels. Rejected: 4 vCPU and 8 GB, because the size takes 2 slots and
   fits no Mac with 16 GB. Reason: the base Mac mini has 16 GB.
 
@@ -57,8 +72,8 @@ machine and where each job runs.
   of the size and the platform of its label.
 - On Boat, each job runs in a sandbox, as
   [Overflow runners](overflow.md#overflow-runners) says.
-- The default Linux labels allow both own machines and Boat.
-- The default macOS labels allow own machines only, as
+- The default Linux x64 labels allow both own machines and Boat.
+- The default arm64 and macOS labels allow own machines only, as
   [Platform](#platform) says.
 - The labels of a workspace serve the jobs of all its organizations.
 
@@ -94,12 +109,14 @@ machine and where each job runs.
   rename, because both labels take jobs while the customer moves the
   workflows.
 - The customer can delete any label except `ciproxy`.
-- The customer can delete `ciproxy-macos`. The Macs then keep no warm
-  runners, as [Warm runners](job-routing.md#warm-runners) says.
+- The customer can delete `ciproxy-arm64` and `ciproxy-macos`. After such a
+  delete, the machines of the platform of that label keep no warm runners,
+  as [Warm runners](job-routing.md#warm-runners) says.
 - The waiting jobs of a deleted label stay queued in GitHub, its running
   jobs finish, and ciproxy removes its scale sets.
 - **Decision:** every label except `ciproxy` can be deleted. Rejected: a
-  delete of every label, because the warm runners serve `ciproxy`.
+  delete of every label, because the warm runners of x64 machines serve
+  `ciproxy`.
   Rejected: a delete of custom labels only, because a workspace may drop a
   default label that it never uses.
 - The customer edits the size of any label in the same place.
@@ -124,8 +141,8 @@ machine and where each job runs.
 
 ## The label list
 
-- The list of labels in Settings, under Labels, shows the Linux labels
-  first, then the macOS labels.
+- The list of labels in Settings, under Labels, shows the Linux x64 labels
+  first, then the Linux arm64 labels, then the macOS labels.
 - Each platform lists its labels from the smallest size to the largest: by
   vCPU, then memory, then free job disk, then name.
 - So a label can move in the list when the customer edits its size.
@@ -136,9 +153,9 @@ machine and where each job runs.
 
 ## Platform
 
-- Each label has one platform: Linux or macOS.
-- The dialog that adds a label offers the platform, with Linux as the
-  default.
+- Each label has one platform: Linux x64, Linux arm64, or macOS.
+- The dialog that adds a label offers these three platforms, in that order,
+  with Linux x64 as the default.
 - A label has no change of platform, as it has no rename.
 - The dialog that adds a label says that its platform cannot change later.
 - **Decision:** the platform of a label is fixed when the label is made.
@@ -147,10 +164,18 @@ machine and where each job runs.
   label and a delete of the old one give a safe change.
 - The jobs of a label run only on own machines of its platform, from the
   image of its platform.
-- A Linux machine runs only Linux labels, and a Mac runs only macOS labels.
-- A macOS label allows own machines only. Its dialog has no "Boat" switch,
-  and it says "macOS jobs run only on your Macs."
-- "When nothing fits" of a macOS label offers only "Wait".
+- An x64 machine runs only Linux x64 labels, an arm64 machine runs only
+  arm64 labels, and a Mac runs only macOS labels.
+- A label allows Boat only when Boat serves its platform, as
+  [Backend contract](overflow.md#backend-contract) says. Boat serves Linux
+  x64 only.
+- So an arm64 label and a macOS label allow own machines only.
+- Their dialog has no "Boat" switch and no choice of "When nothing fits".
+  It says that their jobs run only on the machines of their platform, never
+  on Boat, and wait when none is free.
+- While the size of such a label [fits](job-routing.md#fit) no machine of
+  its platform, its jobs wait. The dialog says so before the customer saves
+  the label.
 - **Decision:** a macOS label never uses Boat. Reason: cloud Macs that rent
   by API bill 24 hours at minimum under Apple's licence, so per-minute
   macOS overflow is not possible. This holds from the MVP foundation plan
@@ -175,12 +200,12 @@ machine and where each job runs.
 
 ## Own machines, Boat, or both
 
-- Each Linux label allows own machines, Boat, or both, with the switches
+- Each Linux x64 label allows own machines, Boat, or both, with the switches
   "Your machines" and "Boat" of its dialog.
 - Jobs of a label that allows both start on own machines first, and on
   Boat when the own machines are busy.
-- While the size of a label [fits](job-routing.md#fit) no own machine, the
-  label runs on Boat only.
+- While the size of a Linux x64 label [fits](job-routing.md#fit) no own
+  machine, the label runs on Boat only.
 - The dialog says so before the customer saves the label.
 - When an own machine that fits the size connects, the jobs of the label
   start on own machines first again.
@@ -192,8 +217,8 @@ machine and where each job runs.
   now, through the backend contract in [Overflow](overflow.md).
 - A size fits Boat when one of those sizes has at least its vCPU, memory,
   and a root disk that covers the image, free job disk, and ext4 allowance.
-- Each label has the setting "When nothing fits". It applies while the
-  size fits no own machine and no size of the Boat account.
+- Each Linux x64 label has the setting "When nothing fits". It applies
+  while the size fits no own machine and no size of the Boat account.
 - "Wait" is the default. The jobs of the label stay queued in GitHub until
   an own machine that fits connects, or until the Boat account can start a
   size that fits.

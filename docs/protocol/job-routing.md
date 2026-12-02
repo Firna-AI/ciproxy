@@ -54,6 +54,19 @@ warm runners. It also states what happens when a part fails.
   because the scaler and the label dialog would then need a second rule.
   This is a proposal until the user decides it.
 
+### Slots on an arm64 machine
+
+- The same slot rule holds on an [arm64 machine](agent.md#terms).
+- Example: a Raspberry Pi 5 with 4 threads and 16 GB keeps 1 thread and
+  4 GB for the host. It has 1 slot, so it runs 1 job of `ciproxy-arm64`.
+- Example: a Raspberry Pi 5 with 8 GB keeps 2 GB for the host. Its other
+  6 GB form no slot, so it gets no slots.
+- **Decision:** a label of any size takes whole slots, also on a small
+  arm64 machine. So a machine with 8 GB of memory has no slots. Rejected
+  for now: a slot rule that lets small labels fit small machines. Reason:
+  the user chose to leave the sizing for later on 22 November 2026. A
+  follow-up item holds that work.
+
 ### Disk
 
 [Disk](job-routing-capacity.md#disk) gives the image budget, the job disk,
@@ -87,7 +100,8 @@ and a mini PC whose disk limits concurrent jobs.
   machine has the [platform](labels.md#platform) of the label, and the size
   of the job fits the machine.
 - **Decision:** a job runs only on a machine of the platform of its label.
-  Reason: a macOS job needs macOS and Xcode, and a Linux job needs Linux.
+  Reason: a macOS job needs macOS and Xcode, and a Linux job needs Linux on
+  the processor type of its label.
 - The machine must also be connected, must have reported its selected
   [image](agent.md#the-image), and must not be
   [draining](agent.md#drain-and-remove).
@@ -100,10 +114,11 @@ and a mini PC whose disk limits concurrent jobs.
   drift from routing.
 - When no own machine can run a job, ciproxy starts a Boat runner for it
   at once, if Boat can take the job.
-- A job of a macOS label never gets a Boat runner, and no overflow wait
-  applies to it.
-- It waits in GitHub until a Mac that can run it has a free place, as
-  [Platform](labels.md#platform) says.
+- A job of an [arm64 label](labels.md#terms) or a macOS label never gets a
+  Boat runner, and no overflow wait applies to it.
+- It waits in GitHub until a machine of its platform that can run it has a
+  free place: an arm64 machine or a Mac. This is the rule of
+  [Overflow runners](overflow.md#overflow-runners).
 - ciproxy never re-runs a job by itself, for example after an own machine
   goes offline.
 
@@ -123,7 +138,9 @@ and a mini PC whose disk limits concurrent jobs.
 - This switch is in Settings under Overflow.
 - ciproxy starts a Boat runner for a job only when overflow is on, the
   label of the job allows Boat, and Boat is available.
-- A macOS label never allows Boat.
+- A label allows Boat only when Boat serves its platform, as
+  [Platform](labels.md#platform) says. So an arm64 label and a macOS label
+  never allow Boat.
 - Boat is unavailable before the customer connects Boat and after Boat
   rejects the key, as [The Boat account](overflow.md#the-boat-account)
   says.
@@ -155,8 +172,11 @@ and a mini PC whose disk limits concurrent jobs.
   once.
 - Each own machine has a warm runner count, which is 2 by default.
 - The customer sets the count of each machine on its machine page.
-- On a Linux machine, warm runners serve the label `ciproxy` only.
+- On an x64 machine, warm runners serve the label `ciproxy` only.
+- On an arm64 machine, warm runners serve the label `ciproxy-arm64` only.
 - On a Mac, warm runners serve the label `ciproxy-macos` only.
+- When the workspace has no label `ciproxy-arm64`, its arm64 machines keep
+  no warm runners.
 - When the workspace has no label `ciproxy-macos`, its Macs keep no warm
   runners.
 - On a Mac, the warm runners also count against the limit of 2 job VMs.

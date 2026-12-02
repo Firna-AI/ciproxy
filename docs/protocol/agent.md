@@ -5,12 +5,17 @@ runs on own machines.
 
 ## Terms
 
-- **own machine:** an x64 Linux computer or an Apple Silicon Mac of the
-  customer that runs the agent.
+- **own machine:** an x64 Linux computer, an arm64 Linux computer, or an
+  Apple Silicon Mac of the customer that runs the agent.
+- **Linux machine:** an own machine that runs Linux. A rule for Linux holds
+  on both Linux platforms.
+- **x64 machine:** a Linux machine with an x64 processor.
+- **arm64 machine:** a Linux machine with a 64-bit Arm processor, such as a
+  Raspberry Pi 5.
 - **Mac:** an own machine with Apple Silicon that runs macOS.
 - **platform:** the operating system and the processor architecture of a
-  machine, a label, an image, or a job VM. ciproxy supports Linux x64 and
-  macOS arm64.
+  machine, a label, an image, or a job VM. ciproxy supports Linux x64,
+  Linux arm64, and macOS arm64.
 - **virtualization check:** the check of the agent that its machine can
   start job VMs.
 - **agent:** the open-source program on an own machine.
@@ -31,14 +36,25 @@ runs on own machines.
 
 ## Platforms
 
-- Each own machine has one platform: Linux x64 or macOS arm64.
+- Each own machine has one platform: Linux x64, Linux arm64, or macOS arm64.
+- On the wire, these platforms are `linux_x64`, `linux_arm64`, and
+  `macos_arm64`.
 - The agent reports the platform of its machine with the hardware, in the
   registration, the hello, and each report.
 - The platform of a machine never changes. A new install of the operating
   system registers a new machine, as
   [Machine identity](#machine-identity) says.
-- On Linux x64, each job VM is a Firecracker VM over KVM, and it runs
-  Linux.
+- On a Linux machine, each job VM is a Firecracker VM over KVM, and it runs
+  Linux of the platform of the machine.
+- **Decision:** an arm64 machine runs each job in a fresh Firecracker VM, as
+  an x64 machine does. The user chose this on 2 December 2026. Rejected:
+  jobs on the machine with no VM, for access to its devices, because that
+  drops the fresh-VM rule of
+  [job isolation](security-isolation.md#job-isolation). Rejected: QEMU VMs,
+  because they add a second VM layer to the agent. QEMU stays the fallback
+  only if Firecracker fails on the Raspberry Pi. Rejected: Cloud
+  Hypervisor, because it needs a newer interrupt controller than the
+  Raspberry Pi 4 and 5 have.
 - On a Mac, each job VM is a macOS VM over Apple's Virtualization.framework,
   and it runs macOS.
 - A machine runs only the jobs of the [labels](labels.md#platform) of its
@@ -62,7 +78,7 @@ runs on own machines.
 ## The virtualization check
 
 - The agent checks at each report that its machine can start job VMs.
-- On Linux, the check opens `/dev/kvm`.
+- On Linux x64 and on Linux arm64, the check opens `/dev/kvm`.
 - On a Mac, the check has three parts:
   - Virtualization.framework reports that the Mac supports VMs.
   - The agent binary has the entitlement
@@ -73,7 +89,7 @@ runs on own machines.
 
 | Cause | Platform | Fix that the dashboard names |
 | --- | --- | --- |
-| `kvm_unavailable` | Linux | Turn on virtualization, then run the command again. |
+| `kvm_unavailable` | Linux x64, Linux arm64 | Turn on virtualization, then run the command again. |
 | `framework_unsupported` | macOS | Install the agent on the Mac itself, not in a VM. |
 | `entitlement_missing` | macOS | Install the agent again from the download site. |
 | `operating_system_too_old` | macOS | Update macOS. |
@@ -115,8 +131,9 @@ runs on own machines.
   [host reserve](job-routing.md#slots) connects and gets no slots.
 - The dashboard says why such a machine has no slots, as it does for a
   machine whose virtualization check fails.
-- A machine can run fewer jobs of the label `ciproxy` at a time than its
-  slots hold, because each job also holds disk, as
+- A machine can run fewer jobs of the label of its
+  [warm runners](job-routing.md#warm-runners) at a time than its slots hold.
+  The reason is that each job also holds disk, as
   [Disk](job-routing-capacity.md#disk) says.
 - The dashboard then says how many such jobs the machine runs at a time.
 - The machine page also gives the reason and the fix: add disk.

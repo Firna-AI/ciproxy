@@ -7,8 +7,9 @@ command, and the wait for the first image.
 
 ## Terms
 
-- [Agent](agent.md#terms) defines the own machine, the agent, the install
-  token, and the download site.
+- [Agent](agent.md#terms) defines the own machine, the Linux machine, the
+  x64 machine, the arm64 machine, the agent, the install token, and the
+  download site.
 - [Job routing](job-routing.md#terms) defines the host reserve, the image
   budget, and the job disk.
 
@@ -21,7 +22,7 @@ command, and the wait for the first image.
 - Next to the command, the dashboard says how long the install token works
   and what the machine needs.
 - The command is one line, with the install token after `--token`.
-- The same command works on x64 Linux and on a Mac:
+- The same command works on x64 Linux, on arm64 Linux, and on a Mac:
 
   ```sh
   curl -fsSL https://get.ciproxy.dev | sudo sh -s -- install --token <install token>
@@ -91,26 +92,36 @@ command, and the wait for the first image.
 
 ## What an own machine needs
 
-- An own machine is an x64 Linux computer or an Apple Silicon Mac.
+- An own machine is an x64 Linux computer, an arm64 Linux computer, or an
+  Apple Silicon Mac.
+- **Decision:** own machines run x64 Linux, arm64 Linux, or macOS on Apple
+  Silicon. Reason: the user chose macOS jobs on the customer's own Macs on
+  21 November 2026. On 22 November 2026, the user chose to support the
+  Raspberry Pi, and to target any arm64 Linux machine with KVM first.
+  Rejected: support for the Raspberry Pi only, because the same agent
+  serves every arm64 machine with KVM. Rejected: Linux arm64 jobs on Macs,
+  as [Platforms](agent.md#platforms) says.
 
 ### Linux
 
-- An x64 Linux machine needs KVM, 4 cores, 16 GB of memory, and 250 GB of
-  disk or more.
+- A Linux machine needs KVM, 4 cores, 16 GB of memory, and 250 GB of disk
+  or more.
 - Reason: the 140 GB image budget leaves 110 GB before the host reserve.
 - The host keeps 27.5 GB, so the job disk is 82.5 GB.
 - [Worked examples](job-routing-examples.md) shows the default job fit with
   the current image root.
-- An own machine also needs systemd and cgroup v2.
+- A Linux machine also needs systemd and cgroup v2.
 - The supported Linux distributions are Debian, Ubuntu, Fedora, RHEL,
-  CentOS Stream, Rocky Linux, AlmaLinux, openSUSE, and Arch Linux.
+  CentOS Stream, Rocky Linux, AlmaLinux, openSUSE, Arch Linux, and 64-bit
+  Raspberry Pi OS. On arm64, Arch Linux ARM takes the place of Arch Linux,
+  because Arch Linux has no official arm64 build.
 - `install` checks each host tool that the agent needs. It installs only
   the missing tools, with the package manager of the distribution.
 - It selects the package manager by the distribution ID, and then by the
   related IDs in `ID_LIKE`. A host with every tool present needs no known
   distribution.
 - **Decision:** own machines need systemd, cgroup v2, and one of these
-  distributions. Rejected: a promise of any x64 Linux host that meets the
+  distributions. Rejected: a promise of any Linux host that meets the
   hardware minimum, because customers must know these limits before they
   set up a machine.
 - **Decision:** `install` checks the tools and installs only the missing
@@ -124,6 +135,26 @@ command, and the wait for the first image.
   and a failure tells the user to run `pacman -Syu`. The user chose this
   on 23 November 2026. Rejected: `pacman -Syu`, because it upgrades the
   whole machine, and `pacman -Sy`, because Arch does not support it.
+
+### arm64 Linux
+
+- An arm64 machine runs a 64-bit Linux system with KVM.
+- ciproxy does not support a 32-bit system, such as 32-bit Raspberry Pi OS.
+- **Decision:** an arm64 machine runs a 64-bit system. Rejected: 32-bit
+  systems, because 32-bit Linux has no KVM host, and GitHub retires its
+  32-bit runner.
+- `install` treats 64-bit Raspberry Pi OS as Debian.
+- The 250 GB disk minimum of an arm64 machine is a placeholder until the
+  image build measures the arm64 image. It uses the image budget and the
+  image root of the x64 machine image.
+- Reason: GitHub's arm64 image is smaller than its x64 image, so the x64
+  values are safe. 250 GB also fits a 256 GB SSD.
+- A Raspberry Pi 5 meets the memory minimum only with 16 GB. With less
+  memory, it connects and gets no slots, as
+  [Slots on an arm64 machine](job-routing.md#slots-on-an-arm64-machine)
+  says.
+- The docs advise an SSD as the disk of a Raspberry Pi, not a microSD card.
+- `install` does not check the type of the disk.
 
 ### Mac
 
@@ -171,10 +202,6 @@ command, and the wait for the first image.
 - A Mac also needs outbound HTTPS to
   `785233830ca9dfa2eb7c3561dd52f675.r2.cloudflarestorage.com`, which serves
   the macOS image.
-- **Decision:** own machines run x64 Linux or macOS on Apple Silicon. This
-  replaces the decision of x64 Linux only. Reason: the user chose macOS
-  jobs on the customer's own Macs on 21 November 2026. Rejected: Linux
-  arm64 jobs on Macs.
 
 ## Related docs
 

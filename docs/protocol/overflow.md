@@ -84,19 +84,37 @@ backend must give ciproxy.
     the key.
   - It refuses to start a VM with a reason that tells a limit on new VMs,
     a rejected key, and an outage apart.
+- The backend contract names the [platforms](agent.md#platforms) that each
+  backend serves. A backend serves a platform when it can start VMs of that
+  platform for its jobs.
+- Boat serves Linux x64 only, because all Boat sizes are x86_64.
+- A label uses a backend only when the backend serves the platform of the
+  label.
+- **Decision:** the platforms of a backend decide which labels may use it.
+  The user chose this on 2 December 2026. Reason: when a backend adds a
+  platform, the labels of that platform can use it with no other change.
+  Rejected: AWS EC2 Graviton as a second backend for arm64 jobs, because it
+  needs a new account flow. The decision of
+  [The lifetime](overflow-sandbox-end.md#the-lifetime) also rejects EC2 as
+  the first backend. Rejected:
+  Namespace instances on Apple Silicon, because they are in early access,
+  and Firecracker does not test that host. They also cost 7 times the other
+  arm64 instances of Namespace.
 
 ## Overflow runners
 
-- Only the jobs of Linux labels overflow to Boat.
-- A job of a [macOS label](labels.md#platform) never runs on Boat. It waits
-  for a Mac of the workspace, also when overflow is on and the Macs are
-  busy.
+- Only the jobs of labels whose platform Boat serves overflow to Boat. So
+  only the jobs of Linux x64 labels overflow.
+- A job of an [arm64 label](labels.md#terms) or a
+  [macOS label](labels.md#platform) never runs on Boat. It waits for a free
+  machine of its platform in the workspace, an arm64 machine or a Mac. This
+  holds also when overflow is on and those machines are busy.
 - **Decision:** macOS jobs never overflow. Rejected: cloud Macs as a second
   backend, because cloud Macs that rent by API bill 24 hours at minimum
   under Apple's licence, so per-minute macOS overflow is not possible.
   Reason: this holds from the MVP foundation plan of 3 November 2026.
 - The [spend limit](#spend-limit) and the overflow wait never apply to a
-  macOS job.
+  job of an arm64 label or a macOS label.
 - Each sandbox runs one runner, which takes one job.
 - Each sandbox has the cheapest Boat size that covers the label's vCPU,
   memory, and complete VM root allocation.

@@ -70,7 +70,9 @@ of each tier.
   [draining](agent.md#drain-and-remove), or unable to run jobs, such as a
   machine whose [virtualization check](agent.md#the-virtualization-check)
   fails.
-- A Mac counts as one own machine, as an x64 Linux computer does.
+- A Mac and an [arm64 machine](agent.md#terms) each count as one own
+  machine, as an x64 machine does. This holds for every size of machine,
+  also a Raspberry Pi with 1 slot.
 - **Decision:** a machine that cannot run jobs still counts. Reason: the
   count stays stable while a machine recovers, and no limit stops a job.
 - A machine joins the count when it registers.

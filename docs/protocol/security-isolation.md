@@ -1,7 +1,7 @@
 # Isolation
 
-This page states how ciproxy keeps workspaces and jobs apart, also on a
-Mac. [Security](security.md) states sign-in, access, GitHub permissions,
+This page states how ciproxy keeps workspaces and jobs apart, on each
+platform. [Security](security.md) states sign-in, access, GitHub permissions,
 and keys.
 
 ## Tenant isolation
@@ -42,6 +42,8 @@ and keys.
   [Cache scopes](cache.md#cache-scopes),
   [Trusted write-back](cache.md#trusted-write-back), and
   [Docker disks](cache.md#docker-disks).
+- On an [arm64 machine](agent.md#terms), each job VM follows these rules,
+  with the same network limits as a job VM on an x64 machine.
 
 ### Job isolation on a Mac
 

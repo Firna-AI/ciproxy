@@ -18,9 +18,11 @@
   - **Boat:** the provider that runs overflow jobs in sandboxes of the
     customer's own Boat account.
 - **Background:**
-  - Each Linux label allows own machines, Boat, or both, with the switches
-    "Your machines" and "Boat" of its dialog, as
+  - Each Linux x64 label allows own machines, Boat, or both, with the
+    switches "Your machines" and "Boat" of its dialog, as
     `docs/protocol/labels.md` says under "Own machines, Boat, or both".
+    Boat serves Linux x64 only, so a Linux arm64 or macOS label never uses
+    Boat, as `docs/protocol/overflow.md` says.
   - When no own machine can run a job, for example because the label has
     "Your machines" off, ciproxy starts a Boat runner at once, as
     `docs/protocol/job-routing.md` says. `crates/ciproxy-scaler/src/overflow.rs`

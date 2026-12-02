@@ -45,15 +45,18 @@ against a tier.
 
 ### Tier features
 
-- Every tier includes own machines, both x64 Linux computers and Apple
-  Silicon Macs, Boat overflow for Linux jobs, the
+- Every tier includes own machines of each platform: x64 Linux computers,
+  arm64 Linux computers, and Apple Silicon Macs.
+- Every tier also includes Boat overflow for Linux x64 jobs, the
   [transparent cache](cache.md#transparent-cache), warm runners, the
   dashboard, and the [savings report](metering.md#savings-report).
-- A Mac counts as one own machine, on every tier and in the add-ons, at the
-  price of any own machine.
-- **Decision:** a Mac counts as one own machine at the same price.
-  Rejected: a separate Mac price. Reason: the user chose one count and one
-  price on 21 November 2026.
+- A Mac and an [arm64 machine](agent.md#terms) each count as one own
+  machine at the price of any own machine. This holds on every tier and in
+  the add-ons.
+- **Decision:** a Mac and an arm64 machine each count as one own machine at
+  the same price. Rejected: a separate price for Macs or for arm64
+  machines. Reason: the user chose one count and one price for Macs on
+  21 November 2026, and an arm64 machine follows that rule.
 - Team adds several GitHub organizations, sticky Docker disks, alerts by
   email and Slack, and email support.
 - Sticky Docker disks apply to Linux machines only, as

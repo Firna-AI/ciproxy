@@ -39,7 +39,8 @@
       branch added a rule for linked installation entries and repointed
       links.
     - `docs/protocol/agent.md`: 268 lines before, 269 after. The branch
-      changed one line of "Related docs".
+      changed one line of "Related docs". On 2 December 2026 the Linux
+      arm64 work brought it to 297 lines, just under the 300-line limit.
   - On 22 November 2026, the orchestrator agent, under the user's
     delegation, chose to split these three docs after the merge.
 - **Problem:** Three protocol docs pass the length target, and the branch
@@ -71,7 +72,7 @@
       and 111.
     - `agent.md`: move "Platforms" (30 lines) and "The virtualization
       check" (24 lines) into a new `docs/protocol/agent-platforms.md`.
-      `agent.md` then has about 218 lines. Update the links to
+      `agent.md` then has about 240 lines. Update the links to
       `agent.md#platforms` in `docs/architecture.md` near line 72,
       `docs/protocol/agent-images.md` near line 25,
       `docs/protocol/agent-install.md` near line 139,

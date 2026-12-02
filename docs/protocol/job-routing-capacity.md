@@ -14,8 +14,12 @@ the warm runners.
 - The disk of an own machine is the space in which the agent keeps the
   images, the job VMs, the machine cache, and the Docker disks.
 - First subtract the image budget from the disk capacity.
-- The default image budget is 140,000,000,000 bytes, or 140 GB, on Linux.
+- The default image budget is 140,000,000,000 bytes, or 140 GB, on an
+  [x64 machine](agent.md#terms).
 - It holds two full images and one compressed download during an update.
+- An [arm64 machine](agent.md#terms) has its own default image budget.
+  Until the image build measures the arm64 image, the budget is a
+  placeholder of 140 GB, as on an x64 machine.
 - A Mac has its own default image budget: 100,000,000,000 bytes, or
   100 GB. It holds one standard
   [macOS image](agent-images.md#the-macos-image), a 100 GB disk with about

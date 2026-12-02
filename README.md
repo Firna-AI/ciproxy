@@ -41,7 +41,9 @@ on a free own machine, or else on Boat.
   gives the rule. The hosted [control plane](docs/architecture.md#components)
   and the [dashboard](docs/architecture.md#components) are the paid part.
 
-ciproxy runs x64 Linux jobs, and macOS jobs on the customer's own Apple
+ciproxy runs Linux x64 jobs on the customer's own x64 Linux machines and on
+Boat. It runs Linux arm64 jobs on the customer's own arm64 Linux machines,
+such as a Raspberry Pi 5. It runs macOS jobs on the customer's own Apple
 Silicon Macs. It runs the jobs of
 [private repositories](docs/protocol/security.md#repository-access) only.
 
@@ -58,7 +60,7 @@ To move a job to ciproxy, change one line. Replace `ubuntu-latest` in its
 ```
 
 The label picks the [size](docs/protocol/labels.md#terms) of the VM that
-runs the job. Every workspace starts with these labels:
+runs the job. Every workspace starts with these Linux x64 labels:
 
 | Label            | vCPU | Memory | Free job disk | Slots |
 | ---------------- | ---- | ------ | ------------- | ----- |
@@ -70,6 +72,8 @@ A [slot](docs/protocol/job-routing.md#slots) is 2 vCPU and 8 GB of an own
 machine. The Slots column gives the slots that one job of the label takes
 there. Each VM also holds a complete root disk there.
 That root includes the image, the free job disk, and an ext4 allowance.
+Every workspace also starts with Linux arm64 and macOS labels, as
+[Default labels](docs/protocol/labels.md#default-labels) says.
 [Labels](docs/protocol/labels.md) gives the rules for labels.
 [Job routing](docs/protocol/job-routing.md) gives the rules for slots, the
 disk of a job, and where a job runs.
