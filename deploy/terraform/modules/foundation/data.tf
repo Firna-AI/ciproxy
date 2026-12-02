@@ -6,9 +6,10 @@ resource "google_sql_database_instance" "main" {
   settings {
     deletion_protection_enabled = true
     # Preview uses the shared-CPU db-g1-small (1.7 GB) to halve its cost. The
-    # Cloud SQL SLA does not cover shared-CPU sizes, so production keeps a
-    # dedicated CPU.
-    tier              = var.environment == "production" ? "db-custom-2-7680" : "db-g1-small"
+    # Cloud SQL SLA does not cover shared-CPU sizes, so production keeps one
+    # dedicated CPU (3.75 GB, 100 connections) with high availability. Resize
+    # production when its load grows.
+    tier              = var.environment == "production" ? "db-custom-1-3840" : "db-g1-small"
     availability_type = var.environment == "production" ? "REGIONAL" : "ZONAL"
     disk_type         = "PD_SSD"
     disk_size         = 20

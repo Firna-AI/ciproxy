@@ -36,7 +36,12 @@
     its "Deploy staging" entry cannot run.
   - The Cloud SQL instances `ciproxy-main-preview` and
     `ciproxy-production` are deleted, with their databases and automatic
-    backups. No copy of the data exists.
+    backups. No copy of the data exists. On 2026-12-02 the user chose a
+    smaller production size for the restore: `db-custom-1-3840`, with 1
+    dedicated vCPU, 3.75 GB, 100 connections, and high availability.
+    `deploy/terraform/modules/foundation/data.tf` creates it at that size.
+    It costs about $105 a month, against about $204 for the deleted
+    `db-custom-2-7680`.
   - The GKE cluster `ciproxy-shared` is deleted, with its namespaces, its
     Helm releases, and its `control-plane` ServiceAccounts. So the runtime
     UIDs in the protected bootstrap state belong to accounts that no
