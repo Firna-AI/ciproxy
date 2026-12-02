@@ -13,10 +13,14 @@ mod endpoint;
 mod error;
 #[path = "../../src/host_packages.rs"]
 mod host_packages;
+#[path = "../../src/host_requirements.rs"]
+mod host_requirements;
 #[path = "../../src/host_system.rs"]
 mod host_system;
 #[path = "../../src/layout.rs"]
 mod layout;
+#[path = "../../src/linux_architecture.rs"]
+mod linux_architecture;
 #[path = "../../src/network.rs"]
 mod network;
 #[path = "../../src/network_forwarding.rs"]
@@ -43,6 +47,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use host_system::LinuxHostSystem;
+use linux_architecture::LinuxArchitecture;
 use network::{LinuxNetwork, Network};
 use network_preparation::NetworkPackages;
 use process::LinuxCommands;
@@ -79,7 +84,7 @@ async fn main() {
             println!(
                 "{}",
                 json!({"index":index,"namespace":network::network_name(index),
-                "uid":layout::jail_uid(&record),"configuration":VmConfig::for_vm(&record)})
+                "uid":layout::jail_uid(&record),"configuration":VmConfig::for_vm(&record, LinuxArchitecture::NATIVE)})
             );
         }
         Some("remove") => {

@@ -45,8 +45,14 @@ fn a_mac_refuses_a_vm_that_its_real_free_space_cannot_hold() {
 
 #[test]
 fn linux_reserves_its_roots_so_the_real_free_space_is_not_checked() {
-    let mut linux = hardware();
-    linux.disks[0].free_bytes = 0;
+    for platform in [Platform::LinuxX64, Platform::LinuxArm64] {
+        let mut linux = hardware();
+        linux.platform = platform;
+        linux.disks[0].free_bytes = 0;
 
-    assert!(real_space_fits(&linux, size(100 * GIGABYTE)));
+        assert!(
+            real_space_fits(&linux, size(100 * GIGABYTE)),
+            "{platform:?}"
+        );
+    }
 }

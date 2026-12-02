@@ -42,7 +42,7 @@ cargo test --package ciproxy-agent --test docker_regression docker_regressions
 
 ## Release packaging
 
-Build and package the GNU binary for glibc 2.17 or later:
+The Linux x64 release uses glibc 2.17 as its minimum.
 
 ```sh
 python3 -m pip install cargo-zigbuild
@@ -53,6 +53,22 @@ crates/ciproxy-agent/scripts/cli-release.sh package ciproxy-agent 0.1.0 x86_64-u
 
 Use the version from the agent manifest.
 Packaging produces the `.tar.gz` archive and its `.sha256` companion.
+
+Check the Linux arm64 agent with the aarch64 Rust target. On an x64
+Ubuntu machine, install `gcc-aarch64-linux-gnu` for the C dependencies.
+
+```sh
+rustup target add aarch64-unknown-linux-gnu
+cargo check --package ciproxy-agent --target aarch64-unknown-linux-gnu
+cargo clippy --package ciproxy-agent --target aarch64-unknown-linux-gnu
+```
+
+The same glibc minimum applies to the Linux arm64 agent.
+
+```sh
+cargo zigbuild --locked --release --package ciproxy-agent --target aarch64-unknown-linux-gnu.2.17
+crates/ciproxy-agent/scripts/cli-release.sh verify-glibc target/aarch64-unknown-linux-gnu/release/ciproxy-agent 2.17
+```
 
 Build, sign, and package the macOS binary on an Apple Silicon Mac:
 

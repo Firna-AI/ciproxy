@@ -11,6 +11,7 @@ use crate::cache_network::GuardedCacheStart;
 use crate::cache_service::{CacheService, ReleasedCache};
 use crate::cache_unit::{InstalledCacheUnit, LinuxCacheUnitFiles};
 use crate::error::{ErrorResultExt, Result};
+use crate::linux_architecture::LinuxArchitecture;
 use crate::process::{Commands, arguments};
 use crate::release_client::SecureReleases;
 use crate::updates_checked::CheckedInstaller;
@@ -53,7 +54,7 @@ impl Updates for AgentUpdates {
                 check: UpdateCheck {
                     binary: "ciproxy-agent".to_owned(),
                     current_version: env!("CARGO_PKG_VERSION").to_owned(),
-                    target: "x86_64-unknown-linux-gnu".to_owned(),
+                    target: LinuxArchitecture::NATIVE.release_target().to_owned(),
                 },
                 current_exe: std::env::current_exe().context("locate installed agent")?,
                 force: false,

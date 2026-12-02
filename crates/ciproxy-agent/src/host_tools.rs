@@ -8,17 +8,17 @@ use reqwest::Client;
 use tokio::sync::Mutex;
 
 use crate::error::{ErrorResultExt, Result, repair};
-use crate::host_release::{CheckedTools, LIMIT, Release, URL};
+use crate::host_release::{CheckedTools, LIMIT, Release};
 
 #[cfg_attr(test, unimock::unimock(api = HostDownloadMock))]
 #[async_trait]
 pub(crate) trait HostDownload: Send + Sync {
-    async fn fetch(&self) -> Result<Vec<u8>>;
+    async fn fetch(&self, url: &str) -> Result<Vec<u8>>;
 }
 
 #[cfg_attr(test, unimock::unimock(api = ToolFilesMock))]
 pub(crate) trait ToolFiles: Send + Sync {
-    fn valid(&self) -> Result<bool>;
+    fn valid(&self, release: Release) -> Result<bool>;
     fn publish(&self, checked: &CheckedTools) -> Result<()>;
     fn remove(&self) -> Result<()>;
 }
@@ -41,10 +41,10 @@ pub(crate) struct VerifiedTools {
 impl Tools for VerifiedTools {
     async fn prepare(&self) -> Result<()> {
         let _operation = self.operation.lock().await;
-        if self.files.valid()? {
+        if self.files.valid(self.release)? {
             return Ok(());
         }
-        let bytes = self.download.fetch().await?;
+        let bytes = self.download.fetch(self.release.url).await?;
         let checked = CheckedTools::from_archive(&bytes, self.release)?;
         self.files.publish(&checked)
     }
@@ -60,10 +60,10 @@ pub(crate) struct HttpsHostDownload {
 
 #[async_trait]
 impl HostDownload for HttpsHostDownload {
-    async fn fetch(&self) -> Result<Vec<u8>> {
+    async fn fetch(&self, url: &str) -> Result<Vec<u8>> {
         let response = self
             .client
-            .get(URL)
+            .get(url)
             .send()
             .await
             .context(

@@ -1,5 +1,12 @@
 # KVM and GitHub smoke checks
 
+Use an x64 Linux machine for the live GitHub scripts in this guide.
+For a Linux arm64 boot check, use an arm64 Linux machine with KVM, the
+[arm64 Firecracker and jailer](host-preparation.md#firecracker-and-jailer-pins),
+and a disposable ext4 guest. Use the configuration that the arm64 agent
+writes. Put the uncompressed arm64 kernel in the jail as `Image`. Check
+for the guest login prompt on the serial console.
+
 Use a disposable private repository with the staging GitHub App installed.
 Copy [the workflow fixture](scripts/github-smoke-workflow.yml) into that
 repository as `.github/workflows/ciproxy-agent-smoke.yml`.

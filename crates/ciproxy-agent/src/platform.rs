@@ -17,6 +17,8 @@ use crate::boundaries::{
 };
 use crate::controller::Agent;
 use crate::error::Result;
+#[cfg(target_os = "linux")]
+use crate::linux_architecture::LinuxArchitecture;
 use crate::preparation::{Preparation, Uninstall};
 use crate::runtime_ownership::{RuntimeClaims, RuntimeOwner};
 use crate::state::Identity;
@@ -34,7 +36,7 @@ pub(crate) use linux::LinuxPlatform as NativePlatform;
 /// runner or an image of another platform.
 #[cfg(target_os = "linux")]
 pub(crate) const NATIVE: ciproxy_protocol::platform::Platform =
-    ciproxy_protocol::platform::Platform::LinuxX64;
+    LinuxArchitecture::NATIVE.platform();
 #[cfg(target_os = "macos")]
 pub(crate) const NATIVE: ciproxy_protocol::platform::Platform =
     ciproxy_protocol::platform::Platform::MacosArm64;

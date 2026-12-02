@@ -1,13 +1,22 @@
 //! Owned host preparation fixtures. No host resources are read.
 
 use crate::area_types::{AreaRecord, Backing, Inventory, Phase};
-use crate::host_release::Release;
+use crate::host_release::{Executable, Release};
+
+pub(crate) const FIXTURE_RELEASE_URL: &str = "https://release.fixture/firecracker.tgz";
 
 pub(crate) fn release() -> Release {
     Release {
-        archive: "559c0d956a06cfcc6425c4146eadd9f80de07c33386ccd010852ac410f80f885",
-        firecracker: "8f0efd545168f15ee78363b5b0ef79178a09179bf73a234833082ebc88f45da4",
-        jailer: "6a92940281f6157aefabfdf7f5ae0969c5ed931811c8a4052f22325b2547ed30",
+        url: FIXTURE_RELEASE_URL,
+        archive_sha256: "559c0d956a06cfcc6425c4146eadd9f80de07c33386ccd010852ac410f80f885",
+        firecracker: Executable {
+            member: "firecracker-v1.17.0-x86_64",
+            sha256: "8f0efd545168f15ee78363b5b0ef79178a09179bf73a234833082ebc88f45da4",
+        },
+        jailer: Executable {
+            member: "jailer-v1.17.0-x86_64",
+            sha256: "6a92940281f6157aefabfdf7f5ae0969c5ed931811c8a4052f22325b2547ed30",
+        },
     }
 }
 

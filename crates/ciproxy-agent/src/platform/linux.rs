@@ -19,6 +19,7 @@ use crate::host_paths::{AREA, CONTROL, tools};
 use crate::host_preparation::{FinalUninstall, uninstall_inventory};
 use crate::host_system::LinuxHostSystem;
 use crate::layout::Layout;
+use crate::linux_architecture::LinuxArchitecture;
 use crate::network::LinuxNetwork;
 use crate::preparation::{Preparation, Uninstall, stage_error};
 use crate::process::{Commands, LinuxCommands};
@@ -74,6 +75,7 @@ impl Platform for LinuxPlatform {
         Arc::new(LinuxHost {
             system: self.system.clone(),
             area: self.files.clone(),
+            architecture: LinuxArchitecture::NATIVE,
         })
     }
 

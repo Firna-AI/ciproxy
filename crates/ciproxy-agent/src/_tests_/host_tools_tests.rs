@@ -6,8 +6,32 @@ use tokio::sync;
 use unimock::{MockFn, Unimock, matching};
 
 use crate::error::Error;
-use crate::host_fixtures::{archive, release};
+use crate::host_fixtures::{FIXTURE_RELEASE_URL, archive, release};
+use crate::host_release::{Release, VERSION};
 use crate::host_tools::{HostDownloadMock, ToolFilesMock, Tools, VerifiedTools};
+use crate::linux_architecture::LinuxArchitecture;
+
+#[test]
+fn firecracker_download_and_executable_names_match_the_host_architecture() {
+    for (architecture, arch_name) in [
+        (LinuxArchitecture::X64, "x86_64"),
+        (LinuxArchitecture::Arm64, "aarch64"),
+    ] {
+        let release = Release::for_architecture(architecture);
+        let firecracker = format!("firecracker-v{VERSION}-{arch_name}");
+        assert_eq!(
+            release.url,
+            format!(
+                "https://github.com/firecracker-microvm/firecracker/releases/download/v{VERSION}/{firecracker}.tgz"
+            )
+        );
+        assert_eq!(release.firecracker.member, firecracker);
+        assert_eq!(
+            release.jailer.member,
+            format!("jailer-v{VERSION}-{arch_name}")
+        );
+    }
+}
 
 #[tokio::test]
 async fn verified_pair_is_published_once_and_a_repaired_install_reuses_it() {
@@ -15,14 +39,14 @@ async fn verified_pair_is_published_once_and_a_repaired_install_reuses_it() {
     let published = saved.clone();
     let mock = Arc::new(Unimock::new((
         ToolFilesMock::valid.stub(|each| {
-            each.call(matching!())
-                .answers(&|_| Ok(false))
+            each.call(matching!(_))
+                .answers(&|_, _| Ok(false))
                 .once()
                 .then()
-                .answers(&|_| Ok(true));
+                .answers(&|_, _| Ok(true));
         }),
         HostDownloadMock::fetch
-            .some_call(matching!())
+            .some_call(matching!((url) if *url == FIXTURE_RELEASE_URL))
             .returns(Ok(archive())),
         ToolFilesMock::publish
             .some_call(matching!(_))
@@ -64,11 +88,11 @@ async fn corrupted_archive_or_either_executable_never_reaches_publication() {
     let published = saved.clone();
     let mock = Arc::new(Unimock::new((
         ToolFilesMock::valid
-            .each_call(matching!())
-            .answers(&|_| Ok(false)),
+            .each_call(matching!(_))
+            .answers(&|_, _| Ok(false)),
         HostDownloadMock::fetch
-            .each_call(matching!())
-            .answers_arc(Arc::new(move |_| Ok(downloaded.lock().unwrap().clone()))),
+            .each_call(matching!((url) if *url == FIXTURE_RELEASE_URL))
+            .answers_arc(Arc::new(move |_, _| Ok(downloaded.lock().unwrap().clone()))),
         ToolFilesMock::publish
             .each_call(matching!(_))
             .answers_arc(Arc::new(move |_, _| {
@@ -86,8 +110,8 @@ async fn corrupted_archive_or_either_executable_never_reaches_publication() {
         let mut bytes = archive();
         match damaged {
             "archive" => bytes[4] ^= 1,
-            "firecracker" => expected.firecracker = "00",
-            "jailer" => expected.jailer = "00",
+            "firecracker" => expected.firecracker.sha256 = "00",
+            "jailer" => expected.jailer.sha256 = "00",
             _ => (),
         }
         *supplied.lock().unwrap() = bytes;
