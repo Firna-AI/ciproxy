@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::linux_architecture::LinuxArchitecture;
 use crate::state::VmRecord;
 use crate::vm_drives::VmDrive;
 
@@ -21,8 +22,8 @@ mod vm_config_tests;
 
 #[derive(Serialize)]
 struct BootSource {
-    kernel_image_path: &'static str,
-    boot_args: &'static str,
+    kernel_image_path: String,
+    boot_args: String,
 }
 
 #[derive(Serialize)]
@@ -53,11 +54,18 @@ struct Vsock {
 }
 
 impl VmConfig {
-    pub(crate) fn for_vm(vm: &VmRecord) -> Self {
+    /// Build the configuration for one Linux VM and its jailed files.
+    pub(crate) fn for_vm(vm: &VmRecord, architecture: LinuxArchitecture) -> Self {
+        let console = match architecture {
+            LinuxArchitecture::X64 => "console=ttyS0 reboot=k panic=1 pci=off",
+            LinuxArchitecture::Arm64 => "console=ttyS0 reboot=k panic=1",
+        };
         Self {
             boot_source: BootSource {
-                kernel_image_path: "/vmlinux",
-                boot_args: "console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw ip=172.30.0.2::172.30.0.1:255.255.255.252::eth0:off",
+                kernel_image_path: format!("/{}", architecture.kernel_file()),
+                boot_args: format!(
+                    "{console} root=/dev/vda rw ip=172.30.0.2::172.30.0.1:255.255.255.252::eth0:off"
+                ),
             },
             drives: [
                 Drive {

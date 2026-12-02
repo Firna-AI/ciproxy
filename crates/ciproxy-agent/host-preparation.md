@@ -29,6 +29,7 @@ Fedora 43, and openSUSE Tumbleweed.
 The adapter does not assert a distribution version. Another distribution
 works when it has the tools, or when its `ID_LIKE` names a listed ID.
 Missing tools on another distribution get a repair that lists the tools.
+64-bit Raspberry Pi OS uses the Debian package path.
 
 The checked commands are `ip`, `nft`, `iptables`, `sysctl`, `modprobe`,
 `mkfs.xfs`, `xfs_info`, `xfs_growfs`, `resize2fs`, `e2fsck`, `losetup`,
@@ -50,7 +51,7 @@ XFS and loop module failures also give their `modprobe` repair. When the
 running kernel has no `/lib/modules` directory, the repair says to reboot
 into the installed kernel. A kernel upgrade without a reboot causes this.
 
-The host must run x64 Linux as root with systemd and cgroup v2.
+Run the agent as root on x64 or arm64 Linux with systemd and cgroup v2.
 Its kernel must support XFS with reflinks and loop devices.
 VMs also need KVM, network namespaces, nftables, and vsock.
 Missing KVM permits registration and reports zero slots.
@@ -61,16 +62,18 @@ Install does not change firmware or nested-virtualization settings.
 
 Both executables come from the official
 [Firecracker v1.17.0 release](https://github.com/firecracker-microvm/firecracker/releases/tag/v1.17.0).
-The archive is `firecracker-v1.17.0-x86_64.tgz`.
-The [official release API](https://api.github.com/repos/firecracker-microvm/firecracker/releases/tags/v1.17.0)
-supplies its asset SHA-256. The archive also contains `SHA256SUMS`.
-The executable values below match the files in that checked archive.
+The agent selects the archive for its build architecture.
+The release publishes the archive SHA-256. Each archive contains the
+executable checksums in `SHA256SUMS`.
 
-| File                         | SHA-256                                                            |
-| ---------------------------- | ------------------------------------------------------------------ |
-| Archive                      | `06094a1108ae9e82aa4c23a775aa92758f53f1175d422270d9d6162cb9ade558` |
+| File | SHA-256 |
+| --- | --- |
+| `firecracker-v1.17.0-x86_64.tgz` | `06094a1108ae9e82aa4c23a775aa92758f53f1175d422270d9d6162cb9ade558` |
 | `firecracker-v1.17.0-x86_64` | `99ad0f5cd0514a88aad0e9ae8cfdb3cc3b4ab9d190e1194602406c786b5de7a5` |
 | `jailer-v1.17.0-x86_64`      | `65ef226e96f0ceda55ba643f445801ef2cc0ea667ef67cad8ac4f406c9c8434f` |
+| `firecracker-v1.17.0-aarch64.tgz` | `e351ebe4f7a16b5873bbd51005d2e6767103cff4d5ebc829df2d3f95a93e2256` |
+| `firecracker-v1.17.0-aarch64` | `fe726e0b43c04363ac07e358be4dee982c3947c65ed3ae10c770fef5e1cd756c` |
+| `jailer-v1.17.0-aarch64` | `4d8d2dd4dfc1d47932b2bd261479181dd0c54f0a2f32714421a7e7f9f07ddec8` |
 
 Download and extraction stay in memory with a 32 MiB limit.
 The agent checks the archive SHA-256 before it parses members.

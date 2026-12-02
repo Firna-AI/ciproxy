@@ -39,6 +39,11 @@ jobs:
           set -euo pipefail
           rustup toolchain install
           rustup default "$(rustup show active-toolchain | cut -d ' ' -f 1)"
+          rustup target add aarch64-unknown-linux-gnu
+      - name: Install the Linux arm64 cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Cache Cargo builds
         uses: Swatinem/rust-cache@v2
       - name: Set up Node
@@ -51,6 +56,35 @@ jobs:
         run: npm --prefix ts ci
       - name: Run the complete gate
         run: cargo xtask check --keep-going
+
+  linux-arm64:
+    name: Linux arm64 agent
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Rust
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+          rustup default "$(rustup show active-toolchain | cut -d ' ' -f 1)"
+      - name: Install agent test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes e2fsprogs
+      - name: Cache Cargo builds
+        uses: Swatinem/rust-cache@v2
+      - name: Build and test the Linux arm64 agent
+        run: |
+          set -euo pipefail
+          cargo build --locked --package ciproxy-agent
+          cargo test --locked --package ciproxy-agent
+      - name: Package the Linux arm64 archive
+        run: |
+          set -euo pipefail
+          version="$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "ciproxy-agent") | .version')"
+          crates/ciproxy-agent/scripts/cli-release.sh package ciproxy-agent "$version" aarch64-unknown-linux-gnu target/debug/ciproxy-agent "$RUNNER_TEMP/agent-release"
+          tar -tzf "$RUNNER_TEMP/agent-release/ciproxy-agent-$version-aarch64-unknown-linux-gnu.tar.gz"
 
   macos:
     name: macOS crates

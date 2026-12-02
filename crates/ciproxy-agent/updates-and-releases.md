@@ -130,13 +130,20 @@ regeneration. Then do the same steps on the new pull request.
 
 ## Release targets
 
-Each release has these archives, in the form of
-[Install and archives](../../deploy/release-server.md#install-and-archives):
+The release workflow uses the format in
+[Install and archives](../../deploy/release-server.md#install-and-archives).
 
 | Target | Binaries | Build |
 | --- | --- | --- |
 | `x86_64-unknown-linux-gnu` | `ciproxy-agent`, `ciproxy-cache-sidecar` | Linux, glibc 2.17 or later |
+| `aarch64-unknown-linux-gnu` | `ciproxy-agent`, `ciproxy-cache-sidecar` | Linux, glibc 2.17 or later |
 | `aarch64-apple-darwin` | `ciproxy-agent` | `macos-15` runner, macOS 14 or later |
+
+The Linux package job builds each target with `cargo zigbuild`. It checks
+the required glibc version of each binary against the 2.17 limit.
+On Linux, the agent requests the agent and cache sidecar archives for its
+own architecture. A Linux arm64 install or update needs both
+`aarch64-unknown-linux-gnu` archives on the release server.
 
 The release stays a draft until each package job passes. So a Mac never sees
 a release without its archive, unless signing is not set up.

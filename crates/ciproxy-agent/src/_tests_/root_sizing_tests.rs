@@ -134,13 +134,12 @@ mod root_rule {
         };
         let sizing = RootSizing::for_image(&image);
 
-        for selected in [Some(&image), None] {
-            let root = RootRule::for_platform(Platform::LinuxX64, selected, sizing);
-            assert_eq!(root, RootRule::Ext4(sizing));
-            assert_eq!(
-                root.root_bytes(20 * GIGABYTE),
-                sizing.root_bytes(20 * GIGABYTE)
-            );
+        for platform in [Platform::LinuxX64, Platform::LinuxArm64] {
+            for selected in [Some(&image), None] {
+                let root = RootRule::for_platform(platform, selected, sizing);
+                assert_eq!(root, RootRule::Ext4(sizing), "{platform:?}");
+                assert_eq!(root.root_bytes(20 * GIGABYTE), Some(80_899_612_672));
+            }
         }
     }
 }

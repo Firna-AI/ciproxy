@@ -65,6 +65,9 @@ Run each command from the repository root.
 - Rust test tools: the agent tests run the `e2fsprogs` tools, such as
   `e2fsck`, and the control-plane tests run `openssl`. On Debian or
   Ubuntu, use `sudo apt-get install e2fsprogs openssl`.
+- Linux arm64 check: the `rust-linux-arm64` gate phase needs a C
+  toolchain for arm64 Linux. On Debian or Ubuntu x64, use
+  `sudo apt-get install gcc-aarch64-linux-gnu libc6-dev-arm64-cross`.
 - Targeted tests: `cargo test --package <crate> <test name filter>` for
   Rust. TypeScript tests live in a `_tests_` folder beside the code and run
   on the Node test runner: `node --test ts/<package>/_tests_/<name>.test.ts`.

@@ -9,6 +9,7 @@ use crate::cache_install::{CacheInstallFiles, CacheRelease};
 use crate::cache_network::CacheStart;
 use crate::cache_unit::CacheUnit;
 use crate::error::Result;
+use crate::linux_architecture::LinuxArchitecture;
 use crate::process::{Commands, arguments};
 
 #[async_trait]
@@ -64,7 +65,7 @@ impl CacheService for ReleasedCache {
                     check: UpdateCheck {
                         binary: "ciproxy-cache-sidecar".to_owned(),
                         current_version: installed.version.trim().to_owned(),
-                        target: "x86_64-unknown-linux-gnu".to_owned(),
+                        target: LinuxArchitecture::NATIVE.release_target().to_owned(),
                     },
                     current_exe: installed.binary,
                     force: true,

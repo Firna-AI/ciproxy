@@ -11,10 +11,11 @@ use crate::area_mounts::LinuxAreaMounts;
 use crate::error::{ErrorResultExt, Result};
 use crate::host_packages::{DistributionPackages, Packages};
 use crate::host_preparation::HostPreparation;
-use crate::host_release::PINNED;
+use crate::host_release::Release;
 use crate::host_system::HostSystem;
 use crate::host_tool_files::LinuxToolFiles;
 use crate::host_tools::{HttpsHostDownload, Tools, VerifiedTools};
+use crate::linux_architecture::LinuxArchitecture;
 use crate::network_preparation::NetworkPackages;
 use crate::preparation::Preparation;
 
@@ -31,7 +32,7 @@ pub(crate) fn services(
 ) -> Result<HostServices> {
     let tools: Arc<dyn Tools> = Arc::new(VerifiedTools {
         files: Arc::new(LinuxToolFiles),
-        release: PINNED,
+        release: Release::for_architecture(LinuxArchitecture::NATIVE),
         operation: Mutex::new(()),
         download: Arc::new(HttpsHostDownload {
             client: Client::builder()

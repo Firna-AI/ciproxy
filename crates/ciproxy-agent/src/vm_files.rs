@@ -10,6 +10,7 @@ use crate::budget_file::BudgetFile;
 use crate::error::{ErrorResultExt, Result};
 use crate::image_space::{ImageSpace, VM_SUPPORT_BYTES};
 use crate::layout::{Layout, jail_uid};
+use crate::linux_architecture::LinuxArchitecture;
 use crate::persistence::private_directory;
 use crate::state::VmRecord;
 use crate::vm_config::VmConfig;
@@ -47,15 +48,18 @@ impl VmFiles for LinuxVmFiles {
             .context("create inactive Docker drive slot")?;
         slot.set_len(512)
             .context("size inactive Docker drive slot")?;
-        let mut kernel = BudgetFile::create(&root.join("vmlinux"), self.space.clone())?;
-        kernel.copy(&image.join("vmlinux"))?;
-        let config =
-            serde_json::to_vec(&VmConfig::for_vm(vm)).context("serialize VM configuration")?;
+        let architecture = LinuxArchitecture::NATIVE;
+        let kernel_name = architecture.kernel_file();
+        let kernel_path = root.join(kernel_name);
+        let mut kernel = BudgetFile::create(&kernel_path, self.space.clone())?;
+        kernel.copy(&image.join(kernel_name))?;
+        let config = serde_json::to_vec(&VmConfig::for_vm(vm, architecture))
+            .context("serialize VM configuration")?;
         let mut file = BudgetFile::create(&root.join("config.json"), self.space.clone())?;
         file.write(&config)?;
         file.sync()?;
         for path in [
-            root.join("vmlinux"),
+            kernel_path,
             VmDrive::Root.path(&self.layout, vm),
             root.join("config.json"),
             VmDrive::DockerSlot.path(&self.layout, vm),

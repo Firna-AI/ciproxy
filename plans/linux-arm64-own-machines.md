@@ -543,49 +543,65 @@ Design calls of this milestone, 2 December 2026:
 
 Depends on: 3
 
-- [ ] Accept aarch64 Linux in the host check, and report `linux_arm64` in
+- [x] Accept aarch64 Linux in the host check, and report `linux_arm64` in
       the hardware report of an aarch64 machine.
-- [ ] Set the native platform of the agent from the host architecture in
+- [x] Set the native platform of the agent from the host architecture in
       `crates/ciproxy-agent/src/platform.rs`. Today `NATIVE` is
       `linux_x64` on every Linux build, so an arm64 agent would refuse its
       own runners and images with `platform_mismatch`.
-- [ ] Read the processor name of an arm64 machine from a source that a
+- [x] Read the processor name of an arm64 machine from a source that a
       64-bit arm64 kernel fills. Its `/proc/cpuinfo` has no `model name`
       line, so `crates/ciproxy-agent/src/hardware.rs` reports "Unknown
       processor" today. Report the designer and the core, such as "Arm
       Cortex-A76" on a Raspberry Pi 5, as the mockups show.
-- [ ] Pin the aarch64 Firecracker and jailer files of the pinned version
+- [x] Pin the aarch64 Firecracker and jailer files of the pinned version
       with their SHA-256 values. Pick the pair of the host architecture.
-- [ ] Give the VM configuration the boot arguments and the kernel file of
+- [x] Give the VM configuration the boot arguments and the kernel file of
       each architecture.
-- [ ] Pick the release target of the host architecture for agent updates and
+- [x] Pick the release target of the host architecture for agent updates and
       for the cache sidecar.
-- [ ] Add unit tests for each architecture branch. Cover the ext4 root
+- [x] Add unit tests for each architecture branch. Cover the ext4 root
       sizing in `crates/ciproxy-agent/src/root_sizing.rs` and the Linux
       disk-space check in `crates/ciproxy-agent/src/capacity.rs`. Update
       `crates/ciproxy-agent/README.md`,
       `crates/ciproxy-agent/host-preparation.md`, and
       `crates/ciproxy-agent/updates-and-releases.md`.
-- [ ] Boot a Firecracker aarch64 VM with the VM configuration of the
+- [x] Boot a Firecracker aarch64 VM with the VM configuration of the
       agent in the Lima arm64 VM on the Mac mini, as decision 5 = D says. Keep
       the spike code and its evidence under
       `.context/linux-arm64-own-machines/`.
+
+The boot scripts, logs, and timing are in
+`.context/linux-arm64-own-machines/m5-boot/`.
 
 ## Milestone 6: arm64 release builds and CI
 
 Depends on: 5
 
-- [ ] Build the `aarch64-unknown-linux-gnu` archives of the agent and the
+Design calls, implementor, 2 December 2026:
+
+- The gate checks the agent, cache sidecar, guest, and protocol crate in
+  one Cargo invocation per check. This shares dependency builds. The
+  hosted control plane runs on x64 GKE and uses the host checks.
+- The Linux release job uses one matrix entry per target. Each entry
+  runs the version check on its own architecture and uploads a separate
+  artifact for the publish job.
+- The arm64 CI job packages the debug agent and runs its tests on the
+  same runner. This shares the Cargo build between both steps.
+
+- [x] Build the `aarch64-unknown-linux-gnu` archives of the agent and the
       cache sidecar in `.github/workflows/agent-release.yml`.
-- [ ] Package the arm64 archive in `.github/workflows/ci.yml`, as CI does
+- [x] Package the arm64 archive in `.github/workflows/ci.yml`, as CI does
       for the macOS archive.
-- [ ] Add a `rust-linux-arm64` gate phase: `cargo check` and `cargo clippy`
+- [x] Add a `rust-linux-arm64` gate phase: `cargo check` and `cargo clippy`
       of the Linux crates for `aarch64-unknown-linux-gnu`. Update
       `xtask/README.md`.
-- [ ] Run the unit tests of the agent on a GitHub-hosted
+- [x] Run the unit tests of the agent on a GitHub-hosted
       `ubuntu-24.04-arm` runner in `.github/workflows/ci.yml`.
-- [ ] Add the third target to `deploy/release-server.md` and
+- [x] Add the third target to `deploy/release-server.md` and
       `crates/ciproxy-agent/updates-and-releases.md`.
+
+Evidence: `.context/linux-arm64-own-machines/m6-checks/`.
 
 ## Milestone 7: The arm64 machine image
 
@@ -604,7 +620,15 @@ Depends on: 2, 5, and the Lima arm64 VM on the Mac mini of decision 5 = D
       `docs/protocol/agent-install.md`, under "arm64 Linux", and in
       `docs/protocol/job-routing-capacity.md`, under "Disk".
 - [ ] Publish the arm64 image release beside the x64 release. Update
-      `image/README.md`.
+      `image/README.md`. The bundle holds the raw arm64 kernel as `Image`,
+      which the agent of Milestone 5 requires. `downloads.json` names the
+      archive `firecracker_arm64`, which the control plane of Milestone 4
+      reads.
+- [ ] Pass the optional pod setting `ARM64_IMAGE_MANIFEST_PATH`, relative
+      to `IMAGE_URL_PREFIX`, from the deploy workflows, through
+      `deploy/scripts/deploy.py` and its test, and document it in
+      `deploy/runtime.md` and `deploy/setup.md`. Milestone 4 reads it.
+      Without it, arm64 machines get no image and wait.
 
 ## Milestone 8: Dashboard and site
 

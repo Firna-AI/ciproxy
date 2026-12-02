@@ -40,6 +40,8 @@ pub(crate) enum Phase {
     RustClippy,
     /// cargo check and cargo clippy of the macOS crates for aarch64-apple-darwin.
     RustMacos,
+    /// cargo check and cargo clippy of the Linux crates for aarch64-unknown-linux-gnu.
+    RustLinuxArm64,
     /// ESLint and typecheck of tokens, app, and site, plus token unit tests.
     Typescript,
     /// Regenerate Rust-owned OpenAPI and TypeScript, then fail on drift.
@@ -62,6 +64,7 @@ pub(crate) fn selected_phases(include: &[Phase], exclude: &[Phase]) -> Vec<Phase
         Phase::Markdown,
         Phase::RustClippy,
         Phase::RustMacos,
+        Phase::RustLinuxArm64,
         Phase::Typescript,
         Phase::ApiTypes,
         Phase::RustTest,
@@ -94,6 +97,7 @@ pub(super) fn commands(phase: Phase) -> Vec<CommandSpec> {
             ],
         )],
         Phase::RustMacos => macos_commands(),
+        Phase::RustLinuxArm64 => linux_arm64_commands(),
         Phase::Typescript => vec![
             npm_script("tokens:check"),
             npm_script("app:lint"),
@@ -136,6 +140,33 @@ fn macos_command(args: &[&str]) -> CommandSpec {
         .fold(CommandSpec::new("cargo", args), |command, (name, path)| {
             command.root_path(name, path)
         })
+}
+
+/// Check the default features, then lint every feature, of the Linux crates.
+fn linux_arm64_commands() -> Vec<CommandSpec> {
+    let common = [
+        "--target",
+        "aarch64-unknown-linux-gnu",
+        "--package",
+        "ciproxy-agent",
+        "--package",
+        "ciproxy-cache-sidecar",
+        "--package",
+        "ciproxy-guest",
+        "--package",
+        "ciproxy-protocol",
+    ];
+    let check = [&["check"], &common[..]].concat();
+    let clippy = [
+        &["clippy"],
+        &common[..],
+        &["--all-features", "--", "-D", "warnings"],
+    ]
+    .concat();
+    vec![
+        CommandSpec::new("cargo", &check),
+        CommandSpec::new("cargo", &clippy),
+    ]
 }
 
 fn npm_script(script: &str) -> CommandSpec {

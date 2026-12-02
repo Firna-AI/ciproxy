@@ -113,6 +113,8 @@ mod job_preparation;
 mod launches;
 #[cfg(target_os = "linux")]
 mod layout;
+#[cfg(target_os = "linux")]
+mod linux_architecture;
 mod logging;
 #[cfg(any(target_os = "macos", test))]
 mod macos;

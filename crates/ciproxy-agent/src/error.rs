@@ -15,8 +15,8 @@ pub enum Error {
         /// Index whose cleanup must retry.
         index: u16,
     },
-    /// Run this command as root on x64 Linux.
-    #[error("[agent] run this command as root on x64 Linux")]
+    /// Run this command as root on Linux x64 or Linux arm64.
+    #[error("[agent] run this command as root on Linux x64 or Linux arm64")]
     HostUnsupported,
     /// Run this command as root on a Mac with Apple Silicon.
     #[cfg_attr(

@@ -8,6 +8,7 @@ use zstd::stream::read::Decoder;
 use crate::error::{Error, ErrorResultExt, Result};
 use crate::image_store::LinuxImageStore;
 use crate::image_verification::{BundleMembers, CheckedBundle, CheckedDownload};
+use crate::linux_architecture::LinuxArchitecture;
 use crate::persistence::private_directory;
 use crate::sparse_copy::{ImageCopy, SparseCopy};
 
@@ -19,7 +20,7 @@ impl LinuxImageStore {
             File::open(checked.pending().archive()).context("open checked image download")?;
         let mut archive =
             tar::Archive::new(Decoder::new(file).context("decode released zstd bundle")?);
-        let mut members = BundleMembers::default();
+        let mut members = BundleMembers::new(LinuxArchitecture::NATIVE);
         for entry in archive.entries().context("read checked image archive")? {
             let mut entry = entry.context("read image member")?;
             let expected = entry.size();

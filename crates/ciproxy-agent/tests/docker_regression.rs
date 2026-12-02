@@ -53,6 +53,8 @@ mod image_store;
 mod image_verification;
 #[path = "../src/layout.rs"]
 mod layout;
+#[path = "../src/linux_architecture.rs"]
+mod linux_architecture;
 #[path = "../src/persistence.rs"]
 mod persistence;
 #[path = "../src/process.rs"]

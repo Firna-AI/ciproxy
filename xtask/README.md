@@ -23,6 +23,7 @@ The gate has these phases, in execution order:
 | `markdown` | Local Markdown links, then the pinned `markdownlint-cli2` |
 | `rust-clippy` | `cargo clippy --workspace --all-targets -- -D warnings` |
 | `rust-macos` | `cargo check`, then `cargo clippy` with all features, of the macOS crates for `aarch64-apple-darwin` |
+| `rust-linux-arm64` | `cargo check`, then `cargo clippy` with all features, of the Linux crates for `aarch64-unknown-linux-gnu` |
 | `typescript` | `tokens:check`, `app:lint`, `app:typecheck`, `site:lint`, `site:typecheck`, `api:lint`, `api:typecheck` |
 | `api-types` | Validate generated OpenAPI with Redocly, regenerate TypeScript, then fail on a difference |
 | `rust-test` | `cargo test --workspace`, including doctests |
@@ -39,6 +40,10 @@ It sets `CC`, `CXX`, and `AR` for that target to the stub tools in
 They only write their output files, so build scripts with C code pass.
 Add a crate to `MACOS_CRATES` when it gets macOS code.
 Give it `--lib --bins` while its tests do not build for macOS.
+
+The `rust-linux-arm64` phase checks the agent, cache sidecar, guest, and
+protocol crates. It needs the `aarch64-unknown-linux-gnu` Rust standard
+library and a C toolchain for arm64 Linux.
 
 Every TypeScript script in the table runs with `npm --prefix ts run`.
 `tokens:check` runs ESLint, strict typecheck, and the CSS builder unit test.
@@ -74,9 +79,12 @@ Use the Node version in [.nvmrc](../.nvmrc).
 Use the npm version in the `packageManager` field of
 [ts/package.json](../ts/package.json).
 Set up the [Store database](../AGENTS.md#commands) first.
+On Debian or Ubuntu x64, install `gcc-aarch64-linux-gnu` and
+`libc6-dev-arm64-cross` for the `rust-linux-arm64` phase.
 Run these commands from the repository root:
 
 ```sh
+rustup target add aarch64-unknown-linux-gnu
 npm --prefix ts ci
 cargo build --workspace
 cargo xtask check

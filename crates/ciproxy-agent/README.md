@@ -1,7 +1,8 @@
 # ciproxy-agent
 
-The Apache-2.0 agent runs on the x64 Linux machines of a customer.
-It runs one GitHub Actions runner in each fresh Firecracker VM.
+The Apache-2.0 agent runs on the Linux x64 and Linux arm64 machines of a
+customer. On Linux, it runs one GitHub Actions runner in each fresh
+Firecracker VM.
 On an Apple Silicon Mac, it runs each runner in a fresh macOS VM.
 The [macOS host guide](macos-host.md) gives the parts that differ on a Mac.
 Inside this workspace, it depends on `ciproxy-protocol`, and on
@@ -126,12 +127,14 @@ A failed repair keeps the daemon available for reports and another attempt.
 
 ### Host requirements
 
-Use root on x64 Linux with systemd and cgroup v2.
+Use root on x64 or arm64 Linux with systemd and cgroup v2.
 The documented minimum is four cores, 16 GB of memory, and 250 GB of disk.
 The default budget leaves 82.5 GB for jobs and 27.5 GB for the host.
-The measured image root has 60,263,759,872 bytes.
-A default VM reserves 80,899,612,672 bytes.
+The measured x64 image root has 60,263,759,872 bytes.
+A default x64 VM reserves 80,899,612,672 bytes.
 That includes its 20 GB free job disk and fits once on the minimum machine.
+See the [arm64 install requirements](../../docs/protocol/agent-install.md#arm64-linux)
+for the arm64 disk estimate and Raspberry Pi requirements.
 Enable KVM to run VMs.
 Install prepares the pinned Firecracker and jailer pair and host packages.
 It creates one persistent sparse XFS file with reflinks on any filesystem.
@@ -155,6 +158,8 @@ The client allows 20 seconds to connect and 120 seconds for each read.
 The agent verifies the release byte count and SHA-256 before extraction.
 The released `.tar.zst` bundle contains the root, kernel, and five metadata
 files. Extraction rejects other paths, links, and duplicate members.
+The kernel file is `vmlinux` on Linux x64 and an uncompressed `Image` on
+Linux arm64.
 The root remains a fresh label-sized reflink of `rootfs.ext4`.
 The image's Docker data remains available on that root.
 The declared root length comes from the same release manifest.
@@ -297,6 +302,8 @@ that only creates its output files. The check does not link.
   Docker availability in each full report and initializes the cache budget.
 - [src/mode.rs](src/mode.rs) owns terminal runtime mode transitions.
 - [src/vms.rs](src/vms.rs) owns separate jailed VM units.
+- [src/linux_architecture.rs](src/linux_architecture.rs) selects the Linux
+  wire platform, release target, and kernel name for the build target.
 - [src/retirement.rs](src/retirement.rs) ends proven unconfigured VMs and
   keeps configured guests on their guarded shutdown path.
 - [src/registration.rs](src/registration.rs) shares delivery and retirement
@@ -334,7 +341,8 @@ that only creates its output files. The check does not link.
   leases and releases space under the allocation lock.
 - [src/docker_recovery.rs](src/docker_recovery.rs) discards safely closed
   failed attachments and keeps their byte reservations through job exit.
-- [src/vm_config.rs](src/vm_config.rs) owns the root and dormant Docker drives.
+- [src/vm_config.rs](src/vm_config.rs) writes the Firecracker boot arguments
+  and drives for a job VM.
 - [src/vm_drives.rs](src/vm_drives.rs) defines the drive paths for Firecracker,
   VM files, Docker cleanup, and image-budget exclusions.
 - [src/vsock_stream.rs](src/vsock_stream.rs) keeps each registration in

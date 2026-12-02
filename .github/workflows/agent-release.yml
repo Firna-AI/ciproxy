@@ -42,6 +42,11 @@ jobs:
           set -euo pipefail
           rustup toolchain install
           rustup default "$(rustup show active-toolchain | cut -d ' ' -f 1)"
+          rustup target add aarch64-unknown-linux-gnu
+      - name: Install the Linux arm64 cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Cache Cargo builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Set up Node
@@ -81,9 +86,21 @@ jobs:
 
   package:
     if: startsWith(github.ref, 'refs/tags/ciproxy-agent-v')
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            artifact: agent-release
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            artifact: agent-release-linux-arm64
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
+    env:
+      RELEASE_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -93,7 +110,7 @@ jobs:
           set -euo pipefail
           rustup toolchain install
           rustup default "$(rustup show active-toolchain | cut -d ' ' -f 1)"
-          rustup target add x86_64-unknown-linux-gnu
+          rustup target add "$RELEASE_TARGET"
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.13.18"
@@ -103,23 +120,25 @@ jobs:
         id: release
         run: crates/ciproxy-agent/scripts/cli-release.sh resolve-agent-tag "$GITHUB_REF" Cargo.toml >> "$GITHUB_OUTPUT"
       - name: Build for glibc 2.17
-        run: cargo zigbuild --locked --release --package ciproxy-agent --package ciproxy-cache-sidecar --target x86_64-unknown-linux-gnu.2.17
+        run: >-
+          cargo zigbuild --locked --release --package ciproxy-agent
+          --package ciproxy-cache-sidecar --target "${RELEASE_TARGET}.2.17"
       - name: Check the binary and package the release
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
-          binary=target/x86_64-unknown-linux-gnu/release/ciproxy-agent
+          binary="target/$RELEASE_TARGET/release/ciproxy-agent"
           "$binary" --version
           crates/ciproxy-agent/scripts/cli-release.sh verify-glibc "$binary" 2.17
-          crates/ciproxy-agent/scripts/cli-release.sh package ciproxy-agent "$VERSION" x86_64-unknown-linux-gnu "$binary" .context/agent-release
-          cache_binary=target/x86_64-unknown-linux-gnu/release/ciproxy-cache-sidecar
+          crates/ciproxy-agent/scripts/cli-release.sh package ciproxy-agent "$VERSION" "$RELEASE_TARGET" "$binary" .context/agent-release
+          cache_binary="target/$RELEASE_TARGET/release/ciproxy-cache-sidecar"
           crates/ciproxy-agent/scripts/cli-release.sh verify-glibc "$cache_binary" 2.17
-          crates/ciproxy-agent/scripts/cli-release.sh package ciproxy-cache-sidecar "$VERSION" x86_64-unknown-linux-gnu "$cache_binary" .context/agent-release
+          crates/ciproxy-agent/scripts/cli-release.sh package ciproxy-cache-sidecar "$VERSION" "$RELEASE_TARGET" "$cache_binary" .context/agent-release
       - name: Keep the verified release assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: agent-release
+          name: ${{ matrix.artifact }}
           path: |
             .context/agent-release/*.tar.gz
             .context/agent-release/*.sha256

@@ -10,13 +10,13 @@ use uuid::Uuid;
 use crate::error::{ErrorResultExt, Result, repair};
 use crate::host_file_ops::{atomic, directory, metadata, owned_file, ownership};
 use crate::host_paths::{CONTROL, tools};
-use crate::host_release::{CheckedTools, FIRECRACKER_SHA256, JAILER_SHA256, LIMIT, verify};
+use crate::host_release::{CheckedTools, LIMIT, Release, verify};
 use crate::host_tools::ToolFiles;
 
 pub(crate) struct LinuxToolFiles;
 
 impl ToolFiles for LinuxToolFiles {
-    fn valid(&self) -> Result<bool> {
+    fn valid(&self, release: Release) -> Result<bool> {
         for path in [
             Path::new(CONTROL).to_owned(),
             Path::new(CONTROL).join("tools"),
@@ -37,8 +37,8 @@ impl ToolFiles for LinuxToolFiles {
             return Ok(false);
         }
         for (name, digest) in [
-            ("firecracker", FIRECRACKER_SHA256),
-            ("jailer", JAILER_SHA256),
+            ("firecracker", release.firecracker.sha256),
+            ("jailer", release.jailer.sha256),
         ] {
             let path = tools().join(name);
             let Some(metadata) = metadata(&path)? else {

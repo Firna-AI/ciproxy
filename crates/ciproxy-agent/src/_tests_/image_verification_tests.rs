@@ -11,6 +11,7 @@ use crate::error::Error;
 use crate::image_artifact::PendingImage;
 use crate::image_fixtures::{digest, image, pending};
 use crate::image_verification::{BundleMembers, DownloadDigest, ImageMember};
+use crate::linux_architecture::LinuxArchitecture;
 
 #[test]
 fn only_the_complete_expected_download_passes_checksum_verification() {
@@ -51,18 +52,18 @@ fn bundle_members_cannot_write_paths_or_follow_links() {
     ] {
         assert!(
             matches!(
-                ImageMember::parse(Path::new(path), regular),
+                ImageMember::parse(Path::new(path), regular, LinuxArchitecture::X64),
                 Err(Error::ImageLayout)
             ),
             "{path}"
         );
     }
     assert_eq!(
-        ImageMember::parse(Path::new("vmlinux"), true).unwrap(),
-        ImageMember::Kernel
+        ImageMember::parse(Path::new("vmlinux"), true, LinuxArchitecture::X64).unwrap(),
+        ImageMember::Kernel("vmlinux")
     );
     assert_eq!(
-        ImageMember::parse(Path::new("rootfs.ext4"), true).unwrap(),
+        ImageMember::parse(Path::new("rootfs.ext4"), true, LinuxArchitecture::X64).unwrap(),
         ImageMember::Rootfs
     );
 }
@@ -94,21 +95,21 @@ fn bundle_completion_requires_both_non_empty_members_exactly_once() {
             ("rootfs.ext4", true, 20),
         ],
     ] {
-        let mut count = BundleMembers::default();
+        let mut count = BundleMembers::new(LinuxArchitecture::X64);
         for (path, regular, bytes) in members {
             let _ = count.record(Path::new(path), regular, bytes);
         }
         let checked = digest(b"abc").finish(&image(), pending()).unwrap();
         assert!(matches!(count.finish(checked), Err(Error::ImageLayout)));
     }
-    let mut count = BundleMembers::default();
+    let mut count = BundleMembers::new(LinuxArchitecture::X64);
     count.record(Path::new("vmlinux"), true, 8).unwrap();
     count.record(Path::new("rootfs.ext4"), true, 20).unwrap();
     let checked = digest(b"abc").finish(&image(), pending()).unwrap();
     assert_eq!(count.finish(checked).unwrap().metadata().image_id.0, "new");
     let mut wrong = image();
     wrong.root_disk_bytes = 21;
-    let mut count = BundleMembers::default();
+    let mut count = BundleMembers::new(LinuxArchitecture::X64);
     count.record(Path::new("vmlinux"), true, 8).unwrap();
     count.record(Path::new("rootfs.ext4"), true, 20).unwrap();
     let checked = digest(b"abc").finish(&wrong, pending()).unwrap();
@@ -120,7 +121,7 @@ fn bundle_completion_requires_both_non_empty_members_exactly_once() {
 
 #[test]
 fn released_bundle_metadata_is_accepted_without_allowing_other_members() {
-    let mut members = BundleMembers::default();
+    let mut members = BundleMembers::new(LinuxArchitecture::X64);
     for name in [
         "rootfs.ext4",
         "vmlinux",
@@ -146,5 +147,26 @@ fn released_bundle_metadata_is_accepted_without_allowing_other_members() {
     assert_eq!(
         members.finish(checked).unwrap().metadata().image_id.0,
         "new"
+    );
+}
+
+#[test]
+fn arm64_bundles_require_the_image_kernel_member() {
+    let mut wrong = BundleMembers::new(LinuxArchitecture::Arm64);
+    assert!(matches!(
+        wrong.record(Path::new("vmlinux"), true, 8),
+        Err(Error::ImageLayout)
+    ));
+
+    let mut arm64 = BundleMembers::new(LinuxArchitecture::Arm64);
+    let kernel = arm64.record(Path::new("Image"), true, 8).unwrap();
+    assert_eq!(kernel.name(), "Image");
+    arm64.record(Path::new("rootfs.ext4"), true, 20).unwrap();
+    let mut image = image();
+    image.platform = Platform::LinuxArm64;
+    let checked = digest(b"abc").finish(&image, pending()).unwrap();
+    assert_eq!(
+        arm64.finish(checked).unwrap().metadata().root_disk_bytes,
+        20
     );
 }

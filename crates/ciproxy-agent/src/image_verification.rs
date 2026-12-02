@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
 use crate::image_artifact::PendingImage;
+use crate::linux_architecture::LinuxArchitecture;
 
 /// Proof that the complete download matched its authenticated metadata.
 #[derive(Debug)]
@@ -78,8 +79,8 @@ impl DownloadDigest {
     }
 }
 
-#[derive(Default)]
 pub(crate) struct BundleMembers {
+    architecture: LinuxArchitecture,
     kernel: bool,
     rootfs: bool,
     rootfs_bytes: u64,
@@ -88,8 +89,20 @@ pub(crate) struct BundleMembers {
 }
 
 impl BundleMembers {
+    /// Check a bundle against the kernel name of its target architecture.
+    pub(crate) fn new(architecture: LinuxArchitecture) -> Self {
+        Self {
+            architecture,
+            kernel: false,
+            rootfs: false,
+            rootfs_bytes: 0,
+            invalid: false,
+            metadata: HashSet::new(),
+        }
+    }
+
     pub(crate) fn record(&mut self, path: &Path, regular: bool, bytes: u64) -> Result<ImageMember> {
-        let member = match ImageMember::parse(path, regular) {
+        let member = match ImageMember::parse(path, regular, self.architecture) {
             Ok(member) => member,
             Err(error) => {
                 self.invalid = true;
@@ -97,7 +110,7 @@ impl BundleMembers {
             }
         };
         let seen = match member {
-            ImageMember::Kernel => &mut self.kernel,
+            ImageMember::Kernel(_) => &mut self.kernel,
             ImageMember::Rootfs => &mut self.rootfs,
             ImageMember::Metadata(name) => {
                 if bytes == 0 || !self.metadata.insert(name) {
@@ -131,18 +144,19 @@ impl BundleMembers {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ImageMember {
-    Kernel,
+    Kernel(&'static str),
     Rootfs,
     Metadata(&'static str),
 }
 
 impl ImageMember {
-    pub(crate) fn parse(path: &Path, regular: bool) -> Result<Self> {
+    fn parse(path: &Path, regular: bool, architecture: LinuxArchitecture) -> Result<Self> {
         if !regular {
             return Err(Error::ImageLayout);
         }
+        let kernel_file = architecture.kernel_file();
         match path.to_str() {
-            Some("vmlinux") => Ok(Self::Kernel),
+            Some(name) if name == kernel_file => Ok(Self::Kernel(kernel_file)),
             Some("rootfs.ext4") => Ok(Self::Rootfs),
             Some("upstream-software.json") => Ok(Self::Metadata("upstream-software.json")),
             Some("software-report.json") => Ok(Self::Metadata("software-report.json")),
@@ -155,7 +169,7 @@ impl ImageMember {
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Kernel => "vmlinux",
+            Self::Kernel(name) => name,
             Self::Rootfs => "rootfs.ext4",
             Self::Metadata(name) => name,
         }
