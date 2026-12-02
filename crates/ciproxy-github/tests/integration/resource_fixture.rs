@@ -137,6 +137,8 @@ impl ScaleSetApi for Resources {
             "ciproxy" => self.base_id.load(Ordering::SeqCst),
             "ciproxy-medium" => 59,
             "ciproxy-large" => 61,
+            "ciproxy-arm64" => 63,
+            "ciproxy-arm64-medium" => 65,
             "ciproxy-macos" => 67,
             "ciproxy-macos-medium" => 71,
             _ => return Err(Error::AccessUnavailable(422)),

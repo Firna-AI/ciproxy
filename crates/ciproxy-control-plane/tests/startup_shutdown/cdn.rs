@@ -51,6 +51,17 @@ pub(super) fn released() -> Router {
         )
 }
 
+/// Serve the x64 release and refuse the configured arm64 manifest.
+pub(super) fn released_with_forbidden_arm64() -> (Router, Arc<Mutex<Vec<String>>>) {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let observed = requests.clone();
+    let routes = released().fallback(move |OriginalUri(uri): OriginalUri| {
+        observed.lock().unwrap().push(uri.path().to_owned());
+        async { StatusCode::FORBIDDEN }
+    });
+    (routes, requests)
+}
+
 /// A macOS store that refuses each read and records it.
 pub(super) fn forbidden_macos() -> (Router, Arc<Mutex<Vec<String>>>) {
     let requests = Arc::new(Mutex::new(Vec::new()));

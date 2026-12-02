@@ -109,6 +109,8 @@ Boat sessions, connection grants, deliveries, dispatch, callbacks, and costs.
 BoatRuntimeStore keeps credential-free Boat registration identities.
 The runtime saves each identity before the GitHub JIT request.
 A save requires current organization, label, scale-set, and Boat authority.
+Boat must serve the platform of the label for both runner intent and
+delivery authority.
 Its durable snapshot read needs no provider access or overflow session.
 
 The gateway queries atomically register a machine and its hashed credential.

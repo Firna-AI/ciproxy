@@ -14843,7 +14843,7 @@
         "properties": {
           "allow_boat": {
             "type": "boolean",
-            "description": "Whether Boat may run this label. Always false for a macOS label."
+            "description": "Whether Boat may run this label. Always false if Boat does not serve its platform."
           },
           "allow_machines": {
             "type": "boolean",
@@ -14874,7 +14874,7 @@
           },
           "when_nothing_fits": {
             "$ref": "#/components/schemas/NothingFits",
-            "description": "What happens when neither destination fits. Always `wait` for a macOS label."
+            "description": "What happens when neither destination fits. Always `wait` if Boat does not serve\nthe label's platform."
           }
         }
       },
@@ -16896,11 +16896,19 @@
           "name",
           "organizations",
           "labels",
+          "boat_platforms",
           "open_requests",
           "can_add_organization",
           "new_organization_requires_upgrade"
         ],
         "properties": {
+          "boat_platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Platform"
+            },
+            "description": "Platforms whose labels may use Boat, in product order.\nLabels of other platforms have no Boat switch or \"When nothing fits\" choice."
+          },
           "can_add_organization": {
             "type": "boolean",
             "description": "Whether the current Admin may start Add, including an inactive link."

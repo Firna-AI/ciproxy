@@ -36,6 +36,14 @@ impl Fixture {
         fixture
     }
 
+    /// Supply the x64 release and a CDN route that refuses the arm64 read.
+    pub(crate) async fn serving_with_forbidden_arm64() -> (Self, Arc<Mutex<Vec<String>>>) {
+        let (routes, requests) = cdn::released_with_forbidden_arm64();
+        let fixture = Self::new(routes).await;
+        secrets::serving(&fixture.directory).await;
+        (fixture, requests)
+    }
+
     /// Serve as above, with the macOS settings set and a store that refuses reads.
     pub(crate) async fn serving_with_forbidden_macos() -> (Self, Arc<Mutex<Vec<String>>>) {
         let (routes, requests) = cdn::forbidden_macos();
@@ -70,12 +78,18 @@ impl Fixture {
     /// The bound proxy socket never listens. It reserves its port and refuses
     /// HTTPS connections, so GitHub clients cannot use the public network.
     pub(crate) fn spawn(&self, database_url: &str) -> Child {
+        self.spawn_with_arm64(database_url, None)
+    }
+
+    /// Run the executable with the optional arm64 manifest setting.
+    pub(crate) fn spawn_with_arm64(&self, database_url: &str, arm64: Option<&str>) -> Child {
         process::spawn(
             &self.directory,
             self.origin,
             self.proxy.local_addr().unwrap(),
             database_url,
             self.macos,
+            arm64,
         )
     }
 }

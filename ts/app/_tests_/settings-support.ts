@@ -149,6 +149,7 @@ export function settingsView(
   overrides: Partial<SettingsView> = {},
 ): SettingsView {
   return {
+    boat_platforms: ["linux_x64"],
     can_add_organization: true,
     new_organization_requires_upgrade: false,
     labels: [

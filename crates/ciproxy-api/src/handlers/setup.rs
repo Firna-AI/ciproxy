@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use axum::extract::{Path, State};
 use axum::{Extension, Json};
+use ciproxy_protocol::platform::Platform;
 use ciproxy_store_interface::github::DemandPhase;
 use ciproxy_store_interface::runners::RunnerPlace;
+use strum::VariantArray;
 
 use crate::access::Principal;
 use crate::error::{Error, Result};
@@ -133,6 +135,11 @@ pub(crate) async fn settings(
     Ok(Json(SettingsView {
         name: workspace.name,
         organizations,
+        boat_platforms: Platform::VARIANTS
+            .iter()
+            .copied()
+            .filter(|platform| platform.boat_serves())
+            .collect(),
         labels: labels::read(
             &state,
             workspace_id,

@@ -41,6 +41,12 @@ async fn requester_creates_named_workspace_with_atomic_defaults_and_private_grou
             .some_call(matching!("ciproxy-large", 47, None, _))
             .returns(Ok(61)),
         ScaleSetApiMock::ensure
+            .some_call(matching!("ciproxy-arm64", 47, None, _))
+            .returns(Ok(63)),
+        ScaleSetApiMock::ensure
+            .some_call(matching!("ciproxy-arm64-medium", 47, None, _))
+            .returns(Ok(65)),
+        ScaleSetApiMock::ensure
             .some_call(matching!("ciproxy-macos", 47, None, _))
             .returns(Ok(67)),
         ScaleSetApiMock::ensure
@@ -70,8 +76,8 @@ async fn requester_creates_named_workspace_with_atomic_defaults_and_private_grou
             .some_call(matching!(_))
             .answers_arc(Arc::new(move |_, registration| {
                 assert_eq!(registration.workspace.unwrap().name, "customer");
-                assert_eq!(registration.organization, installed());
                 assert_eq!(registration.defaults, labels());
+                assert_eq!(registration.organization, installed());
                 assert_eq!(registration.initial_admin, 41);
                 let GithubLifecycleTarget::Active(prepared) = registration.target else {
                     panic!("active preparation");
@@ -138,19 +144,21 @@ async fn requester_creates_named_workspace_with_atomic_defaults_and_private_grou
     assert_eq!(
         created,
         vec![
-            (id(7), id(2), 53, 47),
-            (id(7), id(3), 59, 47),
-            (id(7), id(4), 61, 47),
-            (id(7), id(5), 67, 47),
-            (id(7), id(6), 71, 47)
+            (id(9), id(2), 53, 47),
+            (id(9), id(3), 59, 47),
+            (id(9), id(4), 61, 47),
+            (id(9), id(5), 63, 47),
+            (id(9), id(6), 65, 47),
+            (id(9), id(7), 67, 47),
+            (id(9), id(8), 71, 47)
         ]
     );
 }
 
-/// The new organization takes its ID after the five default labels.
+/// The new organization takes its ID after the seven default labels.
 fn installed() -> Organization {
     Organization {
-        id: id(7),
+        id: id(9),
         ..organization()
     }
 }

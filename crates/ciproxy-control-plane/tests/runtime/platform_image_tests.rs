@@ -31,8 +31,8 @@ fn release(platform: Platform, name: &str) -> ImageDownload {
     }
 }
 
-/// Run one tick with a Linux machine and a Mac, and return each image fetch.
-async fn fetches(images: Vec<ImageOffer>) -> (Fixture, Uuid, Vec<(Uuid, ImageId, String)>) {
+/// Run one tick with a machine of each platform, and return each image fetch.
+async fn fetches(images: Vec<ImageOffer>) -> ([Uuid; 3], Vec<(Uuid, ImageId, String)>) {
     let mut fixture = Fixture::new();
     fixture
         .store
@@ -44,20 +44,24 @@ async fn fetches(images: Vec<ImageOffer>) -> (Fixture, Uuid, Vec<(Uuid, ImageId,
             Some(47),
         )
         .unwrap();
-    let mac = fixture.add_machine_on(Platform::MacosArm64);
-    let mut machine = fixture
-        .store
-        .machines(fixture.workspace)
-        .unwrap()
-        .into_iter()
-        .find(|machine| machine.id == mac)
-        .unwrap();
-    machine.draining = true;
-    machine.warm_runners = 0;
-    fixture
-        .store
-        .update_machine(fixture.workspace, &machine)
-        .unwrap();
+    let [arm64, mac] = [Platform::LinuxArm64, Platform::MacosArm64].map(|platform| {
+        let id = fixture.add_machine_on(platform);
+        let mut machine = fixture
+            .store
+            .machines(fixture.workspace)
+            .unwrap()
+            .into_iter()
+            .find(|machine| machine.id == id)
+            .unwrap();
+        machine.draining = true;
+        machine.warm_runners = 0;
+        fixture
+            .store
+            .update_machine(fixture.workspace, &machine)
+            .unwrap();
+        id
+    });
+    let machines = [fixture.machine, arm64, mac];
     let sent = Arc::new(Mutex::new(Vec::new()));
     let observed = sent.clone();
     let gateway = Arc::new(Unimock::new(
@@ -88,8 +92,8 @@ async fn fetches(images: Vec<ImageOffer>) -> (Fixture, Uuid, Vec<(Uuid, ImageId,
     );
     runtime.settled_tick().await.unwrap();
     let mut fetched = sent.lock().unwrap().clone();
-    fetched.sort_by_key(|(machine, _, _)| *machine != fixture.machine);
-    (fixture, mac, fetched)
+    fetched.sort_by_key(|(machine, _, _)| machines.iter().position(|id| id == machine));
+    (machines, fetched)
 }
 
 /// The released image of each machine, with no signature.
@@ -105,38 +109,41 @@ fn ids(fetched: Vec<(Uuid, ImageId, String)>) -> Vec<(Uuid, ImageId)> {
 }
 
 #[tokio::test]
-async fn a_mac_gets_the_macos_release_and_a_linux_machine_the_linux_release() {
-    let (fixture, mac, fetched) = fetches(unsigned(vec![
-        release(Platform::LinuxX64, "linux-release"),
-        release(Platform::MacosArm64, "macos-release"),
-    ]))
-    .await;
+async fn each_machine_gets_the_release_of_its_platform() {
+    let ([x64, arm64, mac], fetched) = fetches(unsigned(releases().to_vec())).await;
     assert_eq!(
         ids(fetched),
         vec![
-            (fixture.machine, ImageId("linux-release".to_owned())),
+            (x64, ImageId("linux-release".to_owned())),
+            (arm64, ImageId("arm64-release".to_owned())),
             (mac, ImageId("macos-release".to_owned())),
         ]
     );
 }
 
 #[tokio::test]
-async fn a_mac_gets_no_image_while_only_a_linux_release_exists() {
-    let (fixture, _, fetched) =
-        fetches(unsigned(vec![release(Platform::LinuxX64, "linux-release")])).await;
-    assert_eq!(
-        ids(fetched),
-        vec![(fixture.machine, ImageId("linux-release".to_owned()))]
-    );
+async fn machines_get_no_image_while_their_platform_has_no_release() {
+    for (platform, name, index) in [
+        (Platform::LinuxX64, "linux-release", 0),
+        (Platform::LinuxArm64, "arm64-release", 1),
+    ] {
+        let (machines, fetched) = fetches(unsigned(vec![release(platform, name)])).await;
+        assert_eq!(
+            ids(fetched),
+            vec![(machines[index], ImageId(name.to_owned()))],
+            "{platform:?}"
+        );
+    }
 }
 
 fn cdn() -> Arc<CdnSigning> {
     Arc::new(CdnSigning::new("test-key".to_owned(), "AAECAwQFBgcICQoLDA0ODw==").unwrap())
 }
 
-fn both_releases() -> [ImageDownload; 2] {
+fn releases() -> [ImageDownload; 3] {
     [
         release(Platform::LinuxX64, "linux-release"),
+        release(Platform::LinuxArm64, "arm64-release"),
         release(Platform::MacosArm64, "macos-release"),
     ]
 }
@@ -154,22 +161,26 @@ async fn each_fetch_image_url_carries_the_signature_of_its_own_release() {
         linux: cdn(),
         macos: macos.download_signing(),
     };
-    let (fixture, mac, fetched) = fetches(signing.offers(&both_releases())).await;
+    let (machines, fetched) = fetches(signing.offers(&releases())).await;
     assert_eq!(
         fetched
             .iter()
             .map(|(machine, _, _)| *machine)
             .collect::<Vec<_>>(),
-        vec![fixture.machine, mac]
+        machines
     );
-    let linux = &fetched[0].2;
-    assert!(
-        linux.starts_with(
-            "https://images.example/linux-release.tar?Expires=1793887200&KeyName=test-key&Signature="
-        ) && !linux.contains("X-Amz-"),
-        "{linux}"
-    );
-    let (unsigned, signature) = fetched[1].2.split_once("&X-Amz-Signature=").unwrap();
+    for ((_, _, actual), expected) in fetched.iter().zip([
+        "https://images.example/linux-release.tar",
+        "https://images.example/arm64-release.tar",
+    ]) {
+        let (url, signature) = actual.split_once("&Signature=").unwrap();
+        assert_eq!(
+            url,
+            format!("{expected}?Expires=1793887200&KeyName=test-key")
+        );
+        assert_eq!(signature.len(), 28);
+    }
+    let (unsigned, signature) = fetched[2].2.split_once("&X-Amz-Signature=").unwrap();
     assert_eq!(
         unsigned,
         "https://images.example/macos-release.tar?X-Amz-Algorithm=AWS4-HMAC-SHA256\
@@ -185,9 +196,12 @@ async fn a_macos_release_without_its_r2_signer_is_never_sent_unsigned() {
         linux: cdn(),
         macos: None,
     };
-    let (fixture, _, fetched) = fetches(signing.offers(&both_releases())).await;
+    let ([x64, arm64, _], fetched) = fetches(signing.offers(&releases())).await;
     assert_eq!(
         ids(fetched),
-        vec![(fixture.machine, ImageId("linux-release".to_owned()))]
+        vec![
+            (x64, ImageId("linux-release".to_owned())),
+            (arm64, ImageId("arm64-release".to_owned())),
+        ]
     );
 }

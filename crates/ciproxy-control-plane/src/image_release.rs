@@ -49,8 +49,7 @@ pub trait ImageReleases: Send + Sync {
 
 /// Reads one pinned release of one platform under a URL prefix.
 ///
-/// The Linux release uses the CDN key and the `firecracker` artifact. The
-/// macOS release uses a presigned R2 URL and the `macos` artifact.
+/// Linux releases use the CDN key. A macOS release uses a presigned R2 URL.
 pub struct SignedReleases {
     /// Redirect-disabled hosted HTTP client.
     pub http: Client,
@@ -62,8 +61,9 @@ pub struct SignedReleases {
     pub signing: Arc<dyn ImageSigning>,
     /// Trusted receipt time for bounded URL signatures.
     pub clock: Arc<dyn Runtime>,
-    /// The platform of the VMs that start from this release. It selects the
-    /// archive in `downloads.json`: `firecracker` for Linux, `macos` for macOS.
+    /// The platform selects the archive entry in `downloads.json`.
+    /// Linux x64 uses `firecracker`, Linux arm64 uses `firecracker_arm64`,
+    /// and macOS uses `macos`.
     pub platform: Platform,
 }
 
@@ -72,11 +72,17 @@ struct Manifest {
     image_id: ImageId,
     root_disk_bytes: u64,
 }
-/// The typed Linux form refuses a second `firecracker` entry, as it always did.
+/// The typed Linux x64 form requires one `firecracker` entry.
 #[derive(Deserialize)]
 struct LinuxDownloads {
     firecracker: Artifact,
 }
+/// The typed Linux arm64 form requires one `firecracker_arm64` entry.
+#[derive(Deserialize)]
+struct Arm64Downloads {
+    firecracker_arm64: Artifact,
+}
+
 #[derive(Deserialize)]
 struct Artifact {
     file: String,
@@ -137,7 +143,7 @@ impl ImageReleases for SignedReleases {
         let path = format!("{directory}/downloads.json");
         let artifact = match self.platform {
             Platform::LinuxX64 => self.read::<LinuxDownloads>(&path).await?.firecracker,
-            Platform::LinuxArm64 => return Err(Error::MissingArtifact("linux_arm64")),
+            Platform::LinuxArm64 => self.read::<Arm64Downloads>(&path).await?.firecracker_arm64,
             Platform::MacosArm64 => {
                 // Other keys stay unread, so one bad entry cannot hide this artifact.
                 let mut downloads: HashMap<String, serde_json::Value> = self.read(&path).await?;

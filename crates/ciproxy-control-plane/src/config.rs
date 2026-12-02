@@ -52,7 +52,9 @@ pub struct Config {
     pub images: Vec<ImageDownload>,
     /// Immutable published manifest path under IMAGE_URL_PREFIX.
     pub image_manifest_path: String,
-    /// Exact released filesystem bytes from the same operator manifest.
+    /// Optional Linux arm64 manifest path under IMAGE_URL_PREFIX.
+    pub arm64_image_manifest_path: Option<String>,
+    /// Exact released filesystem bytes from the Linux x64 manifest.
     pub image_disk_bytes: u64,
     /// Optional settings of the macOS release in the private R2 store.
     pub macos_images: MacosImageSettings,
@@ -84,6 +86,10 @@ impl Config {
             images: Vec::new(),
             image_disk_bytes: 0,
             image_manifest_path: required("JOB_IMAGE_MANIFEST_PATH")?,
+            arm64_image_manifest_path: env::var("ARM64_IMAGE_MANIFEST_PATH")
+                .ok()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty()),
             macos_images: MacosImageSettings::from_env(),
             comparison_prices: comparison_prices::configured()?,
         })

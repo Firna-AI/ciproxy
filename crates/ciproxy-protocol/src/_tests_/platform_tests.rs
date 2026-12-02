@@ -1,8 +1,22 @@
 //! Wire values, VM limits, and Boat support of each platform.
 
 use serde_json::json;
+use strum::VariantArray;
 
 use crate::platform::{MACOS_VM_LIMIT, Platform, Virtualization};
+
+#[test]
+fn platform_variants_follow_product_order() {
+    assert!(
+        Platform::VARIANTS.iter().copied().eq([
+            Platform::LinuxX64,
+            Platform::LinuxArm64,
+            Platform::MacosArm64,
+        ]),
+        "{:?}",
+        Platform::VARIANTS
+    );
+}
 
 #[test]
 fn platforms_use_snake_case_wire_values() {

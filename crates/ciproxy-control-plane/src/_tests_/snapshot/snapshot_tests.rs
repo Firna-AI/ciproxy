@@ -2,6 +2,7 @@
 
 use ciproxy_agent::root_sizing::RootSizing;
 use ciproxy_protocol::identifiers::{ImageId, OrganizationId};
+use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::statistics::Statistics;
 use ciproxy_scaler::actions::{Action, StartReason};
 use ciproxy_scaler::decision::decide;
@@ -122,8 +123,20 @@ fn docker_statistics_keep_gross_disk_separate_and_block_starts_until_measured() 
 
 #[test]
 fn warm_history_uses_only_default_label_jobs_in_the_last_day() {
+    for (platform, label) in [
+        (Platform::LinuxX64, "ciproxy"),
+        (Platform::LinuxArm64, "ciproxy-arm64"),
+    ] {
+        assert_default_label_history(platform, label);
+    }
+}
+
+fn assert_default_label_history(platform: Platform, label: &str) {
     let mut input = input();
     input.organizations.push(organization(6));
+    input.machines[0].machine.platform = platform;
+    input.labels[0].platform = platform;
+    input.labels[0].name = label.to_owned();
     input.machines[0]
         .report
         .as_mut()
@@ -155,7 +168,8 @@ fn warm_history_uses_only_default_label_jobs_in_the_last_day() {
         vec![
             OrganizationId(input.organizations[1].id.to_string()),
             OrganizationId(input.organizations[1].id.to_string())
-        ]
+        ],
+        "{platform:?}"
     );
 }
 

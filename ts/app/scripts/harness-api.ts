@@ -244,6 +244,7 @@ export async function serveApi(
     send(200, {
       name: "Northstar",
       labels: current.setup.labels,
+      boat_platforms: ["linux_x64"],
       organizations: current.setup.organizations,
       open_requests: 0,
       can_add_organization: true,

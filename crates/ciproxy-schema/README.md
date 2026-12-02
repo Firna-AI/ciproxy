@@ -14,6 +14,9 @@ Keep database rows inside the store implementation.
 ## What This Crate Does
 
 Embeds ordered forward and reverse SQL migrations.
+The platform checks on labels and machines allow `linux_x64`,
+`linux_arm64`, and `macos_arm64`. The Linux arm64 migration can roll back
+only after both tables have no Linux arm64 rows.
 Defines workspaces as the customer tenant.
 Workspaces own labels, machines, tokens, settings, and Boat key versions.
 Each GitHub organization has at most one current workspace registration.

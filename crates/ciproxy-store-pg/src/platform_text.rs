@@ -2,6 +2,7 @@
 
 use ciproxy_protocol::platform::{Platform, Virtualization};
 use ciproxy_store_interface::error::{Error, Result};
+use strum::VariantArray;
 
 /// The stored text of a platform, equal to its wire value.
 pub(crate) fn platform_text(platform: Platform) -> &'static str {
@@ -14,11 +15,23 @@ pub(crate) fn platform_text(platform: Platform) -> &'static str {
 
 /// Read a stored platform, which a check constraint keeps to known values.
 pub(crate) fn parse_platform(text: &str) -> Result<Platform> {
-    match text {
-        "linux_x64" => Ok(Platform::LinuxX64),
-        "macos_arm64" => Ok(Platform::MacosArm64),
-        _ => Err(Error::InvalidValue),
-    }
+    Platform::VARIANTS
+        .iter()
+        .copied()
+        .find(|platform| platform_text(*platform) == text)
+        .ok_or(Error::InvalidValue)
+}
+
+/// The stored texts of the platforms that `Platform::boat_serves` allows.
+///
+/// The Boat queries bind them, so a label of another platform never uses Boat.
+pub(crate) fn boat_platform_texts() -> Vec<&'static str> {
+    Platform::VARIANTS
+        .iter()
+        .copied()
+        .filter(|platform| platform.boat_serves())
+        .map(platform_text)
+        .collect()
 }
 
 /// The stored text of a virtualization state, equal to its wire value.

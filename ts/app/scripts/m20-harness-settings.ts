@@ -39,6 +39,7 @@ export async function settingsReply(
   const method = request.method ?? "GET";
   if (route === "settings" && method === "GET") {
     const body: Schemas["SettingsView"] = {
+      boat_platforms: ["linux_x64"],
       name: state.session.workspaces[0]?.name ?? "Northstar",
       labels: state.labels,
       organizations: state.organizations,

@@ -32,6 +32,65 @@ impl Write for Capture {
 }
 
 #[tokio::test]
+async fn arm64_manifest_reads_only_the_firecracker_arm64_archive() {
+    let x64 = r#""firecracker":{"file":"x64.tar.zst","sha256":"x64-checksum","size_bytes":100}"#;
+    let arm64 =
+        r#""firecracker_arm64":{"file":"arm64.tar.zst","sha256":"arm-checksum","size_bytes":200}"#;
+    let routes = Router::new()
+        .route(
+            "/images/{release}/manifest.json",
+            get(|| async { r#"{"image_id":"fixture","root_disk_bytes":62008590336}"# }),
+        )
+        .route(
+            "/images/arm64/downloads.json",
+            get(move || async move { format!("{{{x64},{arm64}}}") }),
+        )
+        .route(
+            "/images/x64/downloads.json",
+            get(move || async move { format!("{{{x64}}}") }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+    let mut releases = SignedReleases {
+        http: loopback::client().build().unwrap(),
+        prefix: format!("http://{address}/images"),
+        manifest_path: "arm64/manifest.json".to_owned(),
+        signing: Arc::new(
+            CdnSigning::new("test-image-key".to_owned(), "AAECAwQFBgcICQoLDA0ODw==").unwrap(),
+        ),
+        clock: Arc::new(Unimock::new(
+            RuntimeMock::now.each_call(matching!()).returns(
+                "2026-11-05T12:00:00Z"
+                    .parse::<chrono::DateTime<chrono::Utc>>()
+                    .unwrap(),
+            ),
+        )),
+        platform: Platform::LinuxArm64,
+    };
+    let release = releases.current().await;
+    assert!(release.is_ok(), "{:?}", release.as_ref().err());
+    let release = release.unwrap();
+    assert_eq!(release.download.platform, Platform::LinuxArm64);
+    assert_eq!(release.download.sha256, "arm-checksum");
+    assert_eq!(release.download.size_bytes, 200);
+    assert_eq!(
+        release.download.download_url.expose_secret(),
+        format!("http://{address}/images/arm64/arm64.tar.zst")
+    );
+
+    releases.manifest_path = "x64/manifest.json".to_owned();
+    let wrong = releases.current().await;
+    assert!(
+        matches!(wrong, Err(Error::Internal(_))),
+        "{:?}",
+        wrong.err()
+    );
+    server.abort();
+    let _ = server.await;
+}
+
+#[tokio::test]
 async fn signed_manifest_and_bundle_metadata_reads_keep_credentials_out_of_trace_logs() {
     let captured = Arc::new(Mutex::new(Vec::new()));
     let writer = Capture(captured.clone());

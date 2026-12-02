@@ -97,7 +97,10 @@ fn claim(plan: &mut Plan, runner: &Runner, job: &WaitingJob) -> bool {
 pub(crate) fn retire_unneeded(snapshot: &Snapshot, plan: &mut Plan) {
     for machine in &snapshot.machines {
         for runner in &machine.runners {
-            if idle(runner) && !warm_candidate(runner) && !plan.claimed.contains(&runner.id) {
+            if idle(runner)
+                && !warm_candidate(machine, runner)
+                && !plan.claimed.contains(&runner.id)
+            {
                 plan.stop(runner, StopReason::NoWaitingJob);
             }
         }

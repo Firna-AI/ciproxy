@@ -24,6 +24,8 @@ destinations. It counts persisted starts before it adds capacity.
 It matches supply to demand by the exact registration target. That target
 contains the organization, label, binding row, and remote scale-set ID.
 An equal label name does not establish compatibility.
+Own capacity requires the label's platform. Boat capacity requires a
+platform that Boat serves.
 It tries free own capacity first. It starts eligible overflow
 after the configured wait. Without an eligible own machine, it can start
 Boat at once. It selects the cheapest fitting catalog size or uses the
@@ -55,9 +57,11 @@ One warm count caps each machine's shared allocation across organizations.
 Existing warm runners follow current targets on connected machines before
 new replenishment checks capacity. A larger image cannot suppress count or
 organization changes. Claimed runners keep queue priority.
-All compatible idle `ciproxy` runners count, including those started for
-queue demand. Waiting jobs have priority over warm starts. The scaler
-retires idle runners after label edits or organization removal. Running
+Idle runners of the machine's warm label count, including those started for
+queue demand. On Linux arm64 this label is `ciproxy-arm64`. The
+[warm runner rules](../../docs/protocol/job-routing.md#warm-runners) give
+the label for each platform. Waiting jobs have priority over warm starts.
+The scaler retires idle runners after label edits or organization removal. Running
 jobs retain their VM. Cleanup deletes only marked sandboxes with no job.
 
 A launched Boat runner that has taken no job by its

@@ -80,6 +80,9 @@ registration transaction.
 Gateway registration records the first machine registration time with the
 machine, credential, and report. Later contacts preserve it.
 Direct machine creation records its database transaction time.
+Labels and machines store the platform as its protocol text.
+Boat delivery and runner intent queries admit only platforms that
+`Platform::boat_serves` allows.
 
 The [GitHub job guide](github-jobs.md) gives job demand and timing writes.
 
@@ -285,7 +288,8 @@ CI starts the database for the existing workspace test phase.
 ### Related Docs
 
 - [Store interface](../ciproxy-store-interface/README.md) owns the API.
-- [Schema](../ciproxy-schema/README.md) owns migrations and table definitions.
+- [Schema](../ciproxy-schema/README.md) owns table definitions and
+  [`crates/ciproxy-schema/migrations`](../ciproxy-schema/migrations).
 - [Architecture](../../docs/architecture.md) gives the hosted boundaries.
 - [Security](../../docs/protocol/security.md) defines key custody.
 - [Isolation](../../docs/protocol/security-isolation.md#tenant-isolation)

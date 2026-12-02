@@ -105,9 +105,11 @@ is reused or purged. Only consumer acceptance permits deletion. A crash
 after acceptance can deliver the same snapshot again, so the consumer must
 be idempotent. Accepted snapshots leave the outbox at once.
 
-A first install atomically saves the workspace, its settings, its three
+A first install atomically saves the workspace, its settings, its seven
 default labels, its organization, prepared bindings, its lifecycle event,
 and a pending first-Admin assignment.
+The Linux arm64 defaults are `ciproxy-arm64` and `ciproxy-arm64-medium`.
+See [Default labels](../../docs/protocol/labels.md#default-labels).
 The Admin callback is idempotent. The store confirms it after delivery.
 Remote scale-set preparation succeeds before an activation transaction
 commits. Preparation failure commits no new activation or event. A replay

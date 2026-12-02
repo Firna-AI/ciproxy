@@ -13,11 +13,20 @@ use super::support::{Database, at, hash};
 #[test]
 fn keeps_the_platform_of_a_label_after_an_update() {
     let database = Database::new();
+    for (platform, name) in [
+        (Platform::MacosArm64, "ciproxy-macos"),
+        (Platform::LinuxArm64, "ciproxy-arm64"),
+    ] {
+        assert_label_round_trip(&database, platform, name);
+    }
+}
+
+fn assert_label_round_trip(database: &Database, platform: Platform, name: &str) {
     let workspace = database.workspace();
     let mut label = Label {
         id: Uuid::new_v4(),
-        name: "ciproxy-macos".to_owned(),
-        platform: Platform::MacosArm64,
+        name: name.to_owned(),
+        platform,
         size: VmSize {
             vcpus: 2,
             memory_gb: 8,
@@ -27,20 +36,36 @@ fn keeps_the_platform_of_a_label_after_an_update() {
         allow_boat: false,
         when_nothing_fits: WhenNothingFits::Wait,
     };
-    database.store.create_label(workspace.id, &label).unwrap();
+    let created = database.store.create_label(workspace.id, &label);
+    assert!(matches!(created, Ok(())), "{platform:?}: {created:?}");
     label.platform = Platform::LinuxX64;
     label.size.vcpus = 4;
     database.store.update_label(workspace.id, &label).unwrap();
-    let saved = database.store.labels(workspace.id).unwrap().remove(0);
-    assert_eq!(
-        (saved.platform, saved.size.vcpus),
-        (Platform::MacosArm64, 4)
+    let labels = database.store.labels(workspace.id);
+    assert!(
+        matches!(&labels, Ok(labels) if labels.len() == 1),
+        "{platform:?}: {labels:?}"
     );
+    let saved = labels.unwrap().remove(0);
+    assert_eq!((saved.platform, saved.size.vcpus), (platform, 4));
 }
 
 #[test]
 fn keeps_the_platform_of_registration_and_refuses_a_contact_with_another() {
     let database = Database::new();
+    for (platform, virtualization) in [
+        (Platform::MacosArm64, Virtualization::EntitlementMissing),
+        (Platform::LinuxArm64, Virtualization::Available),
+    ] {
+        assert_machine_round_trip(&database, platform, virtualization);
+    }
+}
+
+fn assert_machine_round_trip(
+    database: &Database,
+    platform: Platform,
+    virtualization: Virtualization,
+) {
     let workspace = database.workspace();
     let token_hash = hash();
     database
@@ -48,16 +73,45 @@ fn keeps_the_platform_of_registration_and_refuses_a_contact_with_another() {
         .issue_install_token(workspace.id, Uuid::new_v4(), &token_hash, at())
         .unwrap();
     let mut registration = registration(workspace.id, token_hash);
-    registration.contact.report.hardware.platform = Platform::MacosArm64;
-    registration.contact.report.hardware.virtualization = Virtualization::EntitlementMissing;
-    assert!(database.store.register_machine(&registration).unwrap());
-    let machine = database.store.machines(workspace.id).unwrap().remove(0);
+    registration.contact.report.hardware.platform = platform;
+    registration.contact.report.hardware.virtualization = virtualization;
+    let registered = database.store.register_machine(&registration);
+    assert!(
+        matches!(registered, Ok(true)),
+        "{platform:?}: {registered:?}"
+    );
+    let machines = database.store.machines(workspace.id);
+    assert!(
+        matches!(&machines, Ok(machines) if machines.len() == 1),
+        "{platform:?}: {machines:?}"
+    );
+    let machine = machines.unwrap().remove(0);
     assert_eq!(
         (machine.platform, machine.virtualization),
-        (Platform::MacosArm64, Virtualization::EntitlementMissing)
+        (platform, virtualization)
     );
 
-    let mut linux = registration.contact.clone();
+    let mut contact = Contact {
+        session_id: Uuid::new_v4(),
+        ..registration.contact.clone()
+    };
+    let connected = database
+        .store
+        .connect_machine(
+            workspace.id,
+            machine.id,
+            &registration.credential_hash,
+            &contact,
+        )
+        .unwrap();
+    assert_eq!(connected.map(|machine| machine.platform), Some(platform));
+    contact.report.hardware.processor = "updated processor".into();
+    database
+        .store
+        .record_contact(workspace.id, machine.id, &contact)
+        .unwrap();
+
+    let mut linux = contact.clone();
     linux.report.hardware.platform = Platform::LinuxX64;
     assert!(matches!(
         database
@@ -85,11 +139,11 @@ fn keeps_the_platform_of_registration_and_refuses_a_contact_with_another() {
         .update_machine(workspace.id, &changed)
         .unwrap();
     let saved = database.store.machines(workspace.id).unwrap().remove(0);
-    assert_eq!(saved.platform, Platform::MacosArm64);
+    assert_eq!(saved.platform, platform);
     let report = database.store.machine_snapshots(workspace.id).unwrap()[0]
         .report
         .clone()
         .unwrap()
         .report;
-    assert_eq!(report.hardware.platform, Platform::MacosArm64);
+    assert_eq!(report.hardware, contact.report.hardware);
 }

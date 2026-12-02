@@ -189,11 +189,15 @@ impl AppService {
         Ok(InstallationOutcome::Organization(organization))
     }
 
+    /// Give a new workspace its labels in product order and allow Boat on
+    /// the platforms it serves.
     fn default_labels(&self) -> Vec<Label> {
         [
             ("ciproxy", Platform::LinuxX64, 2, 8, 20),
             ("ciproxy-medium", Platform::LinuxX64, 4, 16, 20),
             ("ciproxy-large", Platform::LinuxX64, 8, 32, 60),
+            ("ciproxy-arm64", Platform::LinuxArm64, 2, 8, 20),
+            ("ciproxy-arm64-medium", Platform::LinuxArm64, 4, 16, 20),
             ("ciproxy-macos", Platform::MacosArm64, 2, 8, 20),
             ("ciproxy-macos-medium", Platform::MacosArm64, 4, 16, 20),
         ]
@@ -208,8 +212,7 @@ impl AppService {
                 disk_gb,
             },
             allow_machines: true,
-            // A macOS label never uses Boat, as labels.md says.
-            allow_boat: platform == Platform::LinuxX64,
+            allow_boat: platform.boat_serves(),
             when_nothing_fits: WhenNothingFits::Wait,
         })
         .collect()

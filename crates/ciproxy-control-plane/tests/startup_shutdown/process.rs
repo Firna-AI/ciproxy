@@ -19,6 +19,7 @@ pub(super) fn spawn(
     proxy: SocketAddr,
     database_url: &str,
     macos: Option<SocketAddr>,
+    arm64: Option<&str>,
 ) -> Child {
     let macos_settings = macos.map(|store| {
         [
@@ -69,6 +70,7 @@ pub(super) fn spawn(
             ("LC_ALL", "C".to_owned()),
         ])
         .envs(macos_settings.into_iter().flatten())
+        .envs(arm64.map(|path| ("ARM64_IMAGE_MANIFEST_PATH", path)))
         .env("SECRETS_DIRECTORY", directory)
         .stdout(Stdio::null())
         .stderr(Stdio::null())

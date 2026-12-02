@@ -10,7 +10,19 @@ pub const MACOS_VM_LIMIT: u64 = 2;
 /// A label, a machine, an image, and a job VM each have one platform. A job
 /// VM runs only on a machine, and from an image, of the label's platform.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Deserialize,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Platform {
     /// Linux on x64, with Firecracker VMs over KVM.

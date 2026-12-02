@@ -136,6 +136,11 @@ and `JOB_IMAGE_MANIFEST_PATH`.
 [overflow guide](overflow.md#configuration) gives its rules. Deploy reads it
 from a Secret Manager secret, as
 [Boat setup](../../deploy/runtime.md#boat-shared-snapshot) says.
+`ARM64_IMAGE_MANIFEST_PATH` is an optional release path under
+`IMAGE_URL_PREFIX`. The CDN signer authorizes reads. The release's
+`downloads.json` must contain the `firecracker_arm64` archive entry.
+An unset or empty path leaves arm64 images off. A failed read leaves
+arm64 images off and startup continues.
 The optional settings `MACOS_IMAGE_URL_PREFIX`, `MACOS_IMAGE_MANIFEST_PATH`,
 and `R2_IMAGES_KEY` turn on the macOS image.
 [macOS image setup](../../deploy/runtime.md#macos-images) gives where each

@@ -2,7 +2,6 @@
 
 use ciproxy_agent::root_sizing::RootFit;
 use ciproxy_gateway::types::{MachineView, Presence};
-use ciproxy_protocol::platform::Platform;
 use ciproxy_protocol::resources::{GIGABYTE, Resources, VmSize};
 use ciproxy_store_interface::labels::{Label, WhenNothingFits};
 use uuid::Uuid;
@@ -17,8 +16,7 @@ pub(super) fn stored(id: Uuid, input: LabelInput) -> Result<Label> {
     if input.vcpus < 1 || input.memory_gb < 1 || input.disk_gb < 1 {
         return Err(Error::InvalidInput);
     }
-    // A macOS label never uses Boat, because cloud Macs bill 24 hours at minimum.
-    if input.platform != Platform::LinuxX64
+    if !input.platform.boat_serves()
         && (input.allow_boat || !matches!(input.when_nothing_fits, NothingFits::Wait))
     {
         return Err(Error::InvalidInput);

@@ -15,6 +15,32 @@ use self::startup_shutdown::sockets::bound_address;
 mod startup_shutdown;
 
 #[tokio::test]
+async fn absent_empty_or_refused_arm64_release_leaves_the_executable_ready() {
+    let database = Database::new();
+    let (fixture, requests) = Fixture::serving_with_forbidden_arm64().await;
+    let cases: [(Option<&str>, &[&str]); 3] = [
+        (None, &[]),
+        (Some(""), &[]),
+        (
+            Some("arm64/manifest.json"),
+            &["/images/arm64/manifest.json"],
+        ),
+    ];
+    for (path, expected_reads) in cases {
+        let mut child = fixture.spawn_with_arm64(&database.url, path);
+        let address = bound_address(&mut child).await;
+        assert_eq!(
+            wait_until_ready(address).await,
+            Some(StatusCode::OK),
+            "{path:?}"
+        );
+        assert_eq!(&*requests.lock().unwrap(), expected_reads, "{path:?}");
+        assert_eq!(terminate(&child).await.code(), Some(0));
+        assert_eq!(exit_code(&mut child).await, Some(0));
+    }
+}
+
+#[tokio::test]
 async fn sigterm_cancels_pending_image_discovery_and_exits_cleanly() {
     let (fixture, entered) = Fixture::pending().await;
     let mut child = fixture.spawn("postgresql://127.0.0.1/unused");

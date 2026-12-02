@@ -15,10 +15,9 @@ impl MachineCapacity for ReportedCapacity {
                 slots: report.report.capacity,
                 // A Mac has no Docker disks, as docker-disks.md says, so it
                 // leases no bytes and sends no Docker report.
-                job_disk_bytes: if snapshot.machine.platform == Platform::MacosArm64 {
-                    Some(report.report.job_disk_bytes)
-                } else {
-                    report
+                job_disk_bytes: match snapshot.machine.platform {
+                    Platform::MacosArm64 => Some(report.report.job_disk_bytes),
+                    Platform::LinuxX64 | Platform::LinuxArm64 => report
                         .report
                         .docker_disks
                         .as_ref()
@@ -28,7 +27,7 @@ impl MachineCapacity for ReportedCapacity {
                                 .report
                                 .job_disk_bytes
                                 .saturating_sub(docker.leased_bytes)
-                        })
+                        }),
                 },
                 image_disk_bytes: report
                     .report

@@ -153,26 +153,40 @@ fn machine_input(
     now: DateTime<Utc>,
     history: &[(OrganizationId, u64)],
 ) -> Machine {
-    let resources = machine
-        .report
-        .as_ref()
+    let report = machine.report.as_ref().map(|received| &received.report);
+    let resources = report
         .map(|report| Resources {
-            slots: report.report.capacity,
-            job_disk_bytes: report.report.job_disk_bytes,
+            slots: report.capacity,
+            job_disk_bytes: report.job_disk_bytes,
         })
         .unwrap_or_default();
+    // A Mac has no Docker disks. Its APFS clones grow on its reported area volume.
+    let (docker_leased_bytes, free_bytes) = match machine.machine.platform {
+        Platform::LinuxX64 | Platform::LinuxArm64 => (
+            report
+                .and_then(|report| report.docker_disks.as_ref().measured())
+                .map(|docker| docker.leased_bytes),
+            None,
+        ),
+        Platform::MacosArm64 => (
+            Some(0),
+            Some(
+                report
+                    .and_then(|report| report.hardware.disks.first())
+                    .map_or(0, |disk| disk.free_bytes),
+            ),
+        ),
+    };
     let count = usize::try_from(machine.machine.warm_runners).unwrap_or(0);
     Machine {
         id: MachineId(machine.machine.id.to_string()),
         platform: machine.machine.platform,
-        selected_image: machine.report.as_ref().and_then(|report| report.report.images.selected().cloned()),
+        selected_image: report.and_then(|report| report.images.selected().cloned()),
         connected: machine.state(now) == MachineState::Ready,
         draining: machine.machine.draining,
         capacity: resources.slots, disk_budget_bytes: resources.job_disk_bytes,
-        // A Mac has no Docker disks, as docker-disks.md says, so it leases no bytes.
-        docker_leased_bytes: if machine.machine.platform == Platform::MacosArm64 { Some(0) } else { machine.report.as_ref().and_then(|report| report.report.docker_disks.as_ref().measured().map(|docker| docker.leased_bytes)) },
-        // A Mac reports one disk, its area volume, where its VM clones grow.
-        free_bytes: (machine.machine.platform == Platform::MacosArm64).then(|| machine.report.as_ref().and_then(|report| report.report.hardware.disks.first()).map_or(0, |disk| disk.free_bytes)),
+        docker_leased_bytes,
+        free_bytes,
         warm_count: count, warm_allocation: allocate(count, history),
         runners: input.runners.iter().filter(|intent| intent.runner.state != runners::RunnerState::Stopped && matches!(intent.runner.place, RunnerPlace::Machine { machine_id, .. } if machine_id == machine.machine.id)).map(|intent| {
             let running_job = input.jobs.iter().find(|job| job.phase == DemandPhase::Started && job.runner_github_id == intent.runner.github_id && job.organization_id == intent.runner.organization_id && job.scale_set_id == intent.runner.scale_set_id);

@@ -1259,7 +1259,7 @@ export interface components {
         };
         /** @description Label definition whose name and platform never change after creation. */
         LabelInput: {
-            /** @description Whether Boat may run this label. Always false for a macOS label. */
+            /** @description Whether Boat may run this label. Always false if Boat does not serve its platform. */
             allow_boat: boolean;
             /** @description Whether own machines may run this label. */
             allow_machines: boolean;
@@ -1285,7 +1285,10 @@ export interface components {
              * @description Requested hardware threads.
              */
             vcpus: number;
-            /** @description What happens when neither destination fits. Always `wait` for a macOS label. */
+            /**
+             * @description What happens when neither destination fits. Always `wait` if Boat does not serve
+             *     the label's platform.
+             */
             when_nothing_fits: components["schemas"]["NothingFits"];
         };
         /** @description One eligible machine's physical offer from the exact prepared snapshot. */
@@ -2066,6 +2069,11 @@ export interface components {
         };
         /** @description Admin-only non-Boat Settings data. */
         SettingsView: {
+            /**
+             * @description Platforms whose labels may use Boat, in product order.
+             *     Labels of other platforms have no Boat switch or "When nothing fits" choice.
+             */
+            boat_platforms: components["schemas"]["Platform"][];
             /** @description Whether the current Admin may start Add, including an inactive link. */
             can_add_organization: boolean;
             /** @description Active labels and their computed machine fit. */

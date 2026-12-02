@@ -33,6 +33,9 @@ pub struct SettingsView {
     pub organizations: Vec<OrganizationView>,
     /// Active labels and their computed machine fit.
     pub labels: Vec<LabelView>,
+    /// Platforms whose labels may use Boat, in product order.
+    /// Labels of other platforms have no Boat switch or "When nothing fits" choice.
+    pub boat_platforms: Vec<Platform>,
     /// Count displayed on the Members tab.
     pub open_requests: u32,
     /// Whether the current Admin may start Add, including an inactive link.
@@ -134,9 +137,10 @@ pub struct LabelInput {
     pub disk_gb: i32,
     /// Whether own machines may run this label.
     pub allow_machines: bool,
-    /// Whether Boat may run this label. Always false for a macOS label.
+    /// Whether Boat may run this label. Always false if Boat does not serve its platform.
     pub allow_boat: bool,
-    /// What happens when neither destination fits. Always `wait` for a macOS label.
+    /// What happens when neither destination fits. Always `wait` if Boat does not serve
+    /// the label's platform.
     pub when_nothing_fits: NothingFits,
 }
 

@@ -69,10 +69,9 @@ pub struct Label {
 impl Label {
     /// Whether Boat may serve this label.
     ///
-    /// Only Linux labels use Boat. Cloud Macs bill 24 hours at minimum, so a
-    /// macOS label waits for a free Mac whatever its Boat switch says.
+    /// Boat must serve the label's platform, and the label must allow Boat.
     pub fn allows_boat(&self) -> bool {
-        self.destinations.boat && self.platform == Platform::LinuxX64
+        self.destinations.boat && self.platform.boat_serves()
     }
 }
 

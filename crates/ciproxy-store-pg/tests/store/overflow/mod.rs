@@ -10,6 +10,7 @@ mod delivery_tests;
 mod guard_cost_support;
 mod guard_cost_tests;
 mod measured_tests;
+mod platform_authority_tests;
 mod retention_tests;
 mod stopped_tests;
 mod support;

@@ -47,7 +47,7 @@ pub(crate) fn reserve_after_retirement(snapshot: &Snapshot, plan: &mut Plan, lab
             if future.fits_held(machine, size) {
                 break;
             }
-            if warm_candidate(runner)
+            if warm_candidate(machine, runner)
                 && !plan.claimed.contains(&runner.id)
                 && !plan.retiring.contains(&runner.id)
             {

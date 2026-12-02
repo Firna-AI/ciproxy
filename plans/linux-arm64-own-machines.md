@@ -485,14 +485,36 @@ Depends on: 2
 
 Depends on: 3
 
-- [ ] Add a migration that allows `linux_arm64` in the platform checks.
+Design calls of this milestone, 2 December 2026:
+
+- Mine: no seed migration gives existing workspaces the default arm64
+  labels. Only new workspaces get them. Reason: a label needs a GitHub
+  scale set in each organization, which only the GitHub service creates,
+  and ciproxy is not in production. The customer adds an arm64 label in
+  Settings.
+- Mine: the arm64 image release lives beside the x64 release under
+  `IMAGE_URL_PREFIX`, and the CDN key signs its URLs. The optional control
+  plane setting `ARM64_IMAGE_MANIFEST_PATH` names its manifest. Without a
+  value, arm64 images are off. Its `downloads.json` names the archive
+  `firecracker_arm64`. Reason: a wrong path then fails the read, so no x64
+  image reaches an arm64 machine.
+- The primary orchestrator's, as answers 1 = A and 2 = B to the scope
+  questions of this milestone: `SettingsView` gets the required field
+  `boat_platforms`, and the dashboard parser reads it. `Platform` derives
+  `strum::VariantArray`, so `Platform::VARIANTS` feeds the Boat platforms of
+  the store and the API.
+
+- [x] Add a migration that allows `linux_arm64` in the platform checks.
       Add its read mapping in `crates/ciproxy-store-pg/src/platform_text.rs`.
-      Test writing and reading the platform in the store.
-- [ ] Carry the platform through the API, the scaler, and the gateway.
+      Test writing and reading the platform in the store. Branch:
+      `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
+- [x] Carry the platform through the API, the scaler, and the gateway.
       Regenerate the API types with `npm --prefix ts run api:generate`.
-- [ ] Add the default arm64 labels to the installation defaults in
+      Branch: `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
+- [x] Add the default arm64 labels to the installation defaults in
       `crates/ciproxy-github`, with Boat off, as decision 3 = C says.
-- [ ] Give Linux arm64 its warm-runner label and default machine label,
+      Branch: `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
+- [x] Give Linux arm64 its warm-runner label and default machine label,
       `ciproxy-arm64`. Milestone 3 already returns it from `warm_label` in
       `crates/ciproxy-scaler/src/snapshot.rs`. Verify
       warm starts in `crates/ciproxy-scaler/src/warm.rs`, warm job history in
@@ -500,18 +522,22 @@ Depends on: 3
       `crates/ciproxy-api/src/handlers/machines.rs`. Replace the hand-made
       platform lists, such as `warm_candidate` in
       `crates/ciproxy-scaler/src/state.rs`, with exhaustive matches.
-- [ ] Apply decision 3 = C. Use `Platform::boat_serves` in the API, the
+      Branch: `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
+- [x] Apply decision 3 = C. Use `Platform::boat_serves` in the API, the
       GitHub defaults, and the scaler checks for `linux_x64`. The two store
       queries keep a SQL platform list that the match feeds or a test pins.
       The API tells the dashboard which platforms Boat serves. Test that
-      arm64 labels and runners never use Boat.
-- [ ] Serve the arm64 image release. An arm64 machine gets an arm64 image
+      arm64 labels and runners never use Boat. Branch:
+      `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
+- [x] Serve the arm64 image release. An arm64 machine gets an arm64 image
       and waits while none exists. Read the release in
       `SignedReleases::current` in
       `crates/ciproxy-control-plane/src/image_release.rs`. Offer it with
       its signer in `PlatformSigning::offers` in
-      `crates/ciproxy-control-plane/src/image_signing.rs`.
-- [ ] Run the targeted tests, with the store tests, and the early check.
+      `crates/ciproxy-control-plane/src/image_signing.rs`. Branch:
+      `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
+- [x] Run the targeted tests, with the store tests, and the early check.
+      Branch: `calummoore/linux-arm64-own-machines-milestone-4-nmjm`.
 
 ## Milestone 5: The agent on Linux arm64
 

@@ -7,13 +7,14 @@ use ciproxy_store_interface::error::{Error, Result, ResultExt};
 use ciproxy_store_interface::overflow::store::OverflowSnapshot;
 use ciproxy_store_interface::scale_sets::RegistrationTarget;
 use diesel::prelude::*;
-use diesel::sql_types::{self, BigInt, Jsonb};
+use diesel::sql_types::{self, Array, BigInt, Jsonb, Text};
 use uuid::Uuid;
 
 use crate::boat_registration_ownership;
 use crate::connection::PgStore;
 use crate::error::QueryResultExt;
 use crate::gateway_transaction::transaction;
+use crate::platform_text::boat_platform_texts;
 
 impl BoatRuntimeStore for PgStore {
     fn save_boat_registration(
@@ -91,17 +92,23 @@ impl BoatRuntimeStore for PgStore {
              JOIN labels l ON l.workspace_id=w.id AND l.id=$5
              JOIN scale_sets b ON b.workspace_id=w.id AND b.organization_id=o.id AND b.label_id=l.id AND b.id=$6
              WHERE w.id=$2 AND o.app_state='active' AND a.admitted
-             AND s.overflow_enabled AND l.deleted_at IS NULL AND l.allow_boat AND l.platform='linux_x64' AND b.remote_removed_at IS NULL
+             AND s.overflow_enabled AND l.deleted_at IS NULL AND l.allow_boat
+             AND l.platform = ANY($8) AND b.remote_removed_at IS NULL
              AND l.vcpus=($7::jsonb->'requested_size'->>'vcpu')::bigint
              AND l.memory_gb::numeric*1000000000=($7::jsonb->'requested_size'->>'memory_bytes')::numeric
              AND l.disk_gb::numeric*1000000000=($7::jsonb->'requested_size'->>'disk_bytes')::numeric
              AND EXISTS (SELECT 1 FROM boat_accounts k WHERE k.workspace_id=w.id AND k.retired_at IS NULL AND k.rejected_at IS NULL)",
         )
-        .bind::<sql_types::Uuid,_>(intent.runner_id).bind::<sql_types::Uuid,_>(workspace_id)
-        .bind::<sql_types::Uuid,_>(intent.delivery_id).bind::<sql_types::Uuid,_>(intent.organization_id)
-        .bind::<sql_types::Uuid,_>(intent.label_id).bind::<sql_types::Uuid,_>(intent.scale_set_id)
-        .bind::<Jsonb,_>(serde_json::to_value(intent).internal()?)
-        .execute(connection).store()?;
+        .bind::<sql_types::Uuid, _>(intent.runner_id)
+        .bind::<sql_types::Uuid, _>(workspace_id)
+        .bind::<sql_types::Uuid, _>(intent.delivery_id)
+        .bind::<sql_types::Uuid, _>(intent.organization_id)
+        .bind::<sql_types::Uuid, _>(intent.label_id)
+        .bind::<sql_types::Uuid, _>(intent.scale_set_id)
+        .bind::<Jsonb, _>(serde_json::to_value(intent).internal()?)
+        .bind::<Array<Text>, _>(boat_platform_texts())
+        .execute(connection)
+        .store()?;
             if saved == 0 {
                 return Err(Error::Conflict);
             }

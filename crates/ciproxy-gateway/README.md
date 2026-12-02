@@ -28,7 +28,9 @@ and credential. The agent must save that credential privately. A later
 connection or reinstall uses `Hello` and receives `Welcome`. It preserves
 the machine identity, warm count, and desired drain setting. An agent that
 lost its credential registers a new machine. Registration accepts a
-machine without KVM or slots.
+machine without virtualization or slots.
+The same handshake accepts Linux x64, Linux arm64, and macOS reports.
+The store checks that each later report keeps the registered platform.
 
 Both handshakes accept the current and previous integer protocol versions.
 The welcome uses the accepted version. A reconnect also receives `Drain`

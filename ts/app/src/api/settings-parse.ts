@@ -13,6 +13,7 @@ import {
   string,
   time,
 } from "./parse-core.ts";
+import { readPlatform } from "./parse-platform.ts";
 import { workspaceRole } from "./parse-session.ts";
 import { readLabel, readLabelFit, readOrganization } from "./parse-setup.ts";
 import type {
@@ -57,6 +58,7 @@ function readRepository(value: unknown): RepositoryView {
 export const parseSettings = parser((value): SettingsView => {
   const fields = object(value, "settings");
   return {
+    boat_platforms: array(fields.boat_platforms, readPlatform),
     can_add_organization: boolean(fields.can_add_organization),
     labels: array(fields.labels, readLabel),
     name: string(fields.name),

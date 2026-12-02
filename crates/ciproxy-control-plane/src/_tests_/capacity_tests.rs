@@ -38,7 +38,14 @@ fn machine() -> MachineSnapshot {
 
 #[test]
 fn dashboard_capacity_subtracts_only_active_leases_and_sizes_the_selected_local_image() {
+    for platform in [Platform::LinuxX64, Platform::LinuxArm64] {
+        assert_linux_capacity(platform);
+    }
+}
+
+fn assert_linux_capacity(platform: Platform) {
     let mut snapshot = machine();
+    snapshot.machine.platform = platform;
     let mut report = serde_json::from_value::<ciproxy_protocol::reports::MachineReport>(
         serde_json::json!({
             "hostname":"capacity", "agent_version":"fixture",
@@ -49,6 +56,7 @@ fn dashboard_capacity_subtracts_only_active_leases_and_sizes_the_selected_local_
             "images":{"available":[],"newest":"local"}
         }),
     ).unwrap();
+    report.hardware.platform = platform;
     report.images.available = vec![
         ImageMetadata {
             image_id: ImageId("downloading".to_owned()),
@@ -68,7 +76,11 @@ fn dashboard_capacity_subtracts_only_active_leases_and_sizes_the_selected_local_
     let adapter: &dyn MachineCapacity = &ReportedCapacity;
     let capacity = adapter.capacity(&snapshot);
     assert_eq!(capacity.slots, Slots(7));
-    assert_eq!(capacity.job_disk_bytes, Some(137_000_000_000));
+    assert_eq!(
+        capacity.job_disk_bytes,
+        Some(137_000_000_000),
+        "{platform:?}"
+    );
     assert_eq!(capacity.image_disk_bytes, Some(59_000_000_000));
     assert_eq!(
         adapter.required_root(&snapshot, 20_000_000_000),

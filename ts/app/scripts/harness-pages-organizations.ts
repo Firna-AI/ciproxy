@@ -69,6 +69,7 @@ function settings(state: HarnessState, mode: Mode): Schemas["SettingsView"] {
     ],
     open_requests: 0,
     can_add_organization: true,
+    boat_platforms: ["linux_x64"],
     new_organization_requires_upgrade: false,
   };
 }

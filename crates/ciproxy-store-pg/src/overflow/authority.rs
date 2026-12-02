@@ -3,10 +3,11 @@
 use ciproxy_store_interface::error::Result;
 use ciproxy_store_interface::overflow::store::AccountRecord;
 use diesel::prelude::*;
-use diesel::sql_types::Text;
+use diesel::sql_types::{Array, Text};
 use uuid::Uuid;
 
 use crate::error::QueryResultExt;
+use crate::platform_text::boat_platform_texts;
 
 use super::rows::AccountRow;
 
@@ -29,7 +30,8 @@ const ACCOUNT: &str = "
             WHERE activation.organization_id=o.id
             AND activation.workspace_id=o.workspace_id AND activation.admitted)
         AND a.retired_at IS NULL AND a.rejected_at IS NULL
-        AND l.allow_boat AND l.platform = 'linux_x64' AND l.deleted_at IS NULL AND ss.remote_removed_at IS NULL
+        AND l.allow_boat AND l.platform = ANY(d.boat_platforms)
+        AND l.deleted_at IS NULL AND ss.remote_removed_at IS NULL
         AND l.vcpus = (d.record_json::jsonb ->> 'requested_vcpus')::bigint
         AND l.memory_gb = (d.record_json::jsonb ->> 'requested_memory_gb')::bigint
         AND l.disk_gb = (d.record_json::jsonb ->> 'requested_disk_gb')::bigint
@@ -49,11 +51,13 @@ pub(super) fn startup_account(
     delivery_id: Uuid,
 ) -> Result<Option<AccountRecord>> {
     diesel::sql_query(format!(
-        "WITH delivery AS (SELECT workspace_id, key_id, record_json FROM overflow_starts
+        "WITH delivery AS (SELECT workspace_id, key_id, record_json, $3::text[] AS boat_platforms
+         FROM overflow_starts
          WHERE workspace_id = $1 AND delivery_id = $2) {ACCOUNT}"
     ))
     .bind::<diesel::sql_types::Uuid, _>(workspace_id)
     .bind::<diesel::sql_types::Uuid, _>(delivery_id)
+    .bind::<Array<Text>, _>(boat_platform_texts())
     .get_result::<AccountRow>(connection)
     .optional()
     .store()?
@@ -69,11 +73,12 @@ pub(super) fn permits_request(
 ) -> Result<bool> {
     Ok(diesel::sql_query(format!(
         "WITH delivery AS (SELECT $1::uuid AS workspace_id, $2::uuid AS key_id,
-         $3::text AS record_json) {ACCOUNT}"
+         $3::text AS record_json, $4::text[] AS boat_platforms) {ACCOUNT}"
     ))
     .bind::<diesel::sql_types::Uuid, _>(workspace_id)
     .bind::<diesel::sql_types::Uuid, _>(key_id)
     .bind::<Text, _>(json)
+    .bind::<Array<Text>, _>(boat_platform_texts())
     .get_result::<AccountRow>(connection)
     .optional()
     .store()?

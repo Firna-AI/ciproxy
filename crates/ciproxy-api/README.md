@@ -218,6 +218,9 @@ supply its existing collaborators. Busy slots, provider refusals, and missing
 spend bounds do not change physical resource fit. Thirty-day job summaries use
 retained label identity and canonical taken jobs across every organization.
 Unknown start times keep their label's count unavailable.
+`SettingsView.boat_platforms` lists the platforms whose labels may use Boat.
+The current list contains Linux x64. For details, see
+[Platform](../../docs/protocol/labels.md#platform).
 A successful observation distinguishes a disconnected Boat account from an
 unknown connection. Disconnected Boat keeps catalog fit unavailable.
 Known machines then run jobs alone, or known no-fit capacity waits.

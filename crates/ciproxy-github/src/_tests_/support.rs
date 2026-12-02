@@ -41,15 +41,33 @@ pub(super) fn organization() -> Organization {
 
 pub(super) fn labels() -> Vec<Label> {
     [
-        (2, "ciproxy", Platform::LinuxX64, 2, 8, 20),
-        (3, "ciproxy-medium", Platform::LinuxX64, 4, 16, 20),
-        (4, "ciproxy-large", Platform::LinuxX64, 8, 32, 60),
-        (5, "ciproxy-macos", Platform::MacosArm64, 2, 8, 20),
-        (6, "ciproxy-macos-medium", Platform::MacosArm64, 4, 16, 20),
+        (2, "ciproxy", Platform::LinuxX64, 2, 8, 20, true),
+        (3, "ciproxy-medium", Platform::LinuxX64, 4, 16, 20, true),
+        (4, "ciproxy-large", Platform::LinuxX64, 8, 32, 60, true),
+        (5, "ciproxy-arm64", Platform::LinuxArm64, 2, 8, 20, false),
+        (
+            6,
+            "ciproxy-arm64-medium",
+            Platform::LinuxArm64,
+            4,
+            16,
+            20,
+            false,
+        ),
+        (7, "ciproxy-macos", Platform::MacosArm64, 2, 8, 20, false),
+        (
+            8,
+            "ciproxy-macos-medium",
+            Platform::MacosArm64,
+            4,
+            16,
+            20,
+            false,
+        ),
     ]
     .into_iter()
     .map(
-        |(identity, name, platform, vcpus, memory_gb, disk_gb)| Label {
+        |(identity, name, platform, vcpus, memory_gb, disk_gb, allow_boat)| Label {
             id: id(identity),
             name: name.to_owned(),
             platform,
@@ -59,7 +77,7 @@ pub(super) fn labels() -> Vec<Label> {
                 disk_gb,
             },
             allow_machines: true,
-            allow_boat: platform == Platform::LinuxX64,
+            allow_boat,
             when_nothing_fits: WhenNothingFits::Wait,
         },
     )

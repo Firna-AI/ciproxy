@@ -18,7 +18,7 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 use crate::config::Config;
 use crate::error::{Error, ErrorResultExt, Result};
 use crate::image_release::{ImageReleases, SignedReleases, release_client};
-use crate::image_signing::CdnSigning;
+use crate::image_signing::{CdnSigning, ImageSigning};
 use crate::macos_release::read_macos_release;
 use crate::startup_api::compose;
 use crate::tasks::OwnedTask;
@@ -40,23 +40,45 @@ impl ControlPlane for Production {
         let starting = async {
             let http = release_client(Duration::from_secs(90)).build().internal()?;
             let clock: Arc<dyn Runtime> = Arc::new(SystemRuntime);
-            let releases: Arc<dyn ImageReleases> = Arc::new(SignedReleases {
-                http,
-                prefix: config.image_url_prefix.clone(),
-                manifest_path: config.image_manifest_path.clone(),
-                signing: Arc::new(CdnSigning::new(
-                    config.cdn_signing_key_name.clone(),
-                    config.secret("cdn-signing-key")?.expose_secret(),
-                )?),
-                clock: clock.clone(),
-                platform: Platform::LinuxX64,
-            });
-            let release = releases.current().await?;
+            let signing: Arc<dyn ImageSigning> = Arc::new(CdnSigning::new(
+                config.cdn_signing_key_name.clone(),
+                config.secret("cdn-signing-key")?.expose_secret(),
+            )?);
+            let cdn_releases = |http, manifest_path, platform| -> Box<dyn ImageReleases> {
+                Box::new(SignedReleases {
+                    http,
+                    prefix: config.image_url_prefix.clone(),
+                    manifest_path,
+                    signing: signing.clone(),
+                    clock: clock.clone(),
+                    platform,
+                })
+            };
+            let release =
+                cdn_releases(http, config.image_manifest_path.clone(), Platform::LinuxX64)
+                    .current()
+                    .await?;
             config.images.push(release.download);
             config.image_disk_bytes = release.root_disk_bytes;
-            // A short limit keeps a slow macOS store inside the pod's start window.
-            let macos_http = release_client(Duration::from_secs(30)).build().internal()?;
-            if let Some(macos) = read_macos_release(&config.macos_images, macos_http, clock).await {
+            // A short limit keeps optional reads inside the pod's start window.
+            let optional_http = release_client(Duration::from_secs(30)).build().internal()?;
+            if let Some(path) = &config.arm64_image_manifest_path {
+                let releases =
+                    cdn_releases(optional_http.clone(), path.clone(), Platform::LinuxArm64);
+                match releases.current().await {
+                    Ok(release) => config.images.push(release.download),
+                    Err(error) => {
+                        tracing::warn!(%error, "arm64 images are off because the release read failed")
+                    }
+                }
+            } else {
+                tracing::info!(
+                    "arm64 images are off because ARM64_IMAGE_MANIFEST_PATH is unset or empty"
+                );
+            }
+            if let Some(macos) =
+                read_macos_release(&config.macos_images, optional_http, clock).await
+            {
                 config.images.push(macos);
             }
             let database_url = config.database_url.expose_secret().to_owned();

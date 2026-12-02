@@ -27,6 +27,14 @@ pub(super) fn report() -> MachineReport {
 }
 
 pub(super) async fn register(fixture: &Fixture, browser: &Browser) -> (Uuid, Handshake) {
+    register_with_report(fixture, browser, report()).await
+}
+
+pub(super) async fn register_with_report(
+    fixture: &Fixture,
+    browser: &Browser,
+    report: MachineReport,
+) -> (Uuid, Handshake) {
     let response = json(
         fixture
             .request(
@@ -48,7 +56,7 @@ pub(super) async fn register(fixture: &Fixture, browser: &Browser) -> (Uuid, Han
     let message = AgentMessage::Register {
         protocol_version: ProtocolVersion::CURRENT,
         install_token: Secret::new(token.to_owned()),
-        report: report(),
+        report,
     };
     let handshake = tokio::task::spawn_blocking(move || gateway.open(message))
         .await

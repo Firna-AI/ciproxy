@@ -64,6 +64,7 @@ pub trait BoatRuntimeStore: Send + Sync {
         at: DateTime<Utc>,
     ) -> Result<usize>;
     /// Save a new identity only under current organization, label, and Boat authority.
+    /// Boat must serve the label's platform.
     fn create_boat_runner_intent(
         &self,
         workspace_id: Uuid,

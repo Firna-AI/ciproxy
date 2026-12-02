@@ -158,7 +158,7 @@ impl MachineRuntime {
         self.images.get(platform)
     }
 
-    /// Root sizing of Linux job VMs and Boat sandboxes, from the Linux release.
+    /// Boat root sizing and the Linux fallback, from the Linux x64 release.
     pub(crate) fn root_sizing(&self) -> RootSizing {
         self.offer(Platform::LinuxX64)
             .map_or_else(RootSizing::default, |offer| RootSizing {

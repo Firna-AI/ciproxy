@@ -28,8 +28,13 @@ fn macs_keep_their_platform_and_lease_no_docker_bytes() {
         "the real free space of the area, not its capacity"
     );
 
-    input.machines[0].machine.platform = Platform::LinuxX64;
-    let snapshot = build(&input, &runnable, at(), RootSizing::default());
-    assert_eq!(snapshot.machines[0].docker_leased_bytes, None, "Linux");
-    assert_eq!(snapshot.machines[0].free_bytes, None, "Linux");
+    for platform in [Platform::LinuxX64, Platform::LinuxArm64] {
+        input.machines[0].machine.platform = platform;
+        let snapshot = build(&input, &runnable, at(), RootSizing::default());
+        assert_eq!(
+            snapshot.machines[0].docker_leased_bytes, None,
+            "{platform:?}"
+        );
+        assert_eq!(snapshot.machines[0].free_bytes, None, "{platform:?}");
+    }
 }

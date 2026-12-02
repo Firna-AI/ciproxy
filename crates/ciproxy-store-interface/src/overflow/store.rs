@@ -62,6 +62,7 @@ pub trait OverflowSession: Send {
     fn snapshot(&mut self) -> Result<OverflowSnapshot>;
     /// Read current startup authority for this workspace's saved delivery in one query.
     /// Require its active organization, enabled overflow, accepted key, and current label size.
+    /// Boat must serve the label's platform.
     fn startup_account(&mut self, delivery_id: Uuid) -> Result<Option<AccountRecord>>;
     /// Read the current label for one authorized pending demand.
     fn dispatch_facts(&mut self, delivery_id: Uuid) -> Result<Option<DispatchFacts>>;
@@ -83,6 +84,7 @@ pub trait OverflowSession: Send {
     /// Commit a definitive refusal and its account restriction atomically.
     fn save_refusal(&mut self, account: &AccountRecord, record: &StartRecord) -> Result<()>;
     /// Save authorized pending demand and sealed input without provider parameters or costs.
+    /// Boat must serve the label's platform.
     fn save_pending(
         &mut self,
         record: &StartRecord,

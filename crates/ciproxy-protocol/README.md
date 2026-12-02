@@ -23,6 +23,8 @@ and Docker disk use. The report interval is ten seconds.
 The hardware carries the machine's `Platform`. The wire values are
 `linux_x64`, `linux_arm64`, and `macos_arm64`. The `Virtualization` result
 gives `available` or the cause of the failure.
+`Platform::VARIANTS` lists Linux x64, Linux arm64, and macOS in declaration
+order.
 A runner start and an image download name their platform too. The agent
 refuses a mismatch with `platform_mismatch`. Slots and job disk limit the
 number of job VMs on Linux. A Mac has an additional cap of `MACOS_VM_LIMIT`,
