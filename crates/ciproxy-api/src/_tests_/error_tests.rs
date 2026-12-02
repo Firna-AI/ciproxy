@@ -2,7 +2,7 @@
 
 use axum::body::to_bytes;
 use axum::response::IntoResponse;
-use ciproxy_github::error::{CreateLabelError, Error};
+use ciproxy_github::error::{CreateLabelError, Error, WorkspaceText};
 use ciproxy_store_interface::error;
 use serde_json::Value;
 
@@ -14,7 +14,7 @@ async fn create_label_errors_keep_dashboard_status_codes_and_messages() {
         (
             "refused name",
             CreateLabelError::Refused {
-                message: "GitHub refused this exact label name.".to_owned(),
+                message: WorkspaceText::new("GitHub refused this exact label name."),
             },
             422,
             "github_label_refused",

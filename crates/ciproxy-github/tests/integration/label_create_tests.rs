@@ -3,12 +3,9 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use async_trait::async_trait;
-use ciproxy_github::error::{CreateLabelError, Error, Result};
-use ciproxy_github::scale_sets::{JitRegistration, MessageQueue, ScaleSetApi, ScaleSetFactory};
+use ciproxy_github::error::{CreateLabelError, Error};
 use ciproxy_protocol::platform::Platform;
 use ciproxy_store_interface::labels::{CheckedLabel, Label, WhenNothingFits};
-use ciproxy_store_interface::organizations::Organization;
 use ciproxy_store_interface::store::Store;
 use ciproxy_store_interface::vm_size::VmSize;
 use uuid::Uuid;
@@ -16,7 +13,7 @@ use uuid::Uuid;
 use super::app_fixture::Fixture;
 use super::database::Database;
 use super::fake_http::Server;
-use super::resource_fixture::Resources;
+use super::label_create_support::CandidateFactory;
 use super::support::{Factory, id, setup};
 
 #[tokio::test]
@@ -64,7 +61,7 @@ async fn github_refusal_returns_message_and_leaves_label_unsaved() {
         .await;
     assert!(
         matches!(&result, Err(CreateLabelError::Refused { message })
-            if message == "GitHub will not accept this scale-set name."),
+            if message.for_workspace() == "GitHub will not accept this scale-set name."),
         "expected GitHub's refusal message, got {result:?}"
     );
     assert_only_seeded_label(&*database.store, target.workspace_id);
@@ -90,8 +87,33 @@ async fn saved_scale_set_refusal_leaves_new_label_unsaved() {
         .await;
     assert!(
         matches!(&result, Err(CreateLabelError::Unchecked(Error::ScaleSetRefused { name, message }))
-            if name == "ciproxy" && message == "GitHub will not restore the saved scale set."),
+            if name.for_workspace() == "ciproxy"
+                && message.for_workspace() == "GitHub will not restore the saved scale set."),
         "expected an unchecked name after the saved scale-set refusal, got {result:?}"
+    );
+    assert_only_seeded_label(&*database.store, target.workspace_id);
+}
+
+#[tokio::test]
+async fn suspended_installation_leaves_new_label_unsaved() {
+    let database = Database::new();
+    let target = setup(&*database.store);
+    database
+        .store
+        .set_app_suspended(target.workspace_id, target.organization_id, true)
+        .unwrap();
+    let fixture = Fixture::new();
+    let app = fixture.app(database.store.clone());
+
+    let result = app
+        .create_label(target.workspace_id, new_label("ciproxy-large"))
+        .await;
+    assert!(
+        matches!(
+            result,
+            Err(CreateLabelError::Unchecked(Error::OrganizationInactive))
+        ),
+        "expected no active organization for the name check, got {result:?}"
     );
     assert_only_seeded_label(&*database.store, target.workspace_id);
 }
@@ -214,66 +236,4 @@ fn assert_only_seeded_label(store: &dyn Store, workspace_id: Uuid) {
         .map(|label| (label.id, label.name.as_str()))
         .collect();
     assert_eq!(keys, [(id(2), "ciproxy")]);
-}
-
-struct CandidateFactory {
-    existing: Arc<Resources>,
-    sdk: Factory,
-}
-
-#[async_trait]
-impl ScaleSetFactory for CandidateFactory {
-    async fn for_organization(&self, organization: &Organization) -> Result<Arc<dyn ScaleSetApi>> {
-        Ok(Arc::new(CandidateApi {
-            existing: self.existing.clone(),
-            sdk: self.sdk.for_organization(organization).await?,
-        }))
-    }
-}
-
-struct CandidateApi {
-    existing: Arc<Resources>,
-    sdk: Arc<dyn ScaleSetApi>,
-}
-
-#[async_trait]
-impl ScaleSetApi for CandidateApi {
-    async fn ensure(
-        &self,
-        label: &str,
-        group: i64,
-        saved: Option<i64>,
-        requested_labels: &[&str],
-    ) -> Result<i64> {
-        let api: &dyn ScaleSetApi = if saved.is_some() {
-            &*self.existing
-        } else {
-            &*self.sdk
-        };
-        api.ensure(label, group, saved, requested_labels).await
-    }
-
-    async fn open(&self, id: i64, owner: &str) -> Result<Box<dyn MessageQueue>> {
-        self.sdk.open(id, owner).await
-    }
-
-    async fn register(&self, id: i64, name: &str) -> Result<JitRegistration> {
-        self.sdk.register(id, name).await
-    }
-
-    async fn remove_runner(&self, id: i64) -> Result<()> {
-        self.sdk.remove_runner(id).await
-    }
-
-    async fn find_runner(&self, name: &str) -> Result<Option<i64>> {
-        self.sdk.find_runner(name).await
-    }
-
-    async fn remove_scale_set(&self, id: i64) -> Result<()> {
-        self.sdk.remove_scale_set(id).await
-    }
-
-    async fn rename_scale_set(&self, id: i64, name: &str, requested_labels: &[&str]) -> Result<()> {
-        self.sdk.rename_scale_set(id, name, requested_labels).await
-    }
 }

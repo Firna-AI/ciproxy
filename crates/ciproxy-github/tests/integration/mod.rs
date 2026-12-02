@@ -14,6 +14,7 @@ mod foreign_timing_tests;
 mod inactive_listener_tests;
 mod installation_tests;
 mod jit_tests;
+mod label_create_support;
 mod label_create_tests;
 mod legacy_timing_tests;
 mod lifecycle_retry_tests;

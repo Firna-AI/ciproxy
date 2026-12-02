@@ -3,7 +3,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use ciproxy_github::error::CreateLabelError;
+use ciproxy_github::error::{CreateLabelError, WorkspaceText};
 use internal_error::{ErrorContract, InternalError};
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -73,7 +73,7 @@ pub enum Error {
     #[error("[api] GitHub refused this label name")]
     LabelRefused {
         /// GitHub validation text from a refused scale-set creation.
-        message: String,
+        message: WorkspaceText,
     },
     /// GitHub or an agent cannot currently complete the operation.
     #[error("[api] service is temporarily unavailable")]
@@ -116,7 +116,7 @@ impl IntoResponse for Error {
             Self::Conflict => "This action conflicts with the current workspace state.".to_owned(),
             Self::ReviewRequired => "Review this paid change again before you pay.".to_owned(),
             Self::InvalidInput => "Check the request and try again.".to_owned(),
-            Self::LabelRefused { message } => message,
+            Self::LabelRefused { message } => message.for_workspace().to_owned(),
             Self::Unavailable => "The action could not finish. Try again.".to_owned(),
             Self::Internal(_) => "The request could not finish. Try again.".to_owned(),
         };

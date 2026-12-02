@@ -20,7 +20,7 @@ impl AppService {
         {
             return Err(match error {
                 Error::ScaleSetRefused { name, message }
-                    if name.to_lowercase() == label.label().name.to_lowercase() =>
+                    if name.for_workspace().to_lowercase() == label.label().name.to_lowercase() =>
                 {
                     CreateLabelError::Refused { message }
                 }

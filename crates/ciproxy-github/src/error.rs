@@ -6,6 +6,29 @@ use std::panic::Location;
 
 use chrono::{DateTime, Utc};
 
+/// Text that only the owning workspace may see.
+///
+/// Hosted logs must hide it to keep workspace names and provider details private.
+pub struct WorkspaceText(String);
+
+impl WorkspaceText {
+    /// Wrap text for the workspace that owns it.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+
+    /// Read the text for use on behalf of the workspace.
+    pub fn for_workspace(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for WorkspaceText {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("WorkspaceText(..)")
+    }
+}
+
 /// A failure that callers can handle without inspecting text.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -56,12 +79,12 @@ pub enum Error {
         actual_group: i64,
     },
     /// GitHub refused to create a scale set for this name.
-    #[error("[github] scale set {name} was refused: {message}")]
+    #[error("[github] GitHub refused to create a scale set")]
     ScaleSetRefused {
         /// The scale-set name in the creation request.
-        name: String,
+        name: WorkspaceText,
         /// Validation message from GitHub.
-        message: String,
+        message: WorkspaceText,
     },
     /// A message omits metadata required to persist correct demand.
     #[error("[github] job message has no scale-set assignment time")]
@@ -87,10 +110,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, thiserror::Error)]
 pub enum CreateLabelError {
     /// GitHub refused the name before the store write.
-    #[error("[github] GitHub refused the label name: {message}")]
+    #[error("[github] GitHub refused the label name")]
     Refused {
         /// Validation message from GitHub.
-        message: String,
+        message: WorkspaceText,
     },
     /// The name check failed before the store write.
     #[error("[github] could not check the label name")]
@@ -143,3 +166,7 @@ where
         }
     }
 }
+
+#[cfg(test)]
+#[path = "_tests_/error_tests.rs"]
+mod error_tests;

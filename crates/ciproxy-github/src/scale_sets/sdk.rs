@@ -10,7 +10,7 @@ use scaleset::{
 };
 
 use crate::auth::{AppJwt, ScaleSetJwt};
-use crate::error::{Error, Result, ResultExt};
+use crate::error::{Error, Result, ResultExt, WorkspaceText};
 
 use super::failure::{Operation, matches, missing, refusal_message};
 use super::ownership::is_quarantined;
@@ -118,8 +118,8 @@ impl ScaleSetApi for SdkScaleSetApi {
             Ok(created) => Ok(created.id.get()),
             Err(error) => match refusal_message(&error) {
                 Some(message) => Err(Error::ScaleSetRefused {
-                    name: label.to_owned(),
-                    message: message.to_owned(),
+                    name: WorkspaceText::new(label),
+                    message: WorkspaceText::new(message),
                 }),
                 None => Err(error).internal(),
             },
